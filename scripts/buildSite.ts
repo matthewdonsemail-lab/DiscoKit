@@ -75,6 +75,9 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   const rank = (s: ReturnType<typeof loadScenes>[number]) => (s.lines.some((l) => l.choices) ? 10 : 0) + s.lines.filter((l) => l.role === 'skill').length;
   const kept = [...perConv.values()].flatMap((list) => list.sort((a, b) => rank(b) - rank(a)).slice(0, 6));
   writeFileSync(join(site, 'assets/data/scenes.json'), JSON.stringify(kept));
+  // The runs of skills talking to each other (engine/cast/runs.ts).
+  const { loadRuns } = await import('../engine/cast/runs.ts');
+  writeFileSync(join(site, 'assets/data/runs.json'), JSON.stringify(loadRuns(gameDb, skillsList)));
   // Every conversation, whole and raw, one file each (a scene's own, and the ones it leads
   // to): the browser fetches only the ones a turn needs.
   const { conversationText } = await import('../engine/cast/conversation.ts');

@@ -42,7 +42,9 @@ export function turnBrief({ opening, names, lately, check, message, ranking, spe
   return [
   opening
     ? `The game is starting. ${names[0]} opens, out of what's been going on in his life lately (his latest messages, newest first):\n${lately.join('\n')}`
-    : `This turn ${names.join(', then ')} ${names.length > 1 ? 'speak, in that order' : 'speaks'}.`,
+    : names.length > 1
+      ? `This turn's voices: ${names.join(', ')}. They talk to each other as much as to him, playing out THE EXCHANGE from the plan when there is one: each line answers the one before it, and a voice can come back.`
+      : `This turn ${names[0]} speaks.`,
   check ? `${PLAYER} attempted a ${check.red ? 'red ' : ''}${check.skill} check [${check.difficulty} ${check.target}]: "${check.text ?? message}". Rolled ${check.dice[0]}+${check.dice[1]}+3 = ${check.total}: ${check.success ? 'SUCCESS' : 'FAILURE'}. ${check.skill} narrates the result.` : '',
   `The skills ranked for what he said: ${ranking.map((r) => r.name).join(', ')}.`,
   `THIS TURN'S SPEAKERS, by their cards (above) and their passive checks:\n${speakers.map((sp) => {
@@ -58,7 +60,7 @@ export function turnBrief({ opening, names, lately, check, message, ranking, spe
 - HE IS LOST: he couldn't follow the last turn. Plain words only this turn: no metaphor, no imagery, no theatre. Short sentences. Say the point.` : ''}${circling ? `
 - This has been circling for a few turns: reflection after reflection. Move it forward. One speaker names ONE concrete next step in his real life he can do today (specific: who, what, by when), or closes the topic. Nobody asks him another reflective question this turn.` : ''}
 - Use what you know. Draw on his messages above, the ones found for this turn, his notes and earlier in this thread: name the people, dates, places, amounts and things he said. Generic encouragement is a failure; specific is the point.
-- Length: give it room. Most lines 2 to 6 sentences; at least one speaker holds forth properly.
+- Length follows the exchange: quick lines where they cut across each other (a few words, a sentence or two), and room for one to hold forth where the beat calls for it.
 - First, always: the first speaker responds to what ${PLAYER} actually just said${direct ? ' and answers his question directly, plainly and specifically (real facts, numbers, places, names); no dodging into imagery, no mock interruptions' : ''}. Every line stays about his words, this moment.
 - Shape of this turn: ${shape}
 - Never build a line as "That's not X, that's Y", "X isn't A, it's B" or "not X -- Y": it has been used to death. Land the point another way: a concrete detail, a question, a contradiction, a joke, a plain statement.
@@ -72,7 +74,7 @@ export function turnBrief({ opening, names, lately, check, message, ranking, spe
   asked
     ? `${PLAYER} is asking you to look something up or do something. Call the tools now (bash, read, web_search, web_read) and get the real answer before writing a word. The skills then report what you actually found, specific and exact, each in its own voice.`
     : `Tools are there if they'd make the lines truer (bash \`log search "<what>" --limit 8 --json\` for his messages, web_search for the world, read/write data/agent/notes.md for what to remember about him); skip them if you have what you need.`,
-  `Then write ${names.join(', ')}'s lines, then 4 options for ${PLAYER} (2 or 3 plain, 1 or 2 skill checks). The final reply, after any tool calls, is JSON only: {"lines":[...],"options":[...]}`,
+  `Then write the lines${names.length > 1 ? `, in the exchange's order (4 to 9 of them; ${names.join(', ')}, each as often as the exchange has it speak)` : ''}, then 4 options for ${PLAYER} (2 or 3 plain, 1 or 2 skill checks). The final reply, after any tool calls, is JSON only: {"lines":[...],"options":[...]}`,
   ]
     .filter(Boolean)
     .join('\n\n');

@@ -11,6 +11,7 @@ import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
+import { runsForPrompt, runText, type Run } from '../../../../engine/prompt/runs.ts';
 import { beatOf, fullScenes, ledgerForPlan, scenesShown, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
@@ -75,6 +76,23 @@ async function scenesFor(text: string, n = 3): Promise<Scene[]> {
     return out;
   } catch {
     scenesData = null;
+    return [];
+  }
+}
+
+// The game's runs of skills talking to each other (scripts/buildSite.ts), matched by words:
+// the two closest of four lines or more, and one long one, as examples for THE EXCHANGE.
+let runsData: Promise<{ runs: Run[]; score: (q: string[]) => number[] }> | null = null;
+async function runsFor(text: string): Promise<Run[]> {
+  try {
+    runsData ??= fetch('/assets/data/runs.json').then((r) => r.json() as Promise<Run[]>).then((runs) => ({ runs, score: bm25(runs.map((r) => words(runText(r)))) }));
+    const { runs, score } = await runsData;
+    const s = score(words(text));
+    const close = [...s.keys()].filter((i) => runs[i].lines.length >= 4).sort((a, b) => s[b] - s[a]).slice(0, 2).map((i) => runs[i]);
+    const long = runs.filter((r) => r.lines.length >= 7 && !close.includes(r));
+    return long.length ? [...close, long[Math.floor(Math.random() * long.length)]] : close;
+  } catch {
+    runsData = null;
     return [];
   }
 }
@@ -297,6 +315,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   // Think first: what's going on, what's true, the answer. Then, from that, who speaks.
   let speakers = drawn;
   let plan: string | null = null;
+  const runsPrompt = said && !input.opening ? runsForPrompt(await runsFor(about)) : '';
   if (said && !input.opening) {
     emit({ type: 'thinking', stage: 'planning' });
     const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, []);
@@ -304,7 +323,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),
       { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, ledgerForPlan(input.ledger ?? []), lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, ledgerForPlan(input.ledger ?? []), runsPrompt, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
     ];
     const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
     plan = t.text || null;
@@ -349,7 +368,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (you) Object.assign(you, { plan: shown, planWho });
-    messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
+    messages.push({ role: 'system', content: `${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });
   }
 
   emit({ type: 'thinking', stage: 'writing' });

@@ -21,12 +21,14 @@ export interface PlanInput {
   cast: string;
   // The reference scenes the thread has followed, and their beats (prompt/ledger.ts), or ''.
   ledger: string;
+  // The game's skills talking to each other, as examples for THE EXCHANGE (prompt/runs.ts).
+  runs: string;
   lost: boolean;
   circling: boolean;
   asked: boolean;
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, runs, lost, circling, asked }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   return [
     { role: 'system', content: planSystem(TOOLS_TEXT) },
@@ -40,6 +42,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '',
       cast,
       ledger,
+      runs,
       lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '',
       circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '',
       asked ? 'He asked you to look something up or do something: call the tools now, and put what you found under WHAT\'S TRUE.' : '',

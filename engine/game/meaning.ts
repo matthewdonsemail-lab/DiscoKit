@@ -9,6 +9,8 @@ import type { GameContext } from './context.ts';
 import type { SkillCards } from '../types/index.ts';
 import { loadScenes } from '../cast/scenes.ts';
 import { sceneText, type Scene } from '../prompt/scenes.ts';
+import { loadRuns } from '../cast/runs.ts';
+import { runText, type Run } from '../prompt/runs.ts';
 
 // What was said, by meaning: each skill's and thought's closeness, and the lines themselves.
 export interface Meaning {
@@ -33,6 +35,8 @@ export interface MeaningApi {
   stakesOf(text: string): Promise<number>;
   // The game's scenes closest to this moment, one per conversation (empty without the model).
   scenesFor(text: string, n?: number): Promise<Scene[]>;
+  // The game's runs of skills talking to each other closest to this moment, and one long one.
+  runsFor(text: string, n?: number): Promise<Run[]>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -137,5 +141,26 @@ export function createMeaning(ctx: GameContext): MeaningApi {
     }
   }
 
-  return { meaningOf, stakesOf, scenesFor };
+  // The runs of skills talking to each other (cast/runs.ts), embedded once.
+  let runsIdx: Promise<{ runs: Run[]; index: EmbeddingIndex }> | null = null;
+  async function runsFor(text: string, n = 2): Promise<Run[]> {
+    try {
+      runsIdx ??= (async () => {
+        const runs = loadRuns(ctx.gameDb, ctx.init().skills);
+        return { runs, index: await indexOf(ctx.repo, 'runs', runs.map(runText)) };
+      })();
+      const { runs, index } = await runsIdx;
+      const scores = index.scores(await embed([text]));
+      // The closest runs of four or more, then one of the long ones at random, for range.
+      const close = [...scores.keys()].filter((i) => runs[i].lines.length >= 4).sort((a, b) => scores[b] - scores[a]).slice(0, n).map((i) => runs[i]);
+      const long = runs.filter((r) => r.lines.length >= 7 && !close.includes(r));
+      return long.length ? [...close, long[Math.floor(Math.random() * long.length)]] : close;
+    } catch (e) {
+      runsIdx = null;
+      console.error('[life] runs failed:', message(e));
+      return [];
+    }
+  }
+
+  return { meaningOf, stakesOf, scenesFor, runsFor };
 }

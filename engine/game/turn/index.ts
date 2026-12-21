@@ -7,7 +7,7 @@ import { ASKS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.t
 import { SHAPES_MANY, SHAPES_ONE, SHAPE_DIRECT } from '../../constants/shapes.ts';
 import { COMPACT_AT } from '../../constants/context.ts';
 import { onRateWait } from '../../subq/index.ts';
-import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown } from '../../prompt/index.ts';
+import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt } from '../../prompt/index.ts';
 import { pairsFor, conversationText } from '../../cast/index.ts';
 import { latest, memoriesFor } from '../../life/index.ts';
 import { pickOne } from '../../utils/random.ts';
@@ -102,11 +102,14 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   let speakers = drawn;
   let closest = fixed ? null : drawThought(thoughtRanking);
   let plan: string | null = null;
+  // How the game's skills talk to each other, closest to this moment: examples for THE EXCHANGE.
+  const runs = said && !opening ? await deps.meaning.runsFor(about) : [];
+  const runsPrompt = runsForPrompt(runs);
   if (said && !opening) {
     const cast = fixed
       ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.`
       : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t));
-    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, cast, ledger: ledgerForPlan(thread.ledger), lost, circling, asked }, emit, timing);
+    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, cast, ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, lost, circling, asked }, emit, timing);
     if (plan) console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
     const chose = plan && !fixed ? parseCast(plan, candidates, forced, thoughtOptions.map((r) => r.t)) : null;
     if (chose) {
@@ -175,7 +178,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (mine != null) db.prepare('update turns set plan = ?, planWho = ? where id = ?').run(shown, JSON.stringify(planWho), mine);
-    messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
+    messages.push({ role: 'system', content: `${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });
   }
 
   const { reply, out } = await writeLines(ctx, messages, {

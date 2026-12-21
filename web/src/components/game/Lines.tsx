@@ -92,7 +92,7 @@ function PlanTree({ text, who, className, style }: { text: string; who: { id: st
               <summary><span className='tw' />{p.head.toLowerCase()}<span className='count'>{leaves(p.rows).length > 1 ? leaves(p.rows).length : ''}</span></summary>
               <ul>
                 {leaves(p.rows).map((r, k) => {
-                  if (p.head === 'THE SPEAKERS') {
+                  if (p.head === 'THE SPEAKERS' || p.head === 'THE EXCHANGE') {
                     const { w, point } = speaker(r);
                     return (
                       <li key={k} className='leaf who'>
