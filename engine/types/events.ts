@@ -20,6 +20,8 @@ export type TurnEvent =
   | { type: 'tool'; stage: 'call'; id: string; name: string | undefined; args: Record<string, unknown>; what: string; doing: string }
   | { type: 'tool'; stage: 'result'; id: string; name: string | undefined; result: string; size: number }
   | { type: 'plan'; text: string; who: PlanSpeaker[] }
+  // Facts and his positions this turn settled, written into the thread's ledger (prompt/settled.ts).
+  | { type: 'remembered'; items: string[] }
   | { type: 'voice'; voice: VoiceLine }
   | { type: 'audio'; index: number; url: string | null; error?: string }
   | { type: 'options'; options: Option[] }

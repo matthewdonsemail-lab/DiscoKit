@@ -61,6 +61,12 @@
 }
 
 /* A thought gained or internalized. */
+.game .line.remembered { margin: 12px 0 12px -20px; padding: 9px 12px 10px; border-left: 2px solid #d9b26b; background: linear-gradient(90deg, rgba(217,178,107,.13), rgba(217,178,107,.02)); text-indent: 0; animation: remembered 1.1s ease-out both; }
+.game .line.remembered .head { display: block; margin-bottom: 4px; font: 500 8.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #d9b26b; }
+.game .line.remembered .head::before { content: '✎ '; letter-spacing: 0; }
+.game .line.remembered .fact { display: block; font: 400 12pt/1.4 var(--spectral); color: #e3d9c2; }
+.game .line.remembered .fact + .fact { margin-top: 3px; }
+@keyframes remembered { 0% { opacity: 0; transform: translateX(-10px); box-shadow: 0 0 0 0 #d9b26b00; } 35% { opacity: 1; transform: none; box-shadow: 0 0 22px 0 #d9b26b55; } 100% { box-shadow: 0 0 0 0 #d9b26b00; } }
 .game p.thoughtrec { padding: 8px 12px; margin: 10px 0 10px -20px; border-left: 2px solid #cfe8e2; background: rgba(207,232,226,.05); text-indent: 0; }
 .game p.thoughtrec .thoughtname { display: block; color: #cfe8e2; text-transform: uppercase; letter-spacing: 1.5px; font-size: 12pt; }
 .game p.thoughtrec .fx { display: inline-block; color: #8b8576; font: 10pt var(--geologica); letter-spacing: 1px; margin: 2px 0 4px; }

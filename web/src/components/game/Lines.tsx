@@ -49,6 +49,16 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
         ))}
       </details>
     );
+  // Written into the ledger: what this turn settled, announced.
+  if (line.kind === 'remembered')
+    return (
+      <div className={`line remembered${fresh}`} style={style}>
+        <span className='head'>Remembered</span>
+        {line.items.map((x, i) => (
+          <span key={i} className='fact'><RichText text={x} /></span>
+        ))}
+      </div>
+    );
   if (line.kind === 'plan') return <PlanTree text={line.text} who={line.who ?? []} calls={line.calls ?? []} className={`line ptree${fresh}`} style={style} />;
   if (line.kind === 'timing') return <TimingTree total={line.total} steps={line.steps} className={`line ptree ttree${fresh}`} style={style} />;
   if (line.kind === 'note') return <p className={`line note${fresh}`} style={style}>{line.text}</p>;

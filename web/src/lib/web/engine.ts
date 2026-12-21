@@ -348,7 +348,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const fullText = await fullScenes(scenes, conversation);
   const scenesPrompt = scenesForPrompt(scenes, fullText);
   const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
-  const { settled } = plan ? updateSettled(input.settled, plan, turnNo) : { settled: input.settled ?? emptySettled() };
+  const { settled, added } = plan ? updateSettled(input.settled, plan, turnNo) : { settled: input.settled ?? emptySettled(), added: [] as string[] };
   const ledger = updateLedger(ledgerBefore, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
 
   const spoke = input.thread.filter((t) => t.who !== 'You' && t.who !== 'Thought');
@@ -372,6 +372,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
     const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
+    if (added.length) emit({ type: 'remembered', items: added });
     if (you) Object.assign(you, { plan: shown, planWho });
     const settledText = settledForPrompt(settled);
     messages.push({ role: 'system', content: `${settledText ? `${settledText}\n\n` : ''}${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });

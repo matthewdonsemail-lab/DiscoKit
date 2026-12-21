@@ -41,6 +41,7 @@ type Event =
   | { type: 'thinking'; stage: 'waiting'; ms: number }
   | { type: 'thinking'; stage: 'planning' }
   | { type: 'plan'; text: string; who?: PlanWho[] }
+  | { type: 'remembered'; items: string[] }
   | { type: 'tool'; stage: 'call'; id: string; name: string; what: string; doing?: string }
   | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number };
 
@@ -283,6 +284,15 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       const calls = (store.getState().game.think?.tools ?? []).map((c) => ({ ...c }));
       shownCalls = calls.length;
       return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'plan', text: ev.text, who: ev.who ?? [], calls } })); }, 0);
+    }
+    // Something settled this turn: announced, card and sound, as it goes into the ledger.
+    if (ev.type === 'remembered') {
+      return void enqueue(() => {
+        dispatch(game.addLine({ line: { kind: 'remembered', items: ev.items } }));
+        play('remember');
+        play('rememberInk', { delay: 0.22 });
+        pulse(0.6, '#d9b26b');
+      }, 1800);
     }
     if (ev.type === 'timing') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'timing', total: ev.total, steps: ev.steps } })); }, 0);
     if (ev.type === 'check') {

@@ -184,6 +184,8 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     const planWho = speakerList(speakers, thinking, clsOf);
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
+    // What this turn settled, announced as it's written into the ledger.
+    if (added.length) emit({ type: 'remembered', items: added });
     if (mine != null) db.prepare('update turns set plan = ?, planWho = ? where id = ?').run(shown, JSON.stringify(planWho), mine);
     const settledText = settledForPrompt(settled);
     messages.push({ role: 'system', content: `${settledText ? `${settledText}\n\n` : ''}${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });

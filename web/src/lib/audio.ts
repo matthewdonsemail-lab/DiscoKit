@@ -5,7 +5,7 @@
 
 type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
-  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead';
+  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead' | 'remember' | 'rememberInk';
 
 const SETS: Record<SetName, string[]> = {
   type: ['soona-type-01', 'soona-type-02', 'soona-type-03', 'soona-type-04', 'soona-type-05', 'soona-type-06'],
@@ -27,10 +27,13 @@ const SETS: Record<SetName, string[]> = {
   continue: ['hover-general-01'],
   // The options hold a skill check: the moment slows before you choose.
   checkAhead: ['cutscene-slowdown-01'],
+  // A fact written into the ledger: a snap, then the typewriter strikes it in.
+  remember: ['finger-snap'],
+  rememberInk: ['evrarts-typewriter-05'],
 };
 const VOLUME: Record<SetName, number> = {
   type: 0.25, line: 0.45, voice: 0.5, hover: 0.35, pick: 0.6, roll: 0.7, success: 0.7, failure: 0.7,
-  restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5, continue: 0.4, checkAhead: 0.35,
+  restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5, continue: 0.4, checkAhead: 0.35, remember: 0.9, rememberInk: 0.8,
 };
 
 // Ambience: three long beds looping under everything, each slowly swelling and receding,

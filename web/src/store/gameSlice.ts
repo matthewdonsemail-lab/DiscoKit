@@ -28,6 +28,7 @@ export type Line =
   // Where the turn's time went, step by step (shown folded at the end of the turn).
   | { key: number; kind: 'timing'; total: number; steps: TimingStep[]; greyed?: boolean }
   // How the turn was thought through before the skills spoke (the plain thinking pass).
+  | { key: number; kind: 'remembered'; items: string[]; greyed?: boolean }
   | { key: number; kind: 'plan'; text: string; who?: PlanWho[]; calls?: ToolCall[]; greyed?: boolean };
 
 export type PlanWho = { id: string; name: string; cls: string };
