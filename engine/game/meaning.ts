@@ -7,6 +7,8 @@ import { readJson } from '../utils/json.ts';
 import { clamp } from '../utils/random.ts';
 import type { GameContext } from './context.ts';
 import type { SkillCards } from '../types/index.ts';
+import { loadScenes } from '../cast/scenes.ts';
+import { sceneText, type Scene } from '../prompt/scenes.ts';
 
 // What was said, by meaning: each skill's and thought's closeness, and the lines themselves.
 export interface Meaning {
@@ -29,6 +31,8 @@ interface Indexes {
 export interface MeaningApi {
   meaningOf(text: string): Promise<Meaning | null>;
   stakesOf(text: string): Promise<number>;
+  // The game's scenes closest to this moment, one per conversation (empty without the model).
+  scenesFor(text: string, n?: number): Promise<Scene[]>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -106,5 +110,32 @@ export function createMeaning(ctx: GameContext): MeaningApi {
     }
   }
 
-  return { meaningOf, stakesOf };
+  // The game's scenes (cast/scenes.ts), embedded once: how moments like this one unfold.
+  let scenesIdx: Promise<{ scenes: Scene[]; index: EmbeddingIndex }> | null = null;
+  async function scenesFor(text: string, n = 3): Promise<Scene[]> {
+    try {
+      scenesIdx ??= (async () => {
+        const scenes = loadScenes(ctx.gameDb, ctx.init().skills);
+        return { scenes, index: await indexOf(ctx.repo, 'scenes', scenes.map(sceneText)) };
+      })();
+      const { scenes, index } = await scenesIdx;
+      const scores = index.scores(await embed([text]));
+      const order = [...scores.keys()].sort((a, b) => scores[b] - scores[a]);
+      const out: Scene[] = [];
+      const titles = new Set<string>();
+      for (const i of order) {
+        if (titles.has(scenes[i].title)) continue; // one per conversation, so they differ
+        titles.add(scenes[i].title);
+        out.push(scenes[i]);
+        if (out.length >= n) break;
+      }
+      return out;
+    } catch (e) {
+      scenesIdx = null;
+      console.error('[life] scenes failed:', message(e));
+      return [];
+    }
+  }
+
+  return { meaningOf, stakesOf, scenesFor };
 }

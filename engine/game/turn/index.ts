@@ -6,7 +6,7 @@ import { ASKS, DIRECT, LOST, ABOUT_ME } from '../../constants/patterns.ts';
 import { SHAPES_MANY, SHAPES_ONE, SHAPE_DIRECT } from '../../constants/shapes.ts';
 import { COMPACT_AT } from '../../constants/context.ts';
 import { onRateWait } from '../../subq/index.ts';
-import { turnBrief, overused, PERFORM_PLAN } from '../../prompt/index.ts';
+import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline } from '../../prompt/index.ts';
 import { pairsFor } from '../../cast/index.ts';
 import { latest, memoriesFor } from '../../life/index.ts';
 import { pickOne } from '../../utils/random.ts';
@@ -58,6 +58,11 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const meaning = await deps.meaning.meaningOf(about);
   const ranking = rank(ctx, about, meaning);
   timing.push({ label: 'Matching by meaning (local MiniLM)', ms: Date.now() - meanAt, detail: meaning ? 'skills and thoughts ranked by what you meant' : 'model unavailable, words only' });
+  // Scenes from the game that feel like this moment: how it should unfold, not what happens.
+  const scenesAt = Date.now();
+  const scenes = await deps.meaning.scenesFor(about);
+  const scenesPrompt = scenesForPrompt(scenes);
+  timing.push({ label: 'Finding scenes from the game like this one', ms: Date.now() - scenesAt, detail: scenes.length ? scenes.map((s) => s.title).join('; ') : 'none (no local model)' });
   const speakers = chooseSpeakers(ranking, me, { message: said, opening, check });
   const names = speakers.map((s) => s.name);
 
@@ -110,7 +115,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const brief = turnBrief({
     opening, names, lately, check, message: said, ranking, speakers, cards: ctx.init().cards, passives, levelOf: me.levelOf, meaning,
     thinking, thinkingEvidence: closest?.evidence ?? [], stakes, lost, circling, direct, shape, ownLately, phrases, tics,
-    stats: ctx.init().stats, skills, pairs: pairsFor(ctx.root, names), memories, cabinetNow: cabinetLines, asked,
+    stats: ctx.init().stats, skills, pairs: pairsFor(ctx.root, names), memories, cabinetNow: cabinetLines, asked, scenes: scenesPrompt,
   });
 
   // Near the compaction point: fold the older turns first.
@@ -133,13 +138,15 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // Think, then write (plan.ts).
   let plan: string | null = null;
   if (said && !opening) {
-    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, speakers, passives, thinking, lost, circling, asked }, emit, timing);
+    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, speakers, passives, thinking, lost, circling, asked, scenes: scenesPrompt }, emit, timing);
     if (plan) {
       console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
       // Who the plan is for, so the page can put each one's picture by its point.
       const planWho = speakerList(speakers, thinking, clsOf);
-      emit({ type: 'plan', text: plan, who: planWho });
-      if (mine != null) db.prepare('update turns set plan = ?, planWho = ? where id = ?').run(plan, JSON.stringify(planWho), mine);
+      // The scenes it followed, under the plan, so you can see how the turn was shaped.
+      const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((s) => `- ${s.title}${s.situation ? `: ${s.situation}` : ''} (${sceneOutline(s)})`).join('\n')}` : plan;
+      emit({ type: 'plan', text: shown, who: planWho });
+      if (mine != null) db.prepare('update turns set plan = ?, planWho = ? where id = ?').run(shown, JSON.stringify(planWho), mine);
       messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
     }
   }

@@ -67,6 +67,14 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   mkdirSync(join(site, 'assets/data'), { recursive: true });
   writeFileSync(join(site, 'assets/data/cast.json'), JSON.stringify(lines));
   writeFileSync(join(site, 'assets/data/beats.json'), JSON.stringify(loadBeats(gameDb, skillsList)));
+  // The game's scenes, for how a moment unfolds: up to six per conversation, the ones with
+  // choices and more skills first, to keep the download light.
+  const { loadScenes } = await import('../engine/cast/scenes.ts');
+  const perConv = new Map<string, ReturnType<typeof loadScenes>>();
+  for (const s of loadScenes(gameDb, skillsList)) (perConv.get(s.title) ?? perConv.set(s.title, []).get(s.title)!).push(s);
+  const rank = (s: ReturnType<typeof loadScenes>[number]) => (s.lines.some((l) => l.choices) ? 10 : 0) + s.lines.filter((l) => l.role === 'skill').length;
+  const kept = [...perConv.values()].flatMap((list) => list.sort((a, b) => rank(b) - rank(a)).slice(0, 6));
+  writeFileSync(join(site, 'assets/data/scenes.json'), JSON.stringify(kept));
   cpSync(resolve(repo, 'data/skillCards.json'), join(site, 'assets/data/skillCards.json'));
 }
 

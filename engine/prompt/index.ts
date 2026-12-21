@@ -3,5 +3,6 @@ export { buildPrefix, cardText, thoughtsText, type Prefix } from './prefix.ts';
 export { turnBrief, type BriefInput } from './brief.ts';
 export { planSystem, PERFORM_PLAN } from './plan.ts';
 export { overused } from './repetition.ts';
+export { scenesForPrompt, sceneOutline, sceneText, type Scene, type SceneLine } from './scenes.ts';
 export { STYLE } from './style.ts';
 export { TOOLS_TEXT } from './toolsText.ts';

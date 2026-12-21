@@ -24,9 +24,10 @@ export interface PlanInput {
   lost: boolean;
   circling: boolean;
   asked: boolean;
+  scenes: string;
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, speakers, passives, thinking, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, speakers, passives, thinking, lost, circling, asked, scenes }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   const cards = ctx.init().cards;
   return [
@@ -43,6 +44,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '',
       circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '',
       asked ? 'He asked you to look something up or do something: call the tools now, and put what you found under WHAT\'S TRUE.' : '',
+      scenes ? `${scenes}\nUnder THE SPEAKERS, plan who notices what and in what order the way these scenes unfold: something noticed, given away a piece at a time, answered by another skill, and a thread he could pull on next.` : '',
     ].filter(Boolean).join('\n\n') },
   ];
 }

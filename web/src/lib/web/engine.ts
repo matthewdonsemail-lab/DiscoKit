@@ -9,6 +9,7 @@ import { turnBrief } from '../../../../engine/prompt/brief.ts';
 import { planSystem, PERFORM_PLAN } from '../../../../engine/prompt/plan.ts';
 import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
+import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
 import { ASKS, CRISIS, DIRECT, LOST, ABOUT_ME, NEVER_SAY, EXCLUDE } from '../../../../engine/constants/patterns.ts';
@@ -52,6 +53,28 @@ export function gameData(): Promise<GameData> {
   })();
   data.catch(() => (data = null));
   return data;
+}
+
+// The game's scenes (scripts/buildSite.ts), matched by words: how moments like this unfold.
+let scenesData: Promise<{ scenes: Scene[]; score: (q: string[]) => number[] }> | null = null;
+async function scenesFor(text: string, n = 3): Promise<Scene[]> {
+  try {
+    scenesData ??= fetch('/assets/data/scenes.json').then((r) => r.json() as Promise<Scene[]>).then((scenes) => ({ scenes, score: bm25(scenes.map((s) => words(sceneText(s)))) }));
+    const { scenes, score } = await scenesData;
+    const s = score(words(text));
+    const out: Scene[] = [];
+    const titles = new Set<string>();
+    for (const i of [...s.keys()].sort((a, b) => s[b] - s[a])) {
+      if (s[i] <= 0 || titles.has(scenes[i].title)) continue;
+      titles.add(scenes[i].title);
+      out.push(scenes[i]);
+      if (out.length >= n) break;
+    }
+    return out;
+  } catch {
+    scenesData = null;
+    return [];
+  }
 }
 
 // ---- the player's log, through log's hosted server ----
@@ -253,6 +276,8 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const cls = clsOf(skills);
   emit({ type: 'thinking', stage: 'ranked', ranking: ranking.map((r) => ({ id: r.id, name: r.name, cls: cls(r.id), score: +r.score.toFixed(2) })), speakers: speakers.map((s) => ({ id: s.id, name: s.name, cls: cls(s.id) })), thoughts: [] });
 
+  const scenes = await scenesFor(about);
+  const scenesPrompt = scenesForPrompt(scenes);
   const memAt = Date.now();
   const memories = said && !EXCLUDE.test(said) ? await searchMessages(said, 24).catch(() => []) : [];
   timing.push({ label: 'Searching your messages (log)', ms: Date.now() - memAt, detail: `${memories.length} found` });
@@ -274,7 +299,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const brief = turnBrief({
     opening: !!input.opening, names, lately, check, message: said, ranking, speakers, cards, passives, levelOf, meaning: null,
     thinking: null, thinkingEvidence: [], stakes, lost, circling, direct, shape, ownLately, phrases, tics,
-    stats: null, skills, pairs: [], memories, cabinetNow, asked,
+    stats: null, skills, pairs: [], memories, cabinetNow, asked, scenes: scenesPrompt,
   });
 
   const prefix = buildPrefix(cast, thoughts, beats, cards, { life: [], toolsText: WEB_TOOLS_TEXT });
@@ -291,14 +316,15 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),
       { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', `This turn's speakers, in order: ${speakers.map((sp) => `\n- ${sp.name} (${cards[sp.id]?.ability ?? 'a skill'}): ${passives.get(sp.id)!.success ? 'passed its check' : 'FAILED its check'}`).join('')}`, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', `This turn's speakers, in order: ${speakers.map((sp) => `\n- ${sp.name} (${cards[sp.id]?.ability ?? 'a skill'}): ${passives.get(sp.id)!.success ? 'passed its check' : 'FAILED its check'}`).join('')}`, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : '', scenesPrompt ? `${scenesPrompt}\nUnder THE SPEAKERS, plan who notices what and in what order the way these scenes unfold.` : ''].filter(Boolean).join('\n\n') },
     ];
     const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
     plan = t.text || null;
     if (plan) {
       const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
-      emit({ type: 'plan', text: plan, who: planWho });
-      if (you) Object.assign(you, { plan, planWho });
+      const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((s) => `- ${s.title}${s.situation ? `: ${s.situation}` : ''} (${sceneOutline(s)})`).join('\n')}` : plan;
+      emit({ type: 'plan', text: shown, who: planWho });
+      if (you) Object.assign(you, { plan: shown, planWho });
       messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
     }
   }

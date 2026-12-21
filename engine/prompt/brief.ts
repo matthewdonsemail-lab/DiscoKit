@@ -34,9 +34,11 @@ export interface BriefInput {
   memories: string[];
   cabinetNow: string[];
   asked: boolean;
+  // How moments like this unfold in the game (prompt/scenes.ts), or ''.
+  scenes: string;
 }
 
-export function turnBrief({ opening, names, lately, check, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, stakes, lost, circling, direct, shape, ownLately, phrases, tics, stats, skills, pairs, memories, cabinetNow, asked }: BriefInput): string {
+export function turnBrief({ opening, names, lately, check, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, stakes, lost, circling, direct, shape, ownLately, phrases, tics, stats, skills, pairs, memories, cabinetNow, asked, scenes }: BriefInput): string {
   return [
   opening
     ? `The game is starting. ${names[0]} opens, out of what's been going on in his life lately (his latest messages, newest first):\n${lately.join('\n')}`
@@ -49,6 +51,7 @@ export function turnBrief({ opening, names, lately, check, message, ranking, spe
     const strong = levelOf(sp.id) >= 4;
     return `- ${sp.name} (level ${levelOf(sp.id)}, ${strong ? 'strong' : 'weak'}): passive ${pc.label}. ${pc.success ? `Success: ${c?.success ?? 'it lands'}` : `FAILURE: it misfires, ${c?.failure ?? 'it gets it wrong, confidently'}`}. ${strong ? c?.high ?? '' : c?.low ?? ''}${meaning ? `\n  Game moments closest to this one, how ${sp.name} took them (manner only, never their content):\n${meaning.linesFor(sp.id, 4).map((l) => `    · ${l}`).join('\n')}` : ''}`;
   }).join('\n')}${thinking && meaning ? `\n${thinking.name} (the thought; the game's talk around it, manner only):\n${meaning.thoughtLinesFor(thinking.id).map((l) => `    · ${l}`).join('\n') || '    · (none recorded)'}` : ''}`,
+  scenes,
   `FRESH THIS TURN. This thread is long and has started repeating itself; break the pattern.
 - A failed passive check misfires by being WRONG in an interesting, in-character way, as in the game: a confident wrong conclusion, bad advice, the wrong appetite, a misread of someone. Never by trailing off or second-guessing itself: no "that came out wrong", "forget it", "no, wait", "I had something", "say it back to me", "I don't have the shape of this". Another speaker may catch the mistake, briefly.
 - Tone: ${stakes > 0.6 ? 'this is serious for him. Be direct, specific and steady; jokes only if they help.' : stakes > 0.35 ? 'it matters to him; mostly straight, with some play.' : 'light; the skills can play.'}${lost ? `
