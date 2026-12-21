@@ -172,9 +172,37 @@ export function hearLine(store: AppStore, l: { audio?: string | null; cls?: stri
   });
 }
 
+// "/": the latest turn again from its first line, each line picked and heard in order (one
+// with no voice is shown for the time it takes to read). "/" again, an arrow key or Escape
+// stops it; it doesn't run while a turn is being played.
+let replayRun = 0;
+export const stopReplay = () => { replayRun++; stopLine(); };
+export async function playFromTop(store: AppStore): Promise<void> {
+  const { lines, busy } = store.getState().game;
+  if (busy) return;
+  const mine = ++replayRun;
+  const lastYou = lines.map((l) => l.kind).lastIndexOf('you');
+  const voices = lines.slice(lastYou + 1).filter((l) => l.kind === 'voice');
+  for (const l of voices) {
+    if (mine !== replayRun || store.getState().game.busy) return;
+    store.dispatch(game.setCursor(l.key));
+    document.querySelector(`.column [data-key="${l.key}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (l.kind !== 'voice') continue;
+    stopLine();
+    setHue(l.cls ?? '');
+    showSpeaker(store, l.id, l.cls ?? '');
+    setThermal(true);
+    if (l.audio) await speakLine(l.audio);
+    else await new Promise((ok) => setTimeout(ok, readTime(l.text)));
+    if (mine === replayRun) await new Promise((ok) => setTimeout(ok, 450)); // a breath between lines
+  }
+  if (mine === replayRun && !store.getState().game.busy) setThermal(false);
+}
+
 // The arrow keys: step back or on through the spoken lines, each heard as it's picked. Right
 // on the newest line is CONTINUE (when it's ready).
 export function stepLine(store: AppStore, dir: -1 | 1): boolean {
+  replayRun++; // stepping stops a replay from the top
   const { lines, cursor } = store.getState().game;
   const voices = lines.filter((l) => l.kind === 'voice');
   if (!voices.length) return false;

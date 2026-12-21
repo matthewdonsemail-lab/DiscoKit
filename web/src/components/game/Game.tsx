@@ -9,7 +9,7 @@ import { game, type NewLine, type Option } from '~/store/gameSlice';
 import { settings, readSettings } from '~/store/settingsSlice';
 import { character } from '~/store/characterSlice';
 import { initAudio, applySettings } from '~/lib/audio';
-import { skip, runTurn, stepLine } from '~/lib/turn';
+import { skip, runTurn, stepLine, playFromTop, stopReplay } from '~/lib/turn';
 import { showSpeaker } from '~/lib/turn';
 import { setGameCovered } from '~/lib/prism';
 import Prism from './Prism';
@@ -62,6 +62,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const columnRef = useRef<HTMLDivElement>(null);
+  const replayingFromTop = useRef(false); // "/" is replaying the latest turn
   // A new thread's opening waits for the way in to finish, and for log to read from.
   const openingWaits = useRef(false);
   const openWhenReady = useCallback(async () => {
@@ -154,10 +155,25 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       const toggle = (p: Panel) => dispatch(game.openPanel(open === p ? null : p));
       if (e.key === 't' || e.key === 'T') return void toggle('cabinet');
       if (e.key === 'c' || e.key === 'C') return void toggle('character');
-      if (e.key === 'Escape') return void dispatch(game.openPanel(null));
+      if (e.key === 'Escape') {
+        if (replayingFromTop.current) { replayingFromTop.current = false; stopReplay(); }
+        return void dispatch(game.openPanel(null));
+      }
       if (open) return;
       // Space or Enter moves on: CONTINUE, or the voice cut short.
       if ((e.key === ' ' || e.key === 'Enter') && !(e.target as HTMLElement)?.closest?.('button, a, input, summary') && skip()) return void e.preventDefault();
+      // "/" plays the latest turn again from its first line; again stops it.
+      if (e.key === '/' && (e.target as HTMLElement)?.tagName !== 'INPUT') {
+        e.preventDefault();
+        if (replayingFromTop.current) {
+          replayingFromTop.current = false;
+          stopReplay();
+          return;
+        }
+        replayingFromTop.current = true;
+        void playFromTop(store).finally(() => (replayingFromTop.current = false));
+        return;
+      }
       // Left and right step back and on through the spoken lines, each heard as it's picked.
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
