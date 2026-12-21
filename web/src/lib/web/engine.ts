@@ -11,7 +11,7 @@ import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
-import { beatOf, fullScenes, ledgerForPlan, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
+import { beatOf, fullScenes, ledgerForPlan, scenesShown, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
 import { ASKS, CRISIS, DIRECT, LOST, ABOUT_ME, NEVER_SAY, EXCLUDE } from '../../../../engine/constants/patterns.ts';
@@ -322,7 +322,8 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const ledgerBefore = input.ledger ?? [];
   const scenes = scenesWithLedger(matched, ledgerBefore);
   const conversation = (c: number) => fetch(`/assets/data/conversations/${c}.txt`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
-  const scenesPrompt = scenesForPrompt(scenes, await fullScenes(scenes, conversation));
+  const fullText = await fullScenes(scenes, conversation);
+  const scenesPrompt = scenesForPrompt(scenes, fullText);
   const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
   const ledger = updateLedger(ledgerBefore, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
 
@@ -345,7 +346,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   messages.push({ role: 'system', content: brief });
   if (plan) {
     const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
-    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => { const e = ledger.find((y) => y.conv === x.conv); return `- ${x.title}${x.situation ? `: ${x.situation}` : ''}${x.lines.length ? ` (${sceneOutline(x)})` : ''}${e?.beats.length ? ` · beats: ${e.beats.map((b) => `turn ${b.turn}: ${b.note}`).join('; ')}` : ''}`; }).join('\n')}` : plan;
+    const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (you) Object.assign(you, { plan: shown, planWho });
     messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });

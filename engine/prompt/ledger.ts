@@ -64,6 +64,19 @@ export function updateLedger(ledger: LedgerEntry[], matched: Scene[], beat: stri
 // story opened on.
 export const beatOf = (beat: string, opened: string): string => beat.trim() || (opened.trim() ? `opened on: ${opened.trim()}` : '');
 
+// The scenes as the turn's thinking shows them: each with how much of the game went to the
+// writer (its whole conversation and the ones it leads to), and the beats hit in it.
+export function scenesShown(scenes: Scene[], full: (string | null)[], ledger: LedgerEntry[], outline: (s: Scene) => string): string {
+  const total = full.reduce((n, t) => n + (t?.length ?? 0), 0);
+  const one = (s: Scene, i: number) => {
+    const t = full[i];
+    const sent = t ? `${Math.round(t.length / 4).toLocaleString()} tokens, ${t.split('\n').filter((l) => /^\[\d+\]/.test(l)).length} lines, ${1 + linkedConvs(t, s.conv).length === 1 ? 'one conversation' : `${1 + linkedConvs(t, s.conv).length} conversations`}` : 'given with an earlier scene';
+    const e = ledger.find((y) => y.conv === s.conv);
+    return `- ${s.title}${s.situation ? `: ${s.situation}` : ''} [sent whole: ${sent}]${s.lines.length ? ` (matched at: ${outline(s)})` : ' (from the ledger)'}${e?.beats.length ? ` · beats: ${e.beats.map((b) => `turn ${b.turn}: ${b.note}`).join('; ')}` : ''}`;
+  };
+  return `SCENES FROM THE GAME: the writer got all of each, ${Math.round(total / 4).toLocaleString()} tokens of the game's dialogue\n${scenes.map(one).join('\n')}`;
+}
+
 // The conversations a conversation leads to (its "conversation N [id]" links).
 export const linkedConvs = (text: string, self: number): number[] => [...new Set([...text.matchAll(/conversation (\d+) \[/g)].map((m) => Number(m[1])))].filter((c) => c !== self);
 
