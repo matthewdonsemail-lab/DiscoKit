@@ -17,6 +17,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   const { lines, loading, arrived, live } = useAppSelector((s) => s.game);
   const think = useAppSelector((s) => s.game.think);
   const cont = useAppSelector((s) => s.game.continue);
+  const contWait = useAppSelector((s) => s.game.continueWait);
   const optionCount = useAppSelector((s) => s.game.options.length);
   const firstFresh = useRef<number | null>(null);
   const store = useAppStore();
@@ -69,9 +70,14 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
       ))}
       <ThinkBlock />
       {cont && (
-        <div className='options continue'>
+        <div className={`options continue${contWait ? ' waiting' : ''}`}>
           <p className='choice'>
-            <a onClick={(e) => { e.stopPropagation(); skip(); }}>Continue</a>
+            {/* Greyed, saying what it waits on; then that fades out and CONTINUE fades in. */}
+            <a onClick={(e) => { e.stopPropagation(); skip(); }} aria-disabled={!!contWait}>
+              <span key={contWait ? 'wait' : 'go'} className='label'>
+                {contWait ? <><i className='spin' />{contWait}</> : 'Continue'}
+              </span>
+            </a>
           </p>
         </div>
       )}

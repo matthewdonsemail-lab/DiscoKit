@@ -45,12 +45,14 @@ type Event =
 // A line someone says can wait on CONTINUE, like the game: it shows with the line, pressing it
 // cuts the voice and moves on, and once the line's said it waits there until you press it, or
 // until the options are ready (they take its place, as the game's choice does).
-type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean };
+// CONTINUE is greyed until what comes next is ready: the next line written and its voice
+// made, or the options; it says what it's waiting on, and a press while it's grey does nothing.
+type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean; ready?: () => boolean; who?: string };
 const reveal: Step[] = [];
 let revealing: Promise<void> | null = null;
 let skipHold: (() => void) | null = null;
 let skipSpeech: (() => void) | null = null;
-let continueShown: ((on: boolean) => void) | null = null; // set by the turn: shows or hides CONTINUE
+let continueShown: ((on: boolean, waitingOn: string | null) => void) | null = null; // set by the turn: shows or hides CONTINUE
 let waitsOnContinue = () => false; // the pace setting, read by the turn
 let pressed = false;
 let showing = false; // CONTINUE is on screen
@@ -58,10 +60,31 @@ let stepWaits = false; // the step running now waits on CONTINUE
 // The line is on screen: CONTINUE comes up with it, unless the options are already waiting
 // (the last line before a choice leads straight into it, like the game's).
 const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
-const setContinue = (on: boolean) => { showing = on; continueShown?.(on); };
+// What CONTINUE is waiting on, or null when it's ready.
+const waitingOn = (): string | null => {
+  const next = reveal[0];
+  if (!next) return 'The voices are still writing…';
+  if (next.instant || !next.ready || next.ready()) return null;
+  return `${next.who ?? 'The next voice'} is clearing its throat…`;
+};
+let watch: ReturnType<typeof setInterval> | null = null;
+let lastWait: string | null | undefined;
+const setContinue = (on: boolean) => {
+  showing = on;
+  if (watch) clearInterval(watch);
+  watch = null;
+  lastWait = undefined;
+  if (!on) return void continueShown?.(false, null);
+  const update = () => {
+    const w = waitingOn();
+    if (w !== lastWait) continueShown?.(true, (lastWait = w));
+  };
+  update();
+  watch = setInterval(update, 120);
+};
 
-function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false) {
-  reveal.push({ fn, ms, instant, cont });
+function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false, ready?: () => boolean, who?: string) {
+  reveal.push({ fn, ms, instant, cont, ready, who });
   revealing ??= pump();
   return revealing;
 }
@@ -93,6 +116,7 @@ async function pump() {
 
 // Click, Space or CONTINUE: move on now. true if there was something to skip.
 export function skip(): boolean {
+  if (showing && waitingOn()) return true; // greyed: what comes next isn't ready, so nothing
   const any = !!(skipHold || skipSpeech);
   if (any && showing) play('continue');
   pressed = true;
@@ -147,7 +171,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   if (o?.skill && o.id) showSpeaker(store, o.id, o.cls ?? ''); // the beats: portrait up 0.1 s after the pick
   if (o?.skill) stripSpin();
   dispatch(game.turnStarted());
-  continueShown = (on) => dispatch(game.showContinue(on));
+  continueShown = (on, waiting) => dispatch(game.showContinue({ on, waiting }));
   waitsOnContinue = () => store.getState().settings.pace === 'continue';
   setThermal(true); // the painting goes thermal for the turn, and back once it's over
   if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
@@ -306,7 +330,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
         else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
         skipSpeech = null;
-      }, 500, false, true); // a breath after it's spoken, or CONTINUE
+      }, 500, false, true, () => audio[i] !== undefined, v.skill); // a breath after it's spoken, or CONTINUE; ready once its voice is
       return;
     }
     if (ev.type === 'audio') {

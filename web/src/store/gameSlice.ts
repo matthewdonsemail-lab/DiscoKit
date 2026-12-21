@@ -61,6 +61,7 @@ type GameState = {
   context: ContextInfo | null; // how full the context sent to SubQ is
   panel: Panel; // a screen open over the game: the Thought Cabinet or your character
   continue: boolean; // CONTINUE is showing under the line just said
+  continueWait: string | null; // what it's waiting on while greyed, or null when ready
 };
 
 const initialState: GameState = {
@@ -77,6 +78,7 @@ const initialState: GameState = {
   portrait: null,
   panel: null,
   continue: false,
+  continueWait: null,
 };
 
 let nextKey = 1;
@@ -110,8 +112,9 @@ const gameSlice = createSlice({
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));
     },
-    showContinue(state, a: PayloadAction<boolean>) {
-      state.continue = a.payload;
+    showContinue(state, a: PayloadAction<{ on: boolean; waiting: string | null }>) {
+      state.continue = a.payload.on;
+      state.continueWait = a.payload.on ? a.payload.waiting : null;
     },
     setOptions(state, a: PayloadAction<Option[]>) {
       state.options = a.payload;

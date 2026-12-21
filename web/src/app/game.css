@@ -75,6 +75,12 @@
 .game .options.continue { margin-top: .9em; animation: contIn .35s ease-out both; }
 .game .options.continue p.choice a { display: block; text-align: center; text-transform: uppercase; letter-spacing: .12em; font-size: 13pt; color: #f3ece4; background: #a8361a; padding: 7px 0 6px; transition: background .15s; }
 .game .options.continue p.choice a:hover { background: #c8431f; }
+.game .options.continue.waiting p.choice a { background: #3a2a24; color: #8b7f74; cursor: default; text-transform: none; letter-spacing: .02em; font-style: italic; }
+.game .options.continue p.choice a { transition: background .45s, color .45s; }
+.game .options.continue .label { display: inline-flex; align-items: center; justify-content: center; gap: 9px; animation: contLabel .45s ease-out both; }
+.game .options.continue .label .spin { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #5a4a40; border-top-color: #c5b9a8; animation: thinkSpin .9s linear infinite; }
+@keyframes contLabel { from { opacity: 0; } }
+.game .options.continue.waiting p.choice a:hover { background: #3a2a24; }
 @keyframes contIn { from { opacity: 0; transform: translateY(4px); } }
 .game p.choice.white, .game p.choice.red { padding: 4px 8px; margin: 6px 0 6px -20px; text-indent: 0; }
 .game p.choice.white { background: #cbc5b7; }
