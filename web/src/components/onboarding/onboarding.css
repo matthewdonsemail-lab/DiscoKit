@@ -100,3 +100,6 @@
 .ob-built a:hover { color: #fff; border-bottom-color: #d8431c; }
 .ob-built img { display: block; }
 .ob-built .ob-built-log { border-radius: 22%; }
+
+/* The demo build's corner slab. */
+.ob-slab.ob-demo { position: fixed; z-index: 70; right: 18px; bottom: 16px; padding: 8px 20px 7px; font-size: 8.5pt; letter-spacing: 2px; color: #e9e4d8; }

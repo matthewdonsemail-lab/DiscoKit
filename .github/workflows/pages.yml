@@ -1,4 +1,6 @@
-# The DiscoKit page (site/) on GitHub Pages: published whenever site/ changes on main.
+# GitHub Pages: forwards to the DiscoKit demo on Cloudflare Pages (discokit.pages.dev). The
+# demo is a static Next.js export that lives at the root of its domain, and GitHub Pages
+# serves this repo under /DiscoKit/, so here it's a redirect.
 name: Pages
 
 on:
@@ -25,8 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: The redirect page
+        run: |
+          mkdir -p redirect
+          for f in index.html 404.html; do
+            printf '<!doctype html><meta charset="utf-8"><title>DiscoKit</title><meta http-equiv="refresh" content="0; url=https://discokit.pages.dev/"><link rel="canonical" href="https://discokit.pages.dev/"><meta property="og:image" content="https://discokit.pages.dev/opengraph-image.jpg"><p>DiscoKit has moved to <a href="https://discokit.pages.dev/">discokit.pages.dev</a>.</p>' > redirect/$f
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: redirect
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -2,6 +2,8 @@
 // in to hosted log). Playing with neither opens the sign-in instead of sending anything.
 import { onboarding, type LogStatus } from '~/store/onboardingSlice';
 import type { AppStore } from '~/store';
+import { DEMO } from '~/lib/demo/flag';
+import { demoSignIn } from '~/lib/demo/api';
 
 export async function refreshLog(store: AppStore): Promise<LogStatus | null> {
   const status = await fetch('/api/log/status', { cache: 'no-store' })
@@ -23,7 +25,7 @@ export async function logReady(store: AppStore): Promise<boolean> {
 // Off to log's sign-in (and back to /api/log/callback).
 // A full page load on purpose: the route redirects on to log's own site.
 // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-export const signInWithLog = () => location.assign('/api/log/signin');
+export const signInWithLog = () => (DEMO ? demoSignIn() : location.assign('/api/log/signin'));
 
 export async function signOutOfLog(store: AppStore): Promise<void> {
   const status = await fetch('/api/log/signout', { method: 'POST' }).then((r) => r.json() as Promise<LogStatus>).catch(() => null);

@@ -25,6 +25,7 @@ import CharacterPanel from '~/components/character/CharacterPanel';
 import TopBar from './TopBar';
 import SettingsPanel from '~/components/settings/SettingsPanel';
 import Onboarding from '~/components/onboarding/Onboarding';
+import DemoBadge from '~/components/onboarding/DemoBadge';
 import { onboarded } from '~/store/onboardingSlice';
 import { refreshLog } from '~/lib/log';
 import type { Panel, TimingStep } from '~/store/gameSlice';
@@ -178,6 +179,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       {soundBlocked && <div className='sound-blocked'>Click anywhere to turn the sound on</div>}
       <TopBar />
       <Onboarding onDone={openWhenReady} />
+      <DemoBadge />
     </div>
   );
 }

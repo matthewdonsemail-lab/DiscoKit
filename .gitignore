@@ -47,3 +47,6 @@ data/agent/
 
 # Line embeddings from the local MiniLM model (lifeEmbed.js): rebuilt automatically
 data/embeddings/
+
+# The demo build's export (scripts/buildDemo.ts copies it into site/)
+web/out/

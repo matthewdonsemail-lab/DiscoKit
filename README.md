@@ -8,7 +8,7 @@ It's built on top of **[log](https://log.listeningkit.com)** (log.listeningkit),
 
 ![DiscoKit's way in: the logo over the skills' cards, Sign in with log](docs/screenshots/onboarding/home.png)
 
-**See it on the web: [discokit.pages.dev](https://discokit.pages.dev) · [GitHub Pages](https://matthewdonsemail-lab.github.io/DiscoKit/)** (the page about it; the game itself runs on your computer)
+**[Play the demo: discokit.pages.dev →](https://discokit.pages.dev)** The real app in your browser, playing a made-up player's life: sign in, the shots, the tour, then type anything and a scripted turn plays out. No keys, no log. (`npm run build:demo` builds it into `site/`; CI deploys it.)
 
 ![DiscoKit: the painting on the left, the voices on the right](docs/screenshots/explained/game.jpg)
 

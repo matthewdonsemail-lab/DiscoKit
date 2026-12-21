@@ -8,6 +8,7 @@ import { useAppDispatch, useAppSelector } from '~/store/hooks';
 import { onboarding } from '~/store/onboardingSlice';
 import { signInWithLog } from '~/lib/log';
 import { play } from '~/lib/audio';
+import { DEMO } from '~/lib/demo/flag';
 
 export default function SignIn() {
   const dispatch = useAppDispatch();
@@ -21,7 +22,9 @@ export default function SignIn() {
     <div className='ob-front' role='dialog' aria-modal='true' aria-label='Sign in to DiscoKit'>
       <Image className='ob-front-logo' src='/brand/discokit.png' width={2131} height={738} sizes='(max-width: 900px) 86vw, 760px' alt='DiscoKit: intent-based agent framework' priority />
       <p className='ob-slab ob-slab-black ob-front-line'>
-        {reason === 'needLog' ? 'The skills need your life to read. Sign in with log first.' : 'Your life, read by 24 skills. Sign in with log to start.'}
+        {DEMO
+          ? 'Your life, read by 24 skills. This demo plays a made-up player’s: sign in to start.'
+          : reason === 'needLog' ? 'The skills need your life to read. Sign in with log first.' : 'Your life, read by 24 skills. Sign in with log to start.'}
       </p>
       {error && <p className='ob-slab ob-slab-black ob-front-error'>The sign-in didn’t finish: {error}</p>}
       <button className='ob-slab ob-slab-red ob-front-go' onClick={go} autoFocus>

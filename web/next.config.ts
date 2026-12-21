@@ -4,7 +4,13 @@ import { resolve } from 'node:path';
 // The game, built the way the skill editor is: Next.js, React, Redux, Tailwind.
 // The engine (../engine/) and the skill editor's own source
 // (../skill-editor, a submodule) live outside web/, so Turbopack's root is the repo.
+// The demo build (DISCOKIT_DEMO=1, scripts/buildDemo.ts): a static export for Cloudflare
+// Pages. No server: the route handlers (route.ts) are left out, and the page answers its own
+// /api calls (src/lib/demo/api.ts). Images go as they are (pre-converted to WebP).
+const demo = process.env.DISCOKIT_DEMO === '1';
+
 const nextConfig: NextConfig = {
+  ...(demo ? { output: 'export' as const, pageExtensions: ['tsx'], env: { NEXT_PUBLIC_DISCOKIT_DEMO: '1' } } : {}),
   // The local models (transformers.js, onnxruntime) and the MCP client run as plain Node
   // packages on the server, not bundled.
   serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk'],
@@ -29,7 +35,7 @@ const nextConfig: NextConfig = {
   },
   // Images through Next's optimizer: the skill cards (PNG, ~230 KB each) go out as WebP or
   // AVIF at the size they're shown, a few tens of KB.
-  images: { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
+  images: demo ? { unoptimized: true } : { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
 };
 
 export default nextConfig;

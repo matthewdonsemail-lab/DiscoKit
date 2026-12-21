@@ -1,0 +1,2093 @@
+[
+ {
+  "id": "aces_high",
+  "name": "Ace's High",
+  "problem": "The Insulindian Civil War was not the first war to see the use of aerostatic aircraft on both sides, but it was the longest. For eight years folded multi-rotor aircrafts criss-crossed the air above Revachol, Ozonne, Face-A-La-Mer, and the Arcade Islands. They made sweeps over sandy beaches and shot each other out of the blue sky, then sank as wrecks to the bottom of the sea. The Ace's High was a custom on the revolutionary side, performed by squadron mates after landing. Lieutenant Kitsuragi likes it... why is that?",
+  "solution": "For the rest of the world the Ace's High is *just a cool Revachol* thing, politically neutral. In Revachol it still holds revolutionary connotations. Also, have you looked at Lieutenant Kitsuragi's *clothes*? He wears a bomber jacket, just like the ones worn by aerostatic brigades. And those cargo pants could store tools for hotfixing your aerostatic... maybe you should ask him about this?",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+1 Espirit de Corps",
+    "label": "The roots of the RCM"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Ace's high!\" The lieutenant raises his right hand, waiting for you to slap it.",
+    "clip": "npc_clip_31899.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Okay,\" he mumbles for a second, then lowers his hand. \"Maybe it's not customary in the 41st to perform an Ace's High. In the 57th we've carried over the custom from the Revolution. Maybe it's bad luck... anyway.\"",
+    "clip": "npc_clip_31456.ogg"
+   },
+   {
+    "who": "Empathy",
+    "text": "You left him hanging on an Ace's High?! What is wrong with you, you sharpshooting asshole?",
+    "clip": "clip_14444.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "The Ace's High -- a custom invented by the aerostatic brigades during the Revolution -- is used to celebrate success in Revachol. Especially in sports. The gesture has spread across the world, despite the defeat of the revolutionaries themselves.",
+    "clip": "clip_14493.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"By being a damn good shot -- Ace's High!\" The lieutenant raises his right hand, waiting for you to slap it.",
+    "clip": "npc_clip_31173.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Hell yeah!\" The lieutenant exclaims. \"My climbing might not have been as disco as your jump, but can we still get an Ace's High?\"",
+    "clip": "npc_clip_04769.ogg"
+   }
+  ]
+ },
+ {
+  "id": "aces_low",
+  "name": "Ace's Low",
+  "problem": "The Insulindian Civil War was not the first war to see the use of hybrid airships on both sides, but it was the *coolest*. For an entire decade folded multi-rotor fighters got into dogfights above Revachol, Ozonne, Semenine, and the Arcade Islands, spitting death at one another. They flew over sandy beaches and shot each other out of the azure sky, crashing into city blocks and setting island forests ablaze. The Ace's Low was a custom among revolutionary brigades, performed after multiple kills. Lieutenant Kitsuragi seems fond of it… why?",
+  "solution": "For the rest of the world the Ace's Low is *just some cool Revachol* thing, politically neutral. In Revachol it still holds revolutionary connotations. Also, have you looked at Lieutenant Kitsuragi's *clothes*? He wears a bomber jacket, just like the ones worn by aerostatic brigades. And those cargo pants look like they could fit tools for hotfixing your burning aerostatic... you should ask him about this.",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+1 Espirit de Corps",
+    "label": "The roots of the RCM"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Interfacing",
+    "text": "You could add an Ace's Low to it, if you like. By turning your back after the High and waiting for another.",
+    "clip": "clip_14665.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "But then it does -- and with furious precision! The lieutenant is not one to leave an Ace's Low hanging.",
+    "clip": "npc_clip_31433.ogg"
+   }
+  ]
+ },
+ {
+  "id": "advanced_race_theory",
+  "name": "Advanced Race Theory",
+  "problem": "A mass of fantastic races swirls in your head: desert pygmees playing with their own excrement, kojkos juggling potatoes, eczema ridden mauns grinning and dancing on wooden clogs. Everyone is there, the whole race gang, plus some that you may have come up with yourself: the thieving sub-kipts and the seolite cast of Fortunates hatching some kind of scheme. In the eye of this *race empyreon*, a vertigo reaching up to the heavens, you sense something... drawing nearer... nearer...",
+  "solution": "Everything is calm in the eye of the racestorm. Your mind is lucid and bright. The mindbending phylogenetics appear more distant and, to be fair, a little ridiculous. The great Race Mystery has cleared up. All that's left to do is to verbalize your thoughts - go and talk to Measurehead about your newly-found insights.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Drama",
+    "label": "Fooled by the absurdity"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Conceptualization",
+    "label": "The Mystery is mostly aesthetic"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Rhetoric",
+    "text": "Well, not as such. What you do with a mastery of advanced race theory is up to you. You could reject the findings, sure -- or accept them and become an advanced racist.",
+    "clip": "clip_03374.ogg"
+   }
+  ]
+ },
+ {
+  "id": "age_bracket",
+  "name": "Date of Birth Generator",
+  "problem": "Your face looks like it’s 58 and your body feels like it’s 60. Your mind feels like it’s lived for one day or a hundred. Both longer than they ought to be, the day and the century.... But for how long, then, has this thing attached to your sentience walked the planet’s crust? Time to start racking those brains of yours, Elder One. When and where were you born?",
+  "solution": "You were born in the year ‘07, in the last year of the Commune of Revachol, right before it fell. In the Old Military Hospital, on the ground floor where people usually came to die, during a snowstorm. The Revolution had about one year left to go and the fires were still burning bright. There were explosions in the blizzard. This was 44 years ago. You are 44 years old. The bloating might never leave your face, but beneath it -- you still have some years. You still have some hope.",
+  "effects": [],
+  "lines": []
+ },
+ {
+  "id": "apocalypse_cop",
+  "name": "Cop of the Apocalypse",
+  "problem": "You woke up in a hotel room and started rambling about the end of the world. It's not your normal everyday doom-crying, either. Something truly colossal is approaching -- the Gloaming. The Culling. The Bloodletting of Unimaginable Proportions. Until now you've been *pleasantly* vague about the precise nature of this cataclysm. No more! Put the Bloodletting on the burner and *really* figure out what's threatening the fragile physical reality you just found yourself in.",
+  "solution": "It's not fire. It's not ash. There will most certainly be a sea of corpses leading up to the Event, but it won't be war or pestilence that causes it, oh no. The Event will belong to a genre of cataclysm no man has dared to suspect would ever come to pass. You can only sense the *shape* of it. Like a cavity, a pit opening up in your stomach. A throat into which the world will vanish. The streets, the grass, the stars -- all will be *rolled back*. By whom, by what? And how? You don't know. All you know is -- you’re not joking around.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Rhetoric",
+    "label": "Rambling madman"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Klaasje (Miss Oranje Disco Dancer)",
+    "text": "\"Have I ever... This is the fabled Cop of the Apocalypse.\"",
+    "clip": "npc_clip_28424.ogg"
+   }
+  ]
+ },
+ {
+  "id": "arno_van_eyck",
+  "name": "Arno van Eyck",
+  "problem": "The question won’t leave you – why did the melody line from a broken and discarded tape fit perfectly into a song played by some speedfreaks in a frozen tent? Can it be a coincidence? Maybe it’s the hand of the Man-Machine himself, in his attempt to craft a perfect song. Maybe Egg Head is actually Arno van Eyck in disguise!? Eyck? Egg? Hmm...",
+  "solution": "Okay, so Egg Head is clearly not Van Eyck in disguise. Van Eyck is an Oranjese disc jockey -- but those people get around. Especially in Revachol, in the clubs on Boogie Street. Perhaps he stayed here for a short stint and discarded part of the song he was working on. Just threw it away. And then it ended up in the hawthorn tree. But why? Did he think it was *retrograde*? It wasn’t. Perhaps he caught a glimpse of the future and did not want for it to arrive just yet. Perhaps the city whispered the topline to him and he was frightened by it?",
+  "effects": [],
+  "lines": [
+   {
+    "who": "Encyclopedia",
+    "text": "Or maybe it's not Gottwaldian, maybe it's Oranjese -- probably an homage to Oranje, where Arno van Eyck is from, judging by his name. Could you be listening to an Arno van Eyck creation right now?",
+    "clip": "clip_03782.ogg"
+   },
+   {
+    "who": "Egg Head",
+    "text": "\"Sometimes I just feel like anodic music is in its infancy, you know? For example, take this Arno van Eyck jam I've been pumping for the last month... and will continue pumping for the rest of '51...\"",
+    "clip": "npc_clip_08248.ogg"
+   },
+   {
+    "who": "Egg Head",
+    "text": "\"This is Arno van Eyck! ARE YOU READY?\"",
+    "clip": "npc_clip_08492.ogg"
+   },
+   {
+    "who": "Noid",
+    "text": "\"This Arno van Eyck track is an organ. The carpentry and glass-cutting that built this house are also organs. She's a thief if you ask me. An organ thief. All innocences are.\"",
+    "clip": "npc_clip_08815.ogg"
+   },
+   {
+    "who": "Noid",
+    "text": "\"No one says Arno van Eyck is a mass murderer. The anodic pioneer Rietveldt is not a mass murderer. He is not accused of mass murder...\"",
+    "clip": "npc_clip_08817.ogg"
+   },
+   {
+    "who": "Fuck the World",
+    "text": "\"Yeah,\" the other guy lights up too. \"A true artist of the future, just like Arno van Eyck.\"",
+    "clip": "npc_clip_17781.ogg"
+   },
+   {
+    "who": "Fuck the World",
+    "text": "\"And you believed that?\" He laughs. \"No, man, Cindy's all SKULL. A true artist of the future, just like Arno van Eyck.\"",
+    "clip": "npc_clip_17828.ogg"
+   },
+   {
+    "who": "Fuck the World",
+    "text": "\"Yeah. Cindy the SKULL!\" He lights up. \"A true artist of the future, just like Arno van Eyck or Rietveldt.\"",
+    "clip": "npc_clip_17773.ogg"
+   },
+   {
+    "who": "Fuck the World",
+    "text": "\"Lies! Cindy's all SKULL. A true artist of the future, just like Arno van Eyck.\"",
+    "clip": "npc_clip_17809.ogg"
+   },
+   {
+    "who": "Fuck the World",
+    "text": "\"Yeah, the girl Piss blathered out, when you asked about the armour. She's a true artist of the future, just like Arno van Eyck or Rietveldt. A real SKULL.\"",
+    "clip": "npc_clip_17790.ogg"
+   },
+   {
+    "who": "Acele",
+    "text": "\"It's a music club and a synthesizer workshop. On Boogie Street, in Jamrock. Musicians live there, like... real musicians. I once saw Arno van Eyck!\"",
+    "clip": "npc_clip_07598.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "Or maybe it's not Gottwaldian, maybe it's Oranjese -- probably an homage to Oranje, where Arno van Eyck is from, judging by his name. Could you be listening to an Arno van Eyck creation right now?",
+    "clip": null
+   }
+  ]
+ },
+ {
+  "id": "art_cop",
+  "name": "Actual Art Degree",
+  "problem": "Yeah, it's another copotype -- the worst one. The most savage and brutal. The Art Cop. Nothing is good enough for him. Everything is *shit*. You have to employ an armada of adjectives to depict and demean the mediocrity of the works and visual institutions around you. Really *flex* that critical muscle. Until the vocabulary for PUNISHING mediocrity becomes second nature. Here we go...",
+  "solution": "Trite, contrived, mediocre, milquetoast, amateurish, infantile, cliche-and-gonorrhea-ridden paean to conformism, eye-fucked me, affront to humanity, war crime, should *literally* be tried for war crimes, resolutely shit, lacking in imagination, uninformed reimagining of, limp-wristed, premature, ill-informed attempt at, talentless fuckfest, recidivistic shitpeddler, pedantic, listless, savagely boring, just one repulsive laugh after another.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Perception",
+    "label": "Can't even look at this sh*t"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Hand/Eye Coordination",
+    "label": "Hands shake from anger how shit it all is"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "boiadeiro",
+  "name": "Boiadeiro",
+  "problem": "It has been brought to your attention that there are men who live by the law of the land and the strength of their arms. Sunburnt, rugged, smoking men who explored the great rivery veins of upper-Magritte and tamed the Mundi wilds. Frontiersmen, cow-herders, philosophers -- the *boiadeiros*... with a gun in one hand and an unfiltered cigarette between their lips, these men made their own rules. What would it take for you to become one too?",
+  "solution": "Smoking, Harry. It will take a lot of tobacco-smoking for you to become a *boiadeiro*. Twin cigarettes fused to your lips and one hanging out of your nostril. In these tame, cultured times, without the sky’s dome above your head, the only way to be a true Franconigerian individualist is to smoke a lot of cigarettes. Light one up immediately. The smell of coffee brewing over a fire pit, a chestnut-flavoured morning. Welcome to Astra Country.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Physical Instrument",
+    "label": "Astra country"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Espirit de Corps",
+    "label": "Lone wolf"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Acele",
+    "text": "\"C'mon, I can tell.\" She shakes her head slowly. \"But, okay, be a boiadeiro about it if you want to.\"",
+    "clip": "npc_clip_07701.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "A boiadeiro (boia for short) is a cow herder from upstream Magritte, the great steppes of Northern Mesque. He is a rugged individualist and explorer.",
+    "clip": "clip_05233.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"It's an old ballad about a young girl who falls in love with a daring boiadeiro. He promises to marry her as soon as he returns from the Western Plain.\"",
+    "clip": "npc_clip_12153.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"Back in Mesque during the time of the Revolution.\" The smile returns to her face. \"The sidewalks and cafes are filled with young people... I was on my way to see a new boiadeiro picture starring Gabriel Buenguerro.\"",
+    "clip": "npc_clip_12112.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "A boiadeiro (boia for short) is a cow herder from upstream Magritte, the great steppes of Northern Mesque. People like Mañana, at the gates, have turned it into an ideology of sorts.",
+    "clip": "clip_05267.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"No, the boiadeiro strangles his beloved and throws her body in the Magritte. Then he rides off, because the Western Plain is calling to him.\"",
+    "clip": "npc_clip_12121.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"You have to understand -- a true boiadeiro needs a whole horizon to himself. He can't be tied down by man or woman. His beloved was selfish. She didn't know what it meant to love a boiadeiro.\"",
+    "clip": "npc_clip_12088.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"Don't be stupid. The boiadeiro returns from the Western Plain a changed man. One night, as he and his beloved are out walking along the River Magritte, she pleads with him to give up his riding and settle down...\"",
+    "clip": "npc_clip_12102.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"So the boiadeiro strangles his beloved and throws her body in the Magritte. Then he rides off, because the Western Plain is calling to him.\"",
+    "clip": "npc_clip_12128.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"Of course not. The boiadeiro returns from the Western Plain a changed man. One night, as he and his beloved are out walking along the River Magritte, she pleads with him to give up his riding and settle down...\"",
+    "clip": "npc_clip_12114.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "What if... to truly love a boiadeiro is to float lifeless downstream?",
+    "clip": "clip_05406.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"Of course not. To truly understand the boiadeiro, you need to listen to 'On the Western Plain'.\"",
+    "clip": "npc_clip_12125.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"The most beautiful -- a true boiadeiro needs a whole horizon to himself. He can't be tied down by man or woman. His beloved was selfish. She didn't know what it meant to love a boiadeiro.\"",
+    "clip": "npc_clip_12188.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "This must be the theory combat the boiadeiro warned you about! En garde!",
+    "clip": "clip_00340.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "It all comes together now, the way he speaks about scabs, his general attitude. He's a follower of a 500-year-old Franconigerian boiadeiro code -- itself an appropriation of Vespertine cool...",
+    "clip": "clip_03241.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Some are, some aren't.\" He shrugs. \"It's a big institution, room for all kinds: communistas, Semenese supremacists, even an anti-institutional boiadeiro...\"",
+    "clip": "npc_clip_06560.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"The same thing I always tell people who try to press some claim on me: I said, 'Every boiadeiro rides alone'.\"",
+    "clip": "npc_clip_06595.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Yet it calls back to an older era, where this was commonplace. You have a true boiadeiro heart.\"",
+    "clip": "npc_clip_06642.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Especially getting those boots off him. You'd have an easier time wrestling the spurs off a boiadeiro than that.\"",
+    "clip": "npc_clip_06665.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"It calls back to an older era, where this was commonplace, though. You have a true boiadeiro heart.\"",
+    "clip": "npc_clip_06544.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Good luck if you go for those boots, though. You'd have an easier time wrestling the spurs off a boiadeiro than getting them off him.\"",
+    "clip": "npc_clip_06605.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "The boiadeiro stares at you with respect -- then gestures towards the trickles of blood adorning your clothes.",
+    "clip": "npc_clip_06416.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "He reaches his hand out to you and shouts: \"Boiadeiro!\"",
+    "clip": "npc_clip_06467.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"So, anything else you wanted to discuss, boiadeiro?\"",
+    "clip": "npc_clip_06486.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Just the way the world works, boiadeiro.\"",
+    "clip": "npc_clip_06532.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"It's that really cool flying desperado spin kick you did, boiadeiro. Often performed by the most hard-bodied boiadeiros on the steppes.\"",
+    "clip": "npc_clip_06436.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"I have nothing against communists, they are honourable boiadeiros.\" He takes a swig from his flask. \"And they have good analysis.\"",
+    "clip": "npc_clip_06465.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Yet you live?\" He nods approvingly. \"It calls back to an older era, where this was commonplace. You have a true boiadeiro heart.\"",
+    "clip": "npc_clip_06580.ogg"
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Well, boiadeiro --\" He pauses to think a moment on the situation. \"I guess I don't really have a claim to your hand or anything.\"",
+    "clip": "npc_clip_06453.ogg"
+   },
+   {
+    "who": "Tiago",
+    "text": "\"A boiadeiro? No, homes. I don't go in for that kinda thing. It's all about surrendering to the Mother now.\"",
+    "clip": "npc_clip_03510.ogg"
+   },
+   {
+    "who": "Evrart Claire",
+    "text": "\"Heh,\" He chuckles. \"Just look at the three of us. The three careless boiadeiros. Good times, good times...\"",
+    "clip": "npc_clip_04313.ogg"
+   },
+   {
+    "who": "Reaction Speed",
+    "text": "Hang on, could it have something to do with that strange inside-talk the boiadeiro mentioned?",
+    "clip": "clip_07457.ogg"
+   },
+   {
+    "who": "Hand/Eye Coordination",
+    "text": "Sorry, boiadeiro, the moment has passed. You just won't look cool anymore.",
+    "clip": "clip_03836.ogg"
+   },
+   {
+    "who": "Suggestion",
+    "text": "This was your chance to make amends, but you chose not to. Instead you chose to be the bad-ass suicide boiadeiro and now he doesn't like you.",
+    "clip": "clip_06059.ogg"
+   },
+   {
+    "who": "Egg Head",
+    "text": "\"We're close!\" says the young man with the tape player and the large boiadeiro boots. Lung-shaped trees sprout on his silver belt buckle.",
+    "clip": null
+   },
+   {
+    "who": "Egg Head",
+    "text": "\"Back to the heavyweight jam!\" says the young man with the tape player and the large boiadeiro boots. Lung-shaped trees sprout on his silver belt buckle.",
+    "clip": null
+   },
+   {
+    "who": "Call Me Mañana",
+    "text": "\"Olá, Tequila Sunset, boiadeiro grande!\" He looks at you with soft and hazy eyes.",
+    "clip": null
+   }
+  ]
+ },
+ {
+  "id": "boring_cop",
+  "name": "Regular Law Official",
+  "problem": "Okay, so it looks like you've got a bit of the Normal in you. A touch of the Regular. Four grams of Johnny Normalcop. Who would've thunk it? You, the extremest of all the cops! You said some pretty boring things back there and now you have two choices: you can either leave it behind and forget about it, or you can try to utilize your normalcy. Internalize it. Get a touch of vanilla back into the herring-flavoured egg and liquorice ice cream of your mind.",
+  "solution": "You've done it, Harry! Whatever else you are, you're also *boring* now. It was *not* easy. You've spent most of your life trying to funk up every nook and cranny of your personality. When someone says something political, the first three thoughts in your head are a ludicrous hodgepodge of communism, fascism and stock tips. When they ask you why you did something, it's superstardom, apocalypse, or the *mea culpas* of a flagellant cop monk. It's not easy, reaching for the fourth option -- the normal one. But you have. And now you're not *just* crazy, you're also *boring*.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Inland Empire",
+    "label": "Nothing funky"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Inland Empire",
+    "label": "Dull but solid"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Shivers",
+    "label": "Strong grasp of reality"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Drama",
+    "text": "Yes, the type of cop you are, sire. Think of it as a caste, a class, even. A nation of Regular Law Officials that you belong to. It comes, of course, with the usual benefits.",
+    "clip": "clip_09759.ogg"
+   },
+   {
+    "who": "Authority",
+    "text": "Nothing to see here. Just a regular law official reacting to every day stimuli. Nothing noteworthy here.",
+    "clip": "clip_07875.ogg"
+   }
+  ]
+ },
+ {
+  "id": "caustic_echo",
+  "name": "Caustic Echo",
+  "problem": "Good on you to have thrown that slip to the wind and walked away. Saying: not today, dark one! I don't need your keepsakes. I am *not* curious. Let the past disintegrate, let its ink wash off into the Bay of Martinaise. You're through with it. There is no terrifying splash of stomach acid to fill you with dread, no caustic lack of air. You haven't lost anything *incredibly precious*, too precious to name. You got shit on a stick. All you need to do is keep the shit balanced on the stick and everything will be fine!",
+  "solution": "Splat. *Splattady-splat*, Harry. You know what that means? It means the shit has fallen off the stick and it's *bad* again. You lost something. And it's not your gun. It's not your badge. It's not your uniform. You can find all of those things. No, the charred echo was left by that one thing you will *never* find again. Not even if you dive into the sea in search of it. It's the love of your life, Harry. The scent is everywhere, the sound is in everything. The alarm goes off at three.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "+1 Volition",
+    "label": "---"
+   },
+   {
+    "when": "completion",
+    "bonus": "-2 Authority",
+    "label": "Couldn’t stop her from leaving"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Inland Empire",
+    "text": "Caustic Echo. It was darkness all along. But you were young and it was summer. You just had to take a dive...",
+    "clip": "clip_12655.ogg"
+   }
+  ]
+ },
+ {
+  "id": "coach_physical_instrument",
+  "name": "Coach Physical Instrument",
+  "problem": "So you were minding your own business -- trying to get some detective work done -- when suddenly a voice emerged from within you and told you you're a wuss, a namby-pamby, a sissy and a limp jellyfish. This voice has *zero* gender-sensitivity and even less empathy for underwhelming athletic performance. Try to purposefully piss it off, see if it teaches you something. Pretend you don't know the difference between a double and a single support phase in the discipline of hammer throw. It hates that.",
+  "solution": "Wait! How *did* you know all those hammer throw techniques? How do you know how to hold a discus? Or the world youth record *in* discus? Something doesn't add up here. This mushy thing between your ears didn't know the name of the *city* you're in, but it comes *loaded* with trivia about the correct “chin-position” of a shot put ball. Could it be that... SHUT UP NAMBY-PAMBY! This train of thought ends abruptly. It’s *leg day*! Straighten your rhombus muscle! It’s shirts vs. skins -- take your shirt off Namby, you're skins!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Encyclopedia",
+    "label": "Intense workout"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Encyclopedia",
+    "label": "Facts are for Binoclards"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Authority",
+    "text": "Coach Physical Instrument is overdoing it -- even by my standards. Say something else first.",
+    "clip": "clip_12895.ogg"
+   },
+   {
+    "who": "Physical Instrument",
+    "text": "Son, you've really let yourself go -- it's a disgrace. But Coach Physical Instrument is going to get you back in prime condition. Even if it takes a million push-ups!",
+    "clip": "clip_09891.ogg"
+   },
+   {
+    "who": "Physical Instrument",
+    "text": "Coach Physical Instrument endorses these pants. They are tartan-ready.",
+    "clip": "clip_14836.ogg"
+   },
+   {
+    "who": "White Envelope",
+    "text": "0",
+    "clip": "clip_09890.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "clip_09887.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Logic",
+    "text": "There doesn't seem to be anything of interest here. No fine print. You're smart. You can read.",
+    "clip": "clip_09889.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "col_do_ma_ma_daqua",
+  "name": "Col Do Ma Ma Daqua",
+  "problem": "You heard it – the mysterious Col Do Ma Ma Daqua. You're certain that you did. Well, maybe not quite certain, but... Let's say you're *hopeful*. Because it would make you very special – to be the only human being who can hear this invisible, incorporeal bird, this animate whisper, this particle of sound. You're going to have to keep listening. Sharpen your ear.",
+  "solution": "It's not only your eardrums that register sound anymore – your very skin has become an organ of hearing. Looking for a whisper light and low, a god who’s very, very silent. Nothing escapes you – a cockroach in the other room, a candy wrapper falling on dry grass, a drunk falling from a chair in a bar 20 metres away. In fact, you haven’t heard the Col Do Ma Ma Daqua, but you *have* discovered that you have amazing hearing. It must be the only part of you the alcohol hasn’t drowned out. Keep listening!",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+3 Perception",
+    "label": "Golden ear"
+   },
+   {
+    "when": "completion",
+    "bonus": "+3 Perception (Hearing)",
+    "label": "Golden ear"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Encyclopedia",
+    "label": "No room for anything else"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Perception (Hearing)",
+    "text": "Col Do Ma Ma Daqua.",
+    "clip": "clip_08807.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"Oh, I didn't mean to imply otherwise... Well, it's been a while since I've gone hunting for the Col Do Ma Ma Daqua myself...\"",
+    "clip": "npc_clip_15281.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"What an interesting development! Well, it's been a while since I've gone hunting for the Col Do Ma Ma Daqua...\"",
+    "clip": "npc_clip_15500.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"The Col Do Ma Ma Daqua?\" He looks at you with astonishment. \"Sorry, I would never have guessed that you were that interested in ultrasonic sounds... or birds, for that matter.\"",
+    "clip": "npc_clip_15499.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "He switches off the tape player. \"You know, now that I've listened to it on these new speakers -- it's not the Col Do Ma Ma Daqua. Wrong patterns, wrong... photons. Probably some insect trying to sing higher than its predators can hear. Still -- fascinating, aren't they, early morning sounds?\"",
+    "clip": "npc_clip_15340.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"How interesting! Well, it's been a while since I've gone hunting for the Col Do Ma Ma Daqua...\"",
+    "clip": "npc_clip_15322.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"That's fair. I just... It's been a long time since my Col Do Ma Ma Daqua hunting days,\" he responds with a thin smile. \"Once knew a group of young musicians who decided they didn't want to play music anymore and started looking for all kinds of interesting sounds instead...\"",
+    "clip": "npc_clip_15456.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"We thought we did! We got together all these recordings of unusual sound patterns, compared them...\" He chuckles. \"Cut them up and combined them into the 'Simfonia Col Do Ma Ma Daqua.'\"",
+    "clip": "npc_clip_15538.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "Was that -- could it be -- the Col Do Ma Ma Daqua?! No. It's probably just your imagination ringing in your ear...",
+    "clip": "clip_07715.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"No. I don't hear the Col Do Ma Ma Daqua -- and neither do you.\"",
+    "clip": "npc_clip_17303.ogg"
+   },
+   {
+    "who": "Lena, the Cryptozoologist's wife",
+    "text": "\"After that, the corpuscle appears to have migrated elsewhere. There have been recordings of anomalies similar to those spotted in Ea -- but they've been few and far between. It's impossible to confirm the presence of any stable Col Do Ma Ma Daqua population anywhere.\"",
+    "clip": "npc_clip_29498.ogg"
+   },
+   {
+    "who": "Lena, the Cryptozoologist's wife",
+    "text": "\"It's the Col Do Ma Ma Daqua,\" the woman corrects her glasses. \"Its name means 'thin whisper of sound'. And that's precisely what it is -- self-replicating sound waves, invisible and intangible! The Col Do Ma Ma is very afraid of us, which makes it incredibly difficult to track...\"",
+    "clip": "npc_clip_29655.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "\"Col Do Ma Ma Daqua\" can also be translated as \"a whisper light and low.\"",
+    "clip": "clip_13858.ogg"
+   },
+   {
+    "who": "Lena, the Cryptozoologist's wife",
+    "text": "\"The Col Do Ma Ma Daqua, or 'thin whisper of sound'. And that's precisely what it seems to be -- self-replicating sound waves, invisible and intangible! It's very afraid of us, which makes it incredibly difficult to track.\"",
+    "clip": "npc_clip_29686.ogg"
+   },
+   {
+    "who": "Lena, the Cryptozoologist's wife",
+    "text": "\"Although the 'low' part is a little ironic -- the Col Do Ma Ma Daqua makes, or, rather, is such a high-pitched sound that other animals, including humans, can't hear it. It could be everywhere, all of the time -- and we wouldn't know.\"",
+    "clip": "npc_clip_29763.ogg"
+   },
+   {
+    "who": "Lena, the Cryptozoologist's wife",
+    "text": "\"They realized that they had discovered a new species -- and called it the Col Do Ma Ma Daqua. After the Perikarnassian name for the voice of god, which is said to be very silent.\"",
+    "clip": "npc_clip_29824.ogg"
+   },
+   {
+    "who": "Bird's Nest Roy",
+    "text": "\"Cool or not... One of them was obsessed with recording the Col Do Ma Ma Daqua -- and he was one of those passionate people who know a lot about all kinds of strange things, so he got the rest of us to join in his search...\"",
+    "clip": null
+   },
+   {
+    "who": "Man with Sunglasses",
+    "text": "\"To what station do you think you would belong in this alternate and totally fictional reality?\"",
+    "clip": "clip_07699.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Tell me the truth, do you know me from somewhere?\"",
+    "clip": "clip_07738.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "communist",
+  "name": "Mazovian Socio-Economics",
+  "problem": "People think Communism was some crazy idea that had its comeuppance 40 years ago. A fever that shook the world, never to return again. They were right. Until *he* woke up today – a spiritual corpse responsive only to the call of Commodore Red, prostitutes, and Kras Mazov. For him, Communism is still a *thing*. He will single-handedly raise the Commune of '02 from the oceanic trench where it has been resting, covered in ghosts and seaweed! He is the Big Communism Builder. Come, witness his attempt to rebuild Communism in the year '51!",
+  "solution": "0.000% of Communism has been built. Evil child-murdering billionaires still rule the world with a shit-eating grin. All he has managed to do is make himself *sad*. He is starting to suspect Kras Mazov *fucked him over* personally with his socio-economic theory. It has, however, made him into a very, very smart boy with something like a university degree in Truth. Instead of building Communism, he now builds a precise model of this grotesque, duplicitous world.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Visual Calculus",
+    "label": "Looks like reaction..."
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Authority",
+    "label": "Downtrodden inva-communist"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Visual Calculus",
+    "label": "Reaction, reaction everywhere!"
+   }
+  ],
+  "lines": [
+   {
+    "who": "The Deserter",
+    "text": "\"You could say I misunderstood the historic role of the proletariat, and thought Mazovian socio-economics were fallible. For a second I doubted the irreducible laws of historic materialism.\"",
+    "clip": "npc_clip_20300.ogg"
+   },
+   {
+    "who": "Suggestion",
+    "text": "He still refuses to believe you subscribe to Mazovian socio-economics, but entertaining the thought has given him some measure of solace.",
+    "clip": "clip_09534.ogg"
+   },
+   {
+    "who": "The Deserter",
+    "text": "\"Tried teaching him some Mazovian socio-economics. They didn't stick. We parted ways.\" He coughs.",
+    "clip": "npc_clip_20153.ogg"
+   }
+  ]
+ },
+ {
+  "id": "contact_mike",
+  "name": "The Litany of Contact Mike",
+  "problem": "It’s time once again to return to *The Twenty Things You Like To Say About Contact Mike*, the boxer who is, apparently, a paragon of open competition. It really doesn’t get *any* better than this. *Any* better. Both inside and *outside* the ring. Stop. Point at someone. Someone in the distance. Point your finger at him. He *will* point his finger back at you, vaulting an impassable gulf of finance and privilege, to...",
+  "solution": "...5,000-1 rank outsider! No one saw it coming. The mantle of a game changer demands intangible qualities. Fights are not won -- you’re thinking, instead of doing detective work right now -- fights are *made*. Blow by blow, let’s take it *Mike to the Mikey*. Some low-intensity part of you has entered a sports-cliché driven fugue state. And it’s not necessarily a bad thing. Also -- Mike *knew* what it took to win: he just wanted it *more*.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Conceptualization",
+    "label": "Push it"
+   },
+   {
+    "when": "research",
+    "bonus": "-1 Drama",
+    "label": "Make it"
+   },
+   {
+    "when": "research",
+    "bonus": "-1 Logic",
+    "label": "No pain, no gain"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "0",
+    "clip": "npc_clip_07773.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Shanky",
+    "text": "\"They love him, boss. Spent all day digging around in there. Can't get enough of that Pretty Boy smell.\"",
+    "clip": "clip_04009.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Shanky",
+    "text": "\"They couldn't get him down boss. He's still up there, stinking up the place.\" The small guy smirks.",
+    "clip": "npc_clip_07605.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "detective_costeau",
+  "name": "Detective Costeau",
+  "problem": "Detective Raphaël Ambrosius Costeau -- when you say it, it feels like you're taking a bite of lemon meringue while sitting on the terrace of a seaside cafe. On a cool summer day. In Sur-La-Clef. It's everything you're *not*. You haven't created many things during your stay in Martinaise, but you've created this. A fancy, sophisticated name that makes you sound intelligent. And that no one seems to *acknowledge*. Don't you feel like you deserve a reward for coming up with something so special? And what would that reward *be*?",
+  "solution": "Monsieur Costeau, the reward for coming up with your classy new name has arrived. What are the attributes Detective Costeau should gain in? *Obviously* Savoir Faire and Esprit de Corps. You know *exactly* what they do and what those words mean. They're *refined*. Like *you*. You have a ton of that fancy stuff. And if the world can't accept Raphaël Ambrosius is your name -- you will always be Detective Costeau to yourself. R.A. Costeau -- sophisticated culture-detective. Specializes in ancient things and art.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Conceptualization",
+    "label": "An idiotic idea"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Espirit de Corps",
+    "label": "This one sounds fancy, let's have this"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Savoir Faire",
+    "label": "Yup, fancy, let's have this one too"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Yes, Detective Costeau.\" He says the name with a purposefully straight face. \"I have everything. You?\"",
+    "clip": "npc_clip_25468.ogg"
+   },
+   {
+    "who": "Lilienne, the Net Picker",
+    "text": "\"Well, then, detective Costeau.\" She chuckles and turns toward the sunlit sea.",
+    "clip": "npc_clip_14786.ogg"
+   },
+   {
+    "who": "Logic",
+    "text": "Dammit, take it anyway. Since you so obviously want to be a detective Costeau.",
+    "clip": "clip_04728.ogg"
+   }
+  ]
+ },
+ {
+  "id": "fairweather_t_500",
+  "name": "Fairweather T-500",
+  "problem": "It really hurts to punch this armour. A sword wouldn't leave even a scratch. A bullet would bounce right off. Still, there must be some flaw in it that would allow you to stand your ground against this dangerous enemy technology. You just have to figure out what it is -- possibly by beating yourself while wearing it? Shooting yourself? Let's see...",
+  "solution": "Remember that weakness you were looking for in the ceramic armour? Like: maybe it can only stop small, fast projectiles, but a large, slow-moving *prybar* would shatter it? Or: if I run an electrical current through it, maybe it will *melt*? Or -- personal favourite -- *frequency something-something, radio weapon*?! None of that would work. You need to shoot the part of the enemy that *doesn’t* have Fairweather T-500 on it, because the armour itself is invulnerable. Good news is -- so are the armour pieces on you!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Savoir Faire",
+    "label": "Hard move"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Boots with Rotting Flesh",
+    "text": "\"Fairweather T-500 / VE\" is imprinted under each heel.",
+    "clip": "npc_clip_09384.ogg"
+   }
+  ]
+ },
+ {
+  "id": "finger_pistols",
+  "name": "Finger Pistols (9mm)",
+  "problem": "You were promised a gun, that much is certain. This is why you became a cop. Yet here you are, loitering around with idle hands like some sorry-ass loser from the street. Suddenly you're supposed to be solving cases by, what, like, *talking* to people? How are they going to believe that you can protect yourself -- and them -- from savages without a firearm?! This ain't right. You need to think *around* this problem. And you need to snap your fingers at people as you do.",
+  "solution": "Snap-snap, baby! Turns out, guns aren't that much for *protecting* as they are for *attacking* people. If you want to protect people, really work *for* them, you have to whip out your signature dual 9mm Villiers Finger Pistols. Who needs a real gun anyway? That conversation you just had? It would’ve gone better had you’d snapped those bad boys at ‘em. (NOTE! 9mm dual Finger Pistols do not count for an actual weapon in a gunfight.)",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Savoir Faire",
+    "label": "Snapping doesn't help"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Reaction Speed",
+    "label": "Safety’s always off"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "guillaume_le_million",
+  "name": "Guillaume le Million",
+  "problem": "Whatever happened to Guillaume Le Million, who -- with his amber mane and sparkling teeth -- beguiled the tattered remains of the nation? While you suffered and suffered, did he dematerialize in a cloud of cocaine dust? Or did he simply stand in the corner and melt into the slendering *New* lines of some starlit boîte de nuit twenty years ago? Spare a thought for his great ass too! Or wait... maybe he became a police officer in Revachol West! Hmm...",
+  "solution": "Bad news: Guillaume le Million did not become a cop. In '38 he went on a tour to the Hsin-Yao province in Safre, where he died of auto-erotic asphyxiation. His body was found hanging from a decorative dragon tree in his junior suite, amid drug paraphernalia, unwholesome objects, and the Sylvia Trainor single \"Wonderland\" skipping in the background. And yes, you can take this as a metaphor for Revachol in the Thirties. And also as a warning.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Logic",
+    "label": "Head in the clouds"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Pain Threshold",
+    "label": "Blood oxygen is boring"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Encyclopedia",
+    "text": "Sometimes you like to add finger pistols to the mix, because unlike Guillaume le Million you are a police officer. It's your nifty little way to say: I'm armed and dangerous.",
+    "clip": "clip_13867.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "The click is used to spur on a horse. It also features heavily in Guillaume Le Million's regional mega-hit \"Don't Worry (Your Pretty Little Head)\".",
+    "clip": "clip_13845.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "For Revachol -- your city -- that meant only one thing: Guillaume Le Million!",
+    "clip": "clip_13834.ogg"
+   },
+   {
+    "who": "Klaasje (Miss Oranje Disco Dancer)",
+    "text": "\"Or maybe you are Guillaume le Million? He'd be about your age now... Think about it! One thing, though...\" She extinguishes her cigarette.",
+    "clip": "npc_clip_27418.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "The Phoenix is one of the many nicknames of Guillaume le Million, Revachol's second greatest (male) disco artist. This is an honour.",
+    "clip": "clip_13119.ogg"
+   },
+   {
+    "who": "Plaisance",
+    "text": "\"Guillaume le Million? The singer who made that awful face? Well... I do see the resemblance...\" She looks at you with sudden admiration.",
+    "clip": "npc_clip_02460.ogg"
+   },
+   {
+    "who": "Encyclopedia",
+    "text": "For some reason your mind is a veritable repository of Guillaume le Million lyrics, trivia, and b-sides. But the time to explore this is when you're alone, facing a mirror perhaps? Right now it would derail the reality low-down.",
+    "clip": "clip_07255.ogg"
+   },
+   {
+    "who": "Joyce Messier",
+    "text": "\"Wasn't it Guillaume le Million who said: If you can remember the New, you weren't there?\"",
+    "clip": "npc_clip_16933.ogg"
+   },
+   {
+    "who": "Jean Vicquemare",
+    "text": "\"Sure...\" he squints at you. \"You're not a... superstar law official. Talk on the town is you're Guillaume Le Million reincarnate. I know this shit. Nothing has changed.\"",
+    "clip": "npc_clip_22119.ogg"
+   }
+  ]
+ },
+ {
+  "id": "hardcore_aesthetic",
+  "name": "Hardcore Aesthetic",
+  "problem": "Not only have you internalized the Hard Core Aesthetic, you’ve also *contributed* to it. How harder-core could you possibly become? Low-core people come around you to correct your \"typos\": it’s \"Hardcore\" here, \"hard-core\" there, \"Hardorcore\" in a third instant -- what’s going on? Those aren’t typos, man, that’s how core hardness works. If you don’t know “hard-core” from “Our Happy Hardcore,” what the fuck are we even talking about?",
+  "solution": "Oh yes. Drugs. We’re talking about drugs. Let’s face it, these flirtations with the Hard Core Aesthetic have all been leading up to one question: Can I do drugs *harder* now that I’m a Hard Cop? And the answer is: yes. You can. You can do one more blast of pyrholidon and yellow shit-powder, you can even pull a ciggie and a lager on top of that. There. You’ve *truly* made the Hardcore your own thing now.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Interfacing",
+    "label": "Fuck grammar!"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Volition",
+    "label": "Same thing, Hardman"
+   },
+   {
+    "when": "completion",
+    "bonus": "+2 Endurance",
+    "label": "Really useful for doing drugs"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "hobocop",
+  "name": "Hobocop",
+  "problem": "A cop -- and a hobo. A hobo cop. Upsides: can be disheveled, doesn't have to wash, carries himself with lurched gusto. Hobocop doesn't need anyone or anything! No one can kick you out, because you don't *have* a home. Never pay rent again. Never again hear: \"You're drunk! Why did you even come here, Harry? Go home. You're embarrassing yourself.\" Downsides: are there any? I mean, seriously, give me one.",
+  "solution": "Technically, you wouldn't be a cop any more, but a hobo. That would mean game over for the cop chapter of your adventures -- but who knows where the hobo part takes you? To the bar, the old l'assommoir, to the pier or the sewers? To Le Royaume, where for three hundred years they interred the dead? You could plunder royalist crypts for long-forgotten triple malt bourbon, then fight the armakhaan beast that lurks the bottom-most sepulchers... The secrets of the city are all yours, at last.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Composure",
+    "label": "Ungainly and rambling"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Interfacing",
+    "text": "THE TIME IS NOW! HOBOCOP LIFE, HERE WE COME.",
+    "clip": "clip_11786.ogg"
+   },
+   {
+    "who": "Savoir Faire",
+    "text": "You could try climbing into that trash bin in the yard, hobocop style...",
+    "clip": "clip_12147.ogg"
+   },
+   {
+    "who": "Savoir Faire",
+    "text": "You could try climbing into that trash bin in the yard, hobocop style... after you've gotten open the lid.",
+    "clip": "clip_12158.ogg"
+   },
+   {
+    "who": "Interfacing",
+    "text": "Yeah! Crack it open Hobocop -- this is your time to shine. Dive into that dumpster for extra content!",
+    "clip": "clip_14686.ogg"
+   },
+   {
+    "who": "Interfacing",
+    "text": "'Maybe you shouldn't...' Of course you should! This is your time to shine, Hobocop! Dive into that dumpster for extra content!",
+    "clip": "clip_14654.ogg"
+   },
+   {
+    "who": "Visual Calculus",
+    "text": "Sleeping. Was it not decided that you're a hobocop -- more hobo than cop -- or was that fine irony that your visual cortex somehow misunderstood?",
+    "clip": "clip_02059.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "You're 100% sure you got special Hobocop money for that tare. At least +100% extra tare money. If the numbers on the machine told you otherwise, it's a lie.",
+    "clip": "clip_03079.ogg"
+   },
+   {
+    "who": "Mack Torson",
+    "text": "Torson chews thoughtfully at his sausage for some time. \"Hey, Chester, speaking of... do you think Harry ever solved his money situation, or do you think he's gone full hobocop?\"",
+    "clip": "npc_clip_17280.ogg"
+   },
+   {
+    "who": "Mack Torson",
+    "text": "Torson chews thoughtfully at his sausage for some time. \"Hey, Chester, I've been wondering... do you think anybody's ever gone full hobocop?\"",
+    "clip": "npc_clip_17278.ogg"
+   },
+   {
+    "who": "Chester McLaine",
+    "text": "\"Like, really hobocopped? Nah, that stuff's just an urban myth, Headless FALN Rider-level stuff...\"",
+    "clip": "npc_clip_15670.ogg"
+   },
+   {
+    "who": "Savoir Faire",
+    "text": "You could try climbing into that trash bin in the yard, hobocop style... after you've gotten open the lid.",
+    "clip": null
+   },
+   {
+    "who": "Savoir Faire",
+    "text": "You could try climbing into that trash bin in the yard, hobocop style...",
+    "clip": null
+   }
+  ]
+ },
+ {
+  "id": "homosexual_underground",
+  "name": "Homo-Sexual Underground",
+  "problem": "You see mysterious strangers in the night. Leaning against unlit doorways, engaged in hushed conversation. A shadowy cabal exchanging looks, whispering in dark alleys and unmarked locales. A radical cell conspiring against the state -- and perhaps even against man and woman. Was that a secret handshake? What’s going on? Who are these secretive people? How will they accomplish their sinister and world-altering goals? And most importantly -- are you *one* of them? You could be. Maybe you forgot...",
+  "solution": "Maybe you should *stop* obsessing about your own -- and other people's -- sexuality? Feels like it’s about time to do that. You’ve thought about this for *eight hours*?! Not only should you stop, you should tell Kim you've stopped obsessing about other people's sexuality too. I'm sure he'd appreciate it. Unless you already got him killed because you were obsessing about your sexuality. (There’s no way of telling from within your brain, but for your own sake: please say you didn’t.)",
+  "effects": [],
+  "lines": [
+   {
+    "who": "Mysterious Pair of Eyes",
+    "text": "\"Ah, but of course! It's all a huge part of the secret homo-sexual underground.\"",
+    "clip": "npc_clip_07045.ogg"
+   },
+   {
+    "who": "Composure",
+    "text": "Could he be... a member of the homo-sexual underground?",
+    "clip": "clip_11396.ogg"
+   },
+   {
+    "who": "Smoker on the Balcony",
+    "text": "\"The homo-sexual underground?\" The smoker sits up immediately, his eyes wide with amused surprise; a honeyed smile lingers on his lips.",
+    "clip": "npc_clip_26054.ogg"
+   },
+   {
+    "who": "Acele",
+    "text": "\"Yeah, there might be some. I don't think they look down on the homo-sexual underground there. The Paliseum's not that kind of place. It's cool.\"",
+    "clip": "npc_clip_07674.ogg"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "npc_clip_26083.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Nice haircut.\" (Hand back the passport.)",
+    "clip": "npc_clip_26041.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Interfacing",
+    "text": "Boy there are a lot of different keys there. More than *twenty* at least...",
+    "clip": "npc_clip_25575.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "honour",
+  "name": "Overproductive Honour Glands",
+  "problem": "They say nameless heroes need no credit. Doing the right thing is reward enough. But deep down, an honourable man knows there will be a reward. Oh yes, the Honourable shall inherit the world, and you, Compte de Honore, will lead the charge with your thumb held high. What you need is a creed. An oath. A great oath of honour. Flex your honour glands, see if you can come up with something.",
+  "solution": "Here it is. It's titled “Honour: For the Brave” and goes: “I have no family; I make *honour* my family. I have no home; I make *bravery* my home. I have no desire; I make *dignity* my desire. I have no friends; I make *humility* my friend. I have no enemy; I make *dishonour* my enemy. This is my vow of honor -- for the brave. I am brave.“ Something like that. It's not the words that matter, it's the honour.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-4 Drama",
+    "label": "Dishonourable to lie"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "insulindian_miracle",
+  "name": "The Insulindian Miracle",
+  "problem": "You were reminded of a poem, somewhere deep inside you, the translation of which you don't remember… \"Nulla sarà cambiato della luce!” it begins. \"Colori come grigio e marrone / Tutti stampati uno sull’altro / Trovai un vuoto / Una macchia Bianca / Gli altri guardarono / “Che bella giornata! Che bel tempo!” / Ma sentii la rotativa.\" You were reminded of it when you heard about the discovery of Insulinde. But what does it mean? And how do you know it by heart?",
+  "solution": "It’s easy. You know the poem by heart because you were taught it at school. It is one of the Volta do Mar mantras repeated on the voyage that lead to the discovery of the Insulindian isola. And the words mean: \"Nothing will be changed about the light! / Colours like grey and brown / All printed on top of each other / I found a blank white spot / All the others looked up: / 'What a beautiful day! What beautiful weather!' / But all I heard was the printing machine.\" What strange words to celebrate a new world.",
+  "effects": [],
+  "lines": []
+ },
+ {
+  "id": "jamais_vu",
+  "name": "Jamais Vu (Derealization)",
+  "problem": "Revachol Special Administrative Region, Le Caillou, the Insulindian Ocean, Coalition Government, Insulindian Mission Command... Name after name and none of them is familiar. They seem real, but something is wrong. You feel like a kid looking at stickers on the fridge: Truvant, The Apricot Company, World Games '34. You can almost see your hand reaching out for them. Scratch at the corners, see if they peel loose... This feels like the *most* important of all the thoughts; the one you truly must complete.",
+  "solution": "Jamais vu. The opposite of déjà vu. Not *already* seen, but *never* seen. Everything that should be familiar appears strange and new. Like some half-forgotten day in your childhood, only *now*. That's the feeling you've been having. And for who knows how long? You should go and ask Joyce Messier about this -- what world are we in? This is the fundamental question.",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "-1 Encyclopedia",
+    "label": "---"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "juicy_fruit",
+  "name": "Apricot Chewing Gum Scented One",
+  "problem": "You have found a trace of *entity* who’s been stalking you across the planes. The gloom stalker, the conglomeration. The shadowy organization behind your downfall. (Possibly connected to the dreaded *ex*-something.) Granted, it is *impossible* to determine its true identity. But you *can* remember where you first smelled its treachery. Yes! Use the 'Tutti Frutti' gum wrapper -- reconstruct the day you first breathed in her untrustworthy atoms.",
+  "solution": "August 2nd. Early late summer. You’re getting off the streetcar in Le Jardin, east of the river. Her father and mother are middle class. The nylon of her little jacket rustles next to you, in the dark, like autumn leaves. Her heels click on the pavement. You're walking up to the gate in front of her parents' house. She takes out her chewing gum and you kiss her. A feeling like electricity flows through your whole body. Immediately you know that you've entered a completely different world...",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Reaction Speed",
+    "label": "Living in the past"
+   },
+   {
+    "when": "completion",
+    "bonus": "+2 Perception",
+    "label": "Betrayal lingers, everywhere"
+   },
+   {
+    "when": "completion",
+    "bonus": "+2 Perception (Smell)",
+    "label": "Betrayal lingers, everywhere"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Limbic System",
+    "text": "Ah, yes. And in the olfactory system they call it The Apricot Chewing Gum Scented One. It's unhealthy of them to linger on it so. But -- as they say -- what do you do?",
+    "clip": null
+   }
+  ]
+ },
+ {
+  "id": "kras_mazov",
+  "name": "The Suicide of Kras Mazov",
+  "problem": "There's something you can’t get out of your head. Kras Mazov, the father of scientific communism, the Premier of the Communist Party of Shest and Graad during the Antecentennial Revolution, head of the Eleven Day Government, sideburn-toting, bearded figurehead of the movement... shot himself in the mouth? And died? One day in his cabinet, as things were collapsing around him? Just gave up? That's not good propaganda, is it? “Вe a communist, shoot yourself in the mouth.” Something about this irks you...",
+  "solution": "It's clearly a lie. Kras “Kak Ras” Mazov didn't shoot himself. Reaction was on the counter-offensive, the State Day Palace in Mirova was surrounded. He was either assassinated or died in the bombing. You might even have evidence to support this, somewhere in your brain. Mazov was never given a state funeral by the communists. Some people even say the body that was recovered from the ruins wasn't his. There. Good. Hero restored to glory. Carry on, comrade.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Rhetoric",
+    "label": "Bad PR"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Rhetoric",
+    "label": "Mazovian ethics"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "lawbringer",
+  "name": "Bringing of the Law (Law-Jaw)",
+  "problem": "Hey, so a little observation. It's all cool, man. Don't freak out, but every time you say “I am the law“ -- and you say it *a lot*, it's basically *hello* for you -- your jaw does this *weird thing*. It sort of shifts sideways, hanging off your face at a jaunty angle, while the word *law* sounds oddly guttural and low. It's... strange. You wouldn't notice it, but after saying you're the law eighty thousand times, the question *does* come up: why *do* you have Law Jaw?",
+  "solution": "Okay, so. We now know why you have *Law Jaw*. Why you say *the law* in a weird manner, and why your jaw does that thing. You had polio as a child. You hadn’t gotten vaccinated. It must've been right after the Revolution -- not a lot of vaccine going around then. So you got infantile paralysis due to polio and this jaw thing is a complication from that. Admittedly, it’s not very funny. But you *overcame* it! This little infant survived and became a sharpshooting supercop. So: fuck you, polio!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Rhetoric",
+    "label": "Weird jaw"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Rhetoric",
+    "label": "Jaw still weird"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "magnesium_based_lifeform",
+  "name": "Magnesium-Based Lifeform",
+  "problem": "It is generally understood that human beings are carbon-based organisms, fusing little carbon tubes together to form complex, mushy structures capable of thought, love, and locomotion. It is also known that these structures sometimes like to “take the edge off” by consuming ethanol, amphetamine, etc. In such cases, it is important to supplement your body with magnesium. Tired? Mag it! Down? Mag time! Liver damage? MAXIMUM MAG! Some people say magnesium doesn’t really do anything and you just need to quit. What do we tell them?",
+  "solution": "We tell them: HELL NO. You’re about to become a magnesium-based lifeform. The age of the primitive carbon-man is done. No longer must mankind rely on slow-working background radiation to take us further into our genetic destiny. This is the era of guided evolution, and magnesium is the key. You are the first of your species. The next step in human evolution. An advanced magnesium proto-man who mags it up, drinks it down, and sniffs it sideways!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Shivers",
+    "label": "No shakes"
+   },
+   {
+    "when": "completion",
+    "bonus": "+2 Volition",
+    "label": "Magnesium receptacle glands"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Logic",
+    "label": "No such thing, man"
+   }
+  ],
+  "lines": [
+   {
+    "who": "You",
+    "text": "Me drinking -- moribundly -- that isn't gonna be a problem, is it?",
+    "clip": "clip_09723.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Authority",
+    "text": "Yeah. Sure.",
+    "clip": "clip_09733.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Authority",
+    "text": "Yes. You're pure. Unravaged by Narco. Of course it's pretty obvious you've done a lot of drugs in the past -- and will probably do more in the future -- but that doesn't matter.",
+    "clip": "clip_09769.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Authority",
+    "text": "No.",
+    "clip": "clip_09768.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "Yeah -- and the intimate knowledge of their damaging effects.",
+    "clip": "clip_09732.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Authority",
+    "text": "I'm talking about your zero tolerance policy toward *the mania of Narco*! You're in the *right* there. Powerful stance. Would you like to take it up a notch? Would you like to become an anti-narcomania zealot?",
+    "clip": "clip_09765.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Rhetoric",
+    "text": "And not only that!",
+    "clip": "clip_09767.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Authority",
+    "text": "You made the right call there. It feels good. Pure.",
+    "clip": "clip_09771.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "master_investigator",
+  "name": "The Jamrock Shuffle",
+  "problem": "By now it’s clear you like to look inside containers. You like to open doors and see what’s behind them. Maybe secrets? Maybe... more juicy containers? Let’s be honest, you like *all* containers. Trash cans, utensil trays, manholes, coat pockets, secret containers left behind by the Filippian kings that hold forbidden relics. Okay, you haven’t come across one of those yet, but *one day*... Wait. Is that why you’re so hellbent on opening containers? Do you think you’ll find the Holy Scepter and the Orbe de Montagne?",
+  "solution": "In a way, yes. You *are* treasure hunting. Most officers from Precinct 41 do what is called the Jamrock Shuffle -- cracking open containers. Most of them are from Jamrock or Coal City, the poorest parts of Revachol that also overlap with the network of royal catacombs called Le Royaume, just beneath the streets. As children you would all go underground, hoping to find treasure, and come back with a rat’s tail or a used needle. That playful curiosity must still be in you. Who knows. Maybe one day the Orbe de Montagne, the Holy Scepter, and the Cocaine Skull will all be yours!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Esprit de Corps",
+    "label": "Confusing behavior"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Yes -- and you picked it up as part of the Jamrock shuffle.\" He gives you a weary smile.",
+    "clip": "npc_clip_03673.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Yes -- for you to pick up as part of the Jamrock shuffle.\" He gives you a weary smile.",
+    "clip": "npc_clip_03750.ogg"
+   }
+  ]
+ },
+ {
+  "id": "moralist",
+  "name": "Kingdom of Conscience",
+  "problem": "Heartache is powerful, but democracy is *subtle*. Incrementally, you begin to notice a change in the weather. When it snows, the flakes are softer when they stick to your worry-worn forehead. When it rains, the rain is warmer. Democracy is coming to the Administrative Region. The ideals of Dolorian humanism are reinstating themselves. How can they not? These are the ideals of the Coalition and the Moralist International. Those guys are signal blue. And they're not only good -- they're also powerful. What will it be like, once their nuanced plans have been realized?",
+  "solution": "The Kingdom of Conscience will be exactly as it is now. Moralists don't really *have* beliefs. Sometimes they stumble on one, like on a child's toy left on the carpet. The toy must be put away immediately. And the child reprimanded. Centrism isn't change -- not even incremental change. It is *control*. Over yourself and the world. Exercise it. Look up at the sky, at the dark shapes of Coalition airships hanging there. Ask yourself: is there something sinister in moralism? And then answer: no. God is in his heaven. Everything is normal on Earth.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Half Light",
+    "label": "Calm water"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Empathy",
+    "text": "It's time... to become a citizen of the Kingdom of Conscience.",
+    "clip": "clip_09779.ogg"
+   },
+   {
+    "who": "Empathy",
+    "text": "You may never live to see the Kingdom of Conscience. Your children may not. Even your grandchildren might not. But that's no excuse not to keep working...",
+    "clip": "clip_09778.ogg"
+   },
+   {
+    "who": "Empathy",
+    "text": "What you want is immaterial. The Kingdom of Conscience is coming... WHETHER YOU LIKE IT OR NOT. (Only very slowly.)",
+    "clip": "clip_09786.ogg"
+   },
+   {
+    "who": "Empathy",
+    "text": "Partly because humanity will need to discard many of the categories that define and limit it today. The Kingdom of Conscience is post-capitalist, post-national...",
+    "clip": "clip_09793.ogg"
+   },
+   {
+    "who": "You",
+    "text": "(Whisper over your shoulder.) \"You okay, Kim?\"",
+    "clip": "clip_09792.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Ruby, the Instigator",
+    "text": "0",
+    "clip": "clip_09766.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "Destroy the machine.",
+    "clip": "clip_09781.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "clip_09728.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Ruby, the Instigator",
+    "text": "\"I saw *you* roll into town. I wasn't about to stick around for questioning by a goddamn La Puta Madre agent.\"",
+    "clip": "clip_09796.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "motorway_south",
+  "name": "Motorway South",
+  "problem": "At the edge of the map the landmass begins to disintegrate – into pure trigonometry. The ocean melts, becoming a tangle of sines and cosines, the mountain range turns into a sharp-angled azimuth. Its green rain shadow dithers, like music turning into a waveform. And then vanishes. This is the end, a half-remembered textbook from your childhood – the porch collapsing on the edge of the isola. A transition from reality to pale. A single vector shoots out, like a rocket. It's the Motorway South, splintering off from the known pale! *To where*? Where does it go?",
+  "solution": "The lone vector stretches in your mind’s eye into the wild pale yonder. For an unimaginable distance, forgetting, forgetting... Until you can no longer remember anything – no cities, no mountains, no oceans. And finally – no vector. Nothing remains. A blank space with no point of reference, where only one type of motion is possible. The motion of a human throat, swallowing. And then it comes to you: to reach the end of the Motorway South is to be *unborn*. You've had this thought before while aimlessly wandering the streets of Jamrock. A lost piece of the man you were. A dark hope.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Visual Calculus",
+    "label": "Bizarre angles"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Inland Empire",
+    "label": "The swallowing motion"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Paledriver",
+    "text": "\"Maybe you've been down the Motorway South?\" She looks at her cigarette, it's almost out. She has swallowed it hungrily. Then at you...",
+    "clip": "npc_clip_12116.ogg"
+   },
+   {
+    "who": "Paledriver",
+    "text": "\"And dark. And the process begins. Erasure. Kilometre by kilometre. In any direction. The Motorway South is a road you cannot come back from.\"",
+    "clip": "npc_clip_12200.ogg"
+   }
+  ]
+ },
+ {
+  "id": "narcomania",
+  "name": "Opioid Receptor Antagonist",
+  "problem": "You can see it so clearly. In a dark alley behind a boite de nuit, a young couple is having sex on a shopping cart. Their eyes are bloodshot and their brains fried. They are in the throes of *narcomania*. On the top floor of an office building, a young exec takes a drag from a short spliff and his eyes roll to the back of his skull. He too is a *narcomaniac*. Someone needs to take a stand. The world needs a Narc. The world needs you. (Don't worry, you can still drink and smoke, those aren't real drugs.)",
+  "solution": "Halt! Put down the pipe, scumbag! The Narc is on the scene and he's gonna tell it to you straight. Drugs are for losers. They fry your brain and rewire your circuits to *self-destruct*. And they make you masturbate too. Have a drink instead. Have two. Have three bottles of wine, it's impossible to masturbate after three bottles of wine. And remember, friends don't let friends get high...or be sober. Peace out, little brother.",
+  "effects": [],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"An opioid receptor antagonist. It's used for diamorphine overdoses.\"",
+    "clip": "npc_clip_27291.ogg"
+   },
+   {
+    "who": "You",
+    "text": "Try the handle.",
+    "clip": "npc_clip_27530.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "clip_12823.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Door, Room #3",
+    "text": "The door is closed.",
+    "clip": "clip_12816.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "clip_12826.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Door, Room #3",
+    "text": "Still no answer.",
+    "clip": "clip_12864.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "npc_clip_27515.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "npc_clip_27500.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "Knock again.",
+    "clip": "clip_12819.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Perception (Hearing)",
+    "text": "You hear the shower being turned on, somewhere inside.",
+    "clip": "clip_12825.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Door, Room #3",
+    "text": "There is no answer.",
+    "clip": "clip_12822.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "one_more_door",
+  "name": "One More Door",
+  "problem": "God dammit, it cannot be. A disgrace! That door on the coast... you remember the one, right? The one that leads to the abandoned supply depot? Why, in the name of all that's holy, does it not open? *Why*?! There *has* to be a way to get through that unopenable door. By gods, you're the police -- all doors are supposed to open before you. What will the others at the precinct think if you can't open a goddamn door? There must be a way.",
+  "solution": "There is no way to open the supply depot door. Accept it. You cannot open *all the doors*. You have to integrate this into your character. Some doors will forever remain closed. Even if every single other door will open at one time or another, maybe to a key, or maybe to some sort of tool meant for opening doors... But this one will never accede to such commands. A realization crucial to personal growth. Crucial.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "+1 Half Light",
+    "label": "What is behind it?"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Half Light",
+    "label": "No fear"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Ancient Reptilian Brain",
+    "text": "This is death. One more door, baby. One more door.",
+    "clip": "npc_clip_17383.ogg"
+   }
+  ]
+ },
+ {
+  "id": "precarious_world",
+  "name": "The Precarious World",
+  "problem": "Seems like the point of this game is *victory*. The absence of defeat on all fronts. Victory in business ventures and creative undertakings. Victory in love and over other people. Political victory. Ideological victory. Hell, even sexual victory. Definitely a lot of object-based victories, too -- having things and not losing them. One problem, though: not a lot of victors in sight. Everyone’s mostly losing. Why is that? And how do you *not* lose?",
+  "solution": "How *not* to lose? It is impossible not to. The world is balanced on the edge of a knife. It’s a game of frayed nerves. You’re pushed on by numbers and punitive measures: pain, rejection, and unpaid bills. You can either play or you can crawl under a boat and waste away -- turn into salt or a flock of seagulls. Your enemies would *love* that. Or you can fight. The only way to load the dice is to keep on fighting.",
+  "effects": [],
+  "lines": [
+   {
+    "who": "Reaction Speed",
+    "text": "Merchandise. Ask for Speedfreaks FM merchandise.",
+    "clip": "npc_clip_05755.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"My pleasure, comrade cop. Is there anything else you needed?\"",
+    "clip": "npc_clip_05722.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"Was there anything else you wanted to ask?\"",
+    "clip": "npc_clip_05644.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"That wasn't a threat, by the way. Just a figure of speech, I'm a spoken word guy. Now, is there anything else you needed?\"",
+    "clip": "clip_02611.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"Revolution-brain-broadcast. Got it. Yeah, we'll look into it.\"",
+    "clip": "npc_clip_05480.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"You know, it'd be one thing if you were just crazy. Like, I could forgive you then. I know lots of crazy people.\"",
+    "clip": "npc_clip_05555.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"No, I was just asking -- and dreaming up a bold new money making scheme.\"",
+    "clip": "npc_clip_05517.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Yeah, like that. Maybe it was part of your civic duty, you were just testing it out for the government.\"",
+    "clip": "npc_clip_05780.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "The lieutenant stares at you, his jaw clenched. A vein strains on his temple.",
+    "clip": "npc_clip_05549.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Endurance",
+    "text": "Tell him the truth, bröther. Even if he isn't *hard* enough to hear it.",
+    "clip": "npc_clip_05661.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"Speedfreaks FM is elective listening, man. We don't want to force the people to adopt our thinking. That's fascist bullshit.\"",
+    "clip": "npc_clip_05541.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"It's not a conspiracy theory, it's logic. The lesser races, still fresh and DRIPPING from the proto-slime, can't beat us outright -- so they resort to impossibly devious schemes.\"",
+    "clip": "npc_clip_05653.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"No, we didn't force radio into people's heads. The fuck is it with you fascists and conspiracy theories?\"",
+    "clip": "npc_clip_05496.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Sure! Forced radio. Can't tune out. You'd make a killing on ads!\"",
+    "clip": "npc_clip_05546.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"I don't understand. Are you asking if we can, like, play our station into people's brains?\"",
+    "clip": "clip_02773.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "DJ Mesh",
+    "text": "\"Shit keeps getting weirder with you, man. Fucking unbelievable.\"",
+    "clip": "npc_clip_05634.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"It's not that they played it on a radio. They heard it in their heads. Do you know how that's possible?\"",
+    "clip": "clip_02797.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Exactly like that. Because I think you're an enemy of traditional values forcing your filth on the innocent.\"",
+    "clip": "npc_clip_05642.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "radical_feminist_agenda",
+  "name": "Inexplicable Feminist Agenda",
+  "problem": "Something stirs in you -- something *interdisciplinary*. Is it a newly formed reaction to the tyrannical gender roles around you, or something you've always had? One thing is for sure: you're not a *mild* feminist. Oh no, these are incendiary thoughts aimed at undermining the very pillars of society. Could you fashion them into some sort of *weapon*, perhaps? A first strike weapon to decapitate the XY chromosome hegemony...",
+  "solution": "There is something you need to see, sir. We have found the remnants of an ancient artifact lodged in your hypothalamus. It is a cylindrical object, piss-weathered and smelling of liquor. The paint is peeling off, but you can clearly make out the letters REVOLUTIONARY FEMINIST AGENDA on the hull. It appears that some time ago, before you became a joke, you were an actual feminist. Somehow you’ve come to that conclusion. Perhaps you can work your way back?",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+1 Empathy",
+    "label": "Could evolve into RFA"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Electrochemistry",
+    "label": "Would have to quit drugs to get there"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "remote_viewer",
+  "name": "Remote Viewers Division",
+  "problem": "Close your eyes. Let *The Consciousness* surge forward. A sharp pain fills your body as the Inner Eye opens violently. A cascade of presences, some benevolent, some malicious, flicker into existence around you. An ocean of souls. Different minds, different languages. There are so many of them, and their thoughts are so loud. It's scary and hard to control, but rubbing your temples with your fingers seems to help a bit. Do that. Yes, good. Now you just need to concentrate really, really hard...",
+  "solution": "It is done. You've broken loose from the confines of modern science and into the vault of extrasensory knowledge from *exotic* cultures. Mankind has always searched for a means to break the shackles restraining the mind. Some practice meditation, some take, like, a ton of DMT. You apparently only need to rub your temples -- and bam! The aether opens before you, presenting its dark secrets: entities in the void making contact. (Definitely not just because you’re rubbing your temples and talking to yourself.)",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Perception",
+    "label": "The mind's eye"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Drama",
+    "label": "Gullible hack"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"All the detectives from all the Precincts who experience extrasensory perception go to the Remote Viewers Division. Their work is invaluable to the force.\"",
+    "clip": "npc_clip_31804.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"I agree. We should get someone from the Remote Viewers Division here.\"",
+    "clip": "npc_clip_31888.ogg"
+   },
+   {
+    "who": "Rhetoric",
+    "text": "He's being sarcastic. Do not ask what the Remote Viewers Division is.",
+    "clip": "clip_14906.ogg"
+   },
+   {
+    "who": "Steban, the Student Communist",
+    "text": "\"... but my question is where does the RCM recruit all these hyper-revolutionaries to join this 'Remote Viewers Division'?\"",
+    "clip": "npc_clip_00748.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"No. You're not going to try to recruit the twins to the Remote Viewers Division...\"",
+    "clip": "npc_clip_13265.ogg"
+   },
+   {
+    "who": "Medicinal Purposes of the Pale",
+    "text": "Remote Viewers Division? What kind of woo-woo shit is that?",
+    "clip": "npc_clip_10257.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "Now, the time has come for you to be inducted into the ranks of the Remote Viewers Division.",
+    "clip": "clip_09863.ogg"
+   },
+   {
+    "who": "Inland Empire",
+    "text": "Hey, but you're still in a ghost house... What if someone heard this? What if they know you're here?!",
+    "clip": "npc_clip_20827.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Barbell",
+    "text": "0",
+    "clip": "clip_09860.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"It was never my favourite, either.\" The lieutenant is obviously handling you.",
+    "clip": "clip_09859.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"At the station gym, I mean. I prefer running. It clears your head...\" The lieutenant steps away from the barbell, letting your recover in peace.",
+    "clip": "clip_09857.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Weightlifting was never my favourite, either.\" The lieutenant is obviously *handling* you.",
+    "clip": "npc_clip_20817.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"Fuck you, you stupid barbell!\"",
+    "clip": "clip_09957.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Barbell",
+    "text": "0",
+    "clip": "clip_09853.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "return_on_investment",
+  "name": "Bankruptcy Sequence",
+  "problem": "Business loves silence, the second loudest sound in the world, eclipsed only by the collective screams of market crash victims. So let me whisper to you: do you feel the veil of the sun-god slipping? Are the better days gone, are we entering bankruptcy? Is the company gonna go down and leave you in the gutter with the rest of the dredges, delivering parcels for soup money? You need to crisis-manage your way out of this.",
+  "solution": "It’s easy. You just need to move on -- like a plague of locusts. Like a fucking plague. Failure is a core tenet of liberalism. When life closes a door, it opens a window. And if the fall is too steep, use the fire exit. Run to the roof -- you always have that airship on the dock. The most important thing is to keep moving. Keep dreaming. The auditors cannot get to you if you keep running -- very, very fast, from one fuck-up to the next.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Empathy",
+    "label": "Lay-off season"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "revacholian_nationhood",
+  "name": "Revacholian Nationhood",
+  "problem": "They've fucked this place. Revachol is in ruins. The kojkos and the kipts and the armataurs with their desert pygmee magic spinning tops – they've fucked it! Oranjese liberals and vespertine moneylenders too. They're all socialists, especially the women and the kipts. You have only a vague idea what this means, but it's clear that a *good strong state* must be erected upon the ruins, if any of us are to have a future. The shadowy outlines of this State start forming every time you close your eyes...",
+  "solution": "The Revacholian State will be a serene place. (You should get a drink.) A beautiful, serene place of mystery and peace. It will not be a place for women to infect with their frailty and hysterics. Or where the Semenese will be allowed to wear their pants around their ankles. All of that will go. (Once you get a drink.) The socialist professors at the École Supérieure will be fired, the editors of Trompe le Monde will have to beg in the streets. You'll pour your beer into their begging hats and laugh. (You should get a beer.)",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Composure",
+    "label": "Haggard nationalist"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "shit_together",
+  "name": "Volumetric Shit Compressor",
+  "problem": "Your shit is *apart*, and it's rather unbecoming of a cop and a human being. It's supposed to be the opposite of that: *together*. Compressed in a small area. To achieve a solid level of shit-compression, squeeze your butt-cheeks together for 30 minutes. Do something similar with the two hemispheres of your brain. Talk to people, maybe that will help.",
+  "solution": "Bizarre scientific news from Revachol West today, where a police officer's shit has been observed at a pressure of around 495 giga-decimals. These metallic hydrogen levels of shit-togetherness were thought to exist only at the center of collapsing stars, not law officials. It remains to be seen how long the shit-singularity lasts.",
+  "effects": [],
+  "lines": []
+ },
+ {
+  "id": "sorry_cop",
+  "name": "Rigorous Self-Critique",
+  "problem": "You're one sorry piece of shit. A cop penitent, a flagellant cop-monk. This is not the right line of work for you. You should be grovelling at the feet of a feudal lord, providing lurid evidence against yourself at a Mazovian show trial, or ripping the flesh from your back with a cat-of-nine-tails. Whatever made you this way -- you can be damn sure it was *your* own fault. Do it. *Really* criticize yourself. Who knows? You might uncover something of importance from your guilt-ridden past!",
+  "solution": "Here it is. Hard facts from the man you are. You once jerked off in the locker room and were caught. You held a young woman by the arm and kept her in your apartment for 20 minutes against her will. That's right, these are not flights of fancy. These are *real deeds*, Harry, emerging from the darkness of your past. You tried shooting a fleeing suspect in the foot but hit him in the pelvis, crippling him for life. And above all, you let life defeat you. All the gifts your parents gave you, all the love and patience of your friends, you drowned in a neurotoxin. You let misery win. And it will keep on winning till you die -- or overcome it.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Authority",
+    "label": "Embarrassment to the party"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Interfacing",
+    "text": "This part of town is a fine clockwork puzzle. Disturb its peace and it will start breaking down -- uncontrollably.",
+    "clip": "clip_09958.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Looks like our suspect -- if she's in here, we need to plan our next step carefully.\"",
+    "clip": "clip_09970.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "You",
+    "text": "\"You think it's the suspect who left the prints?\"",
+    "clip": "clip_09848.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Rhetoric",
+    "text": "It's not a quib. The situation is dangerous.",
+    "clip": "clip_09959.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "suicide_is_painless",
+  "name": "Finger on the Eject Button",
+  "problem": "Who doesn't toy with the thought of suicide sometimes? Or, like, most of the time? Okay, maybe some people don't – like the happy scientist girl named Marie, or Jean-Marc, the superstar whom everyone loves. But you -- when the going gets rough, it's nice to think about your little trap door out of here. Do it. Put your finger on the eject button, see how alive it makes you feel -- the freedom of finality. Think of how much they'll *miss* you.",
+  "solution": "Looks like you thought about how much they'll *miss* you and the freedom of finality for too long, and now you've decided to actually kill yourself. The train leaves the station every evening, 21:00. Make sure you have a gun and bullets. That's how macho servicemen do it. Also – turns out *Finger On The Eject Button* is pretty much your theme song. A headbanger from your teenage years and your wedding ballad. This is not the first time you're spinning the tape.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "+2 Authority",
+    "label": "Nothing to lose"
+   },
+   {
+    "when": "research",
+    "bonus": "+2 Suggestion",
+    "label": "I always liked you the best"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "superstar_cop",
+  "name": "Some kind of Superstar",
+  "problem": "First, let's make this absolutely clear. No one is saying you're an *actual* superstar in the groupies-and-cocaine, riddled-with-hepatitis-C, strikes-a-lionesque-pose-with-a mic kind of way. You’re not Guillaume le Million or Davy Dewis, no. You're a *metaphorical* superstar. You bring that rock-and-roll authenticity and passion to a line of work where people don't expect (or want) to see it. Where, some would say, it doesn't *belong*: law enforcement.",
+  "solution": "They say the world isn’t ready for a rock-and-roll cop. No one *wants* their state monopoly on violence to be mixed with celebrity worship. They 'claim to know' it would be dangerous for detectives to rise to the ranks of demigods and have sexual encounters with barely-legal cover girls. It would be 'insane', they say. To all this you say: Fuck off and die. In a cool voice. You people have no idea how *good* these cops are gonna get. They're gonna crack twenty cases a day. In the future, cops will be like astrophysicists. Or prime ministers. Or prophets. And you’re the first one.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Logic",
+    "label": "Still seems unlikely"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Logic",
+    "label": "Price of self-delusion"
+   }
+  ],
+  "lines": [
+   {
+    "who": "You",
+    "text": "\"Okay, let's carry her over here.\"",
+    "clip": "clip_09731.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "terrier",
+  "name": "Searchlight Division",
+  "problem": "Missing persons cases just really get to you. It's hard watching people worry about their loved ones – the little nervous movements, the dark rings around their eyes from sleepless nights. And even if there are no loved ones waiting – you like to have all your ducks in a row, and it really bothers you when whole entire people aren't accounted for.",
+  "solution": "You've sharpened your senses by being on the lookout for missing persons. Now you notice more of what's happening around you. Perhaps when you're done with this case, you can join the Searchlight Division of the RCM, and find every Revacholian that's ever gone missing without a trace (there is undoubtedly a backlog of such cases). Because you never know, a missing person could be just around the edge, barely out of sight.",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+2 Perception",
+    "label": "Clear-eyed pursuit of truth"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "the_bow_collector",
+  "name": "The Bow Collector",
+  "problem": "Sparks fall like snow from the bow collector of streetcar no 42. Slowly down the slope from Voyager Road and then east on the B206, across the river, to where there are no closed factories or ruins. To study. At the academy. Electrical cables run overhead and the bow collector draws across them like a musical instrument. A flash. She's standing at the rear window, holding onto the rail. In a spring coat, waving at you...",
+  "solution": "It's early in the morning. The world is dark blue. The sparks light her face. A delicate composition of triangles. The street seems to grow longer, like in a dolly zoom. And there's something in the air as you stand there and wave back at the shape growing smaller and smaller. Something that has *always* been there. A great see-through world. The tenderness you feel. The ghost of Revachol between you, carrying your signals. The holy messenger.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Authority",
+    "label": "Hell on earth"
+   },
+   {
+    "when": "research",
+    "bonus": "-1 Hand/Eye Coordination",
+    "label": "Hell on earth"
+   },
+   {
+    "when": "completion",
+    "bonus": "+3 Shivers",
+    "label": "The third presence"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Damaged Ledger",
+    "text": "\"Every step I take, it grows. By the time I reach the fuel station it has filled me entirely. I step on the light rail and look back, sparks fall from the bow collector. I know it will be like this until late afternoon, when I get off the 42 -- and walk back to you...\"",
+    "clip": "npc_clip_09473.ogg"
+   },
+   {
+    "who": "Conceptualization",
+    "text": "Sparks fall like snow from the bow collector. A street-car distancing...",
+    "clip": "clip_04285.ogg"
+   }
+  ]
+ },
+ {
+  "id": "the_destroyer",
+  "name": "Anti-Object Task Force",
+  "problem": "Take a look at your hands. See how bruised they are? See those little scars? This is Exhibit A. The material world is holding you back. Containers, mailboxes, doors, chairs -- they are all your enemies. Always have been. Atoms themselves are in on the conspiracy, forming shapes and structures that you hate. You are energy stuck in a body. You are spirit trapped in matter. Break free! Beat up that lamp post! Let it know just how much objects *suck*.",
+  "solution": "Behold: the Anti-Object Task Force has assembled. God's avenging angel, arrayed against the lower emanations of the Darkened One: shoe racks, tape recorders, motor carriages. And doors. So many doors. You're not just pounding it all to pieces. You’re *reforging* the universe. From the anvil of the heavens to the worms below. Indulge in it. Be bold. Have an *impact* on the shape of Creation. Out of the furnace of your rage -- a new reality! Also, you should trash your room *again*.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Pain Threshold",
+    "label": "Hurts!"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Pain Threshold",
+    "label": "Thick skin"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Interfacing",
+    "text": "What are you doing? You're trying to cut the body of the lock with the chaincutters and it's really not working.",
+    "clip": "clip_09873.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Padlocked Door",
+    "text": "0",
+    "clip": "clip_09872.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "Padlocked Door",
+    "text": "This door has been closed with a padlock. A chalk-drawn number on the board says #11.",
+    "clip": "clip_09876.ogg",
+    "from": "gain"
+   },
+   {
+    "who": "HUB",
+    "text": "0",
+    "clip": "clip_09870.ogg",
+    "from": "gain"
+   }
+  ]
+ },
+ {
+  "id": "the_waste_land_of_reality",
+  "name": "Waste Land of Reality",
+  "problem": "It has been brought to your attention that you’re an alcoholic. And that it’s a sickness. And it’s killing you. You're crawling on your knees through life, your booze-filled belly dragging on the ground, your brain now fuzzy, now in overdrive, your hair sticking together with today's cold sweat and yesterday's vomit. Perhaps they’re right. Anything is better than this. Even bone-dry reality itself. Maybe you can quit?",
+  "solution": "Congrats – you're sober. It will take a while for your body to remember how to metabolize anything that isn't sugar from alcohol, so you're going to be pretty ravenous soon. Eat plenty. You can expect your coordination and balance to improve in a couple of weeks. In two months, you might start sleeping like a normal person. Full recovery will take years, though. It’ll be depressing. And it’ll be boring. Don’t expect any further rewards or handclaps. This is how normal people are all the time.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Physical Instrument",
+    "label": "Insomnia"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Psyche",
+    "label": "Return of the self"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Inland Empire",
+    "label": "Sober"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Physical Instrument",
+    "label": "Insomnia"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Suggestion",
+    "label": "Boring"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Physical Instrument",
+    "text": "The Waste Land of Reality is an unforgiving place, but if you ever encounter a bear wandering its roads, you're pretty sure you could take it.",
+    "clip": "clip_04803.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"THAT IS RIGHT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06773.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"YOU WILL NOT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06903.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"YOU WILL NOT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06832.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"YOU WILL NOT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06828.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"THAT IS RIGHT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06970.ogg"
+   },
+   {
+    "who": "Measurehead",
+    "text": "\"YOU WILL NOT. YOU CANNOT WITHSTAND THE WASTE LAND OF REALITY.\"",
+    "clip": "npc_clip_06820.ogg"
+   },
+   {
+    "who": "Endurance",
+    "text": "...and together we will walk the waste land of reality. Because even if you haven't had your last drink or your last line, you will never really, truly enjoy either again.",
+    "clip": "clip_09819.ogg"
+   }
+  ]
+ },
+ {
+  "id": "the_way_home",
+  "name": "Lonesome Long Way Home",
+  "problem": "Let’s rewind. Let’s trace your drunken steps back home. Jump across the raised channel bridge south-west of here. Fall over. Get up. Get off the asphalt in 20 minutes, shuffle your feet through courtyards, scaring little children. Go under the great raised motor-tract, the 8/81, until you reach le domaine éminent in North Jamrock. The streets are frozen this time of year, caked with ice. Walk down Main, to Perdition -- there’s a side alley there and your footprints in the mud...",
+  "solution": "...here we go. Home awaits. Walk past Station 41 and through the market. Past the Boogie Street spearhead to the other side of the lake -- the frozen eye at the center of the district. Then past the video rental store on the corner. There, at the end of a street lined with pine trees: a small house, no larger than a matchbox. 11 Voyager Road. You no longer live there. Those times are gone, and so are those people. Why did you come here? Why are you still here? And where’s the dealer? You have to get back to work. That’s all you have now.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "+1 Encyclopedia",
+    "label": "Factual memory returns"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "torque_dork",
+  "name": "Torque Dork",
+  "problem": "Human relations are abstract and open for ambiguous interpretation. She says she'll *always* do something. No she won't. She doesn’t have the mechanical wherewithal to last a decade, let alone a lifetime. Machines aren’t like that. You lose compression in a cylinder, you know the head gasket’s busted or the cylinder wall is cracked. Actually, it *could* be that the pistons -- or the piston rings -- are worn. Or maybe valve problems? Wait…",
+  "solution": "You’re elbow deep in there now -- in what seems to be a motor carriage. A Coupris ‘40. The hood’s off in your mind’s eye and you’re listening. There's that clicky noise. Are the rod bearings *already* done for? Well, if the head's coming off you might as well get that new twin-scroll turbo with the magnesium manifold installed. Some would say it’s overkill to put 200 big ones under that, but this needs to be *solid*, so the rear... Hey, what were we talking about again? What were we *doing*?",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Conceptualization",
+    "label": "All you need is torque"
+   },
+   {
+    "when": "completion",
+    "bonus": "+2 Interfacing",
+    "label": "Magnesium manifolds installed"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Interfacing",
+    "text": "A cruel joke to play on an earnest torque dork.",
+    "clip": "clip_03901.ogg"
+   },
+   {
+    "who": "Interfacing",
+    "text": "That may be true of your casual, factory-issue TipTopper, but you're a genuine torque dork. You practically live for the wail of those superchargers!",
+    "clip": "clip_04628.ogg"
+   },
+   {
+    "who": "Kim Kitsuragi",
+    "text": "\"Strange... but plausible, I guess.\" He gives you a quick side-glance and turns to go. \"I guess you're a bit of a... torque dork too.\"",
+    "clip": "npc_clip_13700.ogg"
+   }
+  ]
+ },
+ {
+  "id": "trant_heidelstam",
+  "name": "Wompty-Dompty Dom Centre",
+  "problem": "It's Wednesday evening and something heinously exciting is under way. People have gathered beneath the billowing roof of an oddly shaped trophy building, sipping wine and exchanging opinions. 29-year-old wunder-twins Guy and Keith Joost are the stars of the show, with their bomber jackets and white sneakers -- head curators of this art exhibition. It's the wompty-dom-di-dommiest event of the year and all the cool kids have RSVP’d. Where are you, if you are not there?",
+  "solution": "You're at home, stupid cop, not with the art crowd. You hate them, everyone hates them, even they hate themselves. It's nauseating -- an industry built on sprezzatura and sparkling wine. And, let’s be honest, tax evasion schemes. The Wompty Dompty Dom Centre is the heart of this unholy symbiosis of esthetics and tax optimization, and now that you've internalized it – you can have a piece too!",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Suggestion",
+    "label": "Outsider"
+   },
+   {
+    "when": "completion",
+    "bonus": "-2 Suggestion",
+    "label": "Pretentious wanker"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "ultraliberal",
+  "name": "Indirect Modes of Taxation",
+  "problem": "First, if you have a side-bitch ideology cooking somewhere, don't sweat it. Fightin' indirect taxation for the Gossamer State is compatible with *all* creeds. It's cool like that. You're a cool anarchist now. Unless you don't want to be an anarchist. Whatever! Stuff this meal ticket in your eye-socket and let's see if we can steal some *love* back from the robber barons at the customs agency and the *banditos* at The Insulindian Financial Oversight and Competition Committee.",
+  "solution": "Turns out those Financial Oversight Committee gangsters stuffed millions of hard-earned dividends away in the last place anyone thought to look: the hearts and minds of everyday Revacholians! You need to spread that deregulation gospel to the *people*. Tell them about that foreign fare tax. Preach that 98% gross burden. Preach it, preacher man! Set the brothas free. Taxes are racist.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-2 Empathy",
+    "label": "Cold blooded"
+   },
+   {
+    "when": "completion",
+    "bonus": "-1 Empathy",
+    "label": "Thinks he's a hustler or something"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Savoir Faire",
+    "text": "Every time you wipe your ass! They got their direct and their indirect modes of taxation: sales tax, excise duty, extraction tax, alimony, one tax that doesn't even have a name! Plus there's the stuff people in other countries pay for, that makes them ask for more money from you here. Total tax duties add up to...",
+    "clip": "clip_09931.ogg"
+   },
+   {
+    "who": "Savoir Faire",
+    "text": "You and I both, but they got those indirect modes of taxation. Sales tax, excise duty, extraction tax, this tax that doesn't even have a name -- plus there's the stuff people in other countries pay for, that makes them ask for more money from you here! The Gossamer State's a myth. In total the Coalition Government is taking...",
+    "clip": "clip_09933.ogg"
+   }
+  ]
+ },
+ {
+  "id": "welkin_generator",
+  "name": "Cleaning Out the Rooms",
+  "problem": "Someone's been walking around in your dreams lately, looking for something. Tidying up, rearranging. Storing away all the unrealized dreams, putting old pains in boxes. The worst nightmares have settled down for a while. A spot of light on the bedroom door after the dark. The fluttering of eyelids in the spring sun. A thought that arises, only to disappear again. And yet there's a pattern emerging…",
+  "solution": "What if you didn’t lose your memory? What if something in Martinaise came and stored it all away. For you to slowly open one box at a time. So you can *choose* which parts to keep. Keep almost none of it. Only the flowers on the windowsill. Only the distant sound of a radio. Lose all the actors, the dark shadows, leave only the still lifes, the blissful distant wash of waves. If everybody knew -- you never did. She’ll be coming soon. That is all.",
+  "effects": [
+   {
+    "when": "completion",
+    "bonus": "+1 Suggestion",
+    "label": "Wake up"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Inland Empire",
+    "label": "In a new life"
+   },
+   {
+    "when": "completion",
+    "bonus": "+1 Rhetoric",
+    "label": "By the seaside"
+   }
+  ],
+  "lines": []
+ },
+ {
+  "id": "white_mourning",
+  "name": "White Mourning",
+  "problem": "You see yourself from above. You’re passed out on the blue tiles of the hostel room floor. Even from this distance you can see your eyelids flutter -- at the mention of what? A great white object, letting out its sweet smell, like a Lily of the Valley. The little man’s forgotten its name, but he still remembers the feeling. And look, he moves! The feeling animates him. He instinctively reaches out for the feeling's best friend -- a bottle of Commodore Red. He puts on his disco clothes and gets smaller and smaller...",
+  "solution": "...and the little guy gets smaller and smaller as you rise above the doll house world. You see him out in the snow, on the streets, in the shop on the corner, and, finally, in a matchbox house. Sitting by the window, white flowers on the windowsill. You can smell them from up here: it's awful. A white mourning. A modern death. Divorce, or something similar. All you can do is put more distance between you and him, make him smaller. Make him less *you*.",
+  "effects": [
+   {
+    "when": "research",
+    "bonus": "-1 Authority",
+    "label": "Little guy gets further and further away"
+   }
+  ],
+  "lines": [
+   {
+    "who": "Inland Empire",
+    "text": "White Mourning. It was mourning all along. You should've seen it coming, it was right behind her eyes...",
+    "clip": "clip_12654.ogg"
+   }
+  ]
+ },
+ {
+  "id": "wild_pines",
+  "name": "The Fifteenth Indotribe",
+  "problem": "Wild Pines, Feld, Coupris, Tricentennial, Villiers & La Salle... names of Revacholian indotribes spring into your head, set loose at the mention of *Wild Pines*. Royal monopolies, octopuses and swordfish, most of them gone now: YBP, Expander, Saint-Batiste, Brightest Star, LUM, Resplendent, East-Insulindic, Welter, and Elcassette... but isn't one missing? Wait, no. There were only fourteen. Then why do you feel like there was a *fifteenth* indotribe?",
+  "solution": "Because there was. The fifteenth indotribe was comprised of eight kids from Faubourgh and North Jamrock, running from wild dogs in the Valley, hiding cents under rocks and stealing clothes off clotheslines, and sometimes even the copper wiring of phone lines. You may have been *one of them*. This must be a childhood memory. The fifteenth indotribe was *your* indotribe, set to rule Insulinde. The rest of the kids are dead now. Car accidents and drug overdoses. Only you remain.",
+  "effects": [],
+  "lines": []
+ }
+]
