@@ -17,10 +17,19 @@ export function recentVoices(turns: { who: string; id?: string | null }[], lines
   return out;
 }
 
-// The shortlist, up to ten: any that must speak; the three closest; three more, scored down
-// for every line they've said lately, so the same few don't win every turn; two that haven't
-// spoken at all lately, the ones that fit best of those, so every voice gets heard; the drawn.
-export function shortlist(ranking: SkillRank[], drawn: SkillRank[], forced: SkillRank[] = [], recent: Map<string, number> = new Map(), n = 10): SkillRank[] {
+// His own say over the voices: each skill's level (1 to 6, from his messages or set on the
+// character page) and his weight for it (0 to 3: 0 never speaks, 1 as is, 3 he wants it a lot).
+export interface Tuning {
+  level(id: string): number;
+  weight(id: string): number;
+}
+const NEUTRAL: Tuning = { level: () => 3, weight: () => 1 };
+
+// The shortlist, up to ten: any that must speak; the closest fit; the two he has turned up most (weight 2 or
+// more) that fit; the closest, each scored by fit times his weight and down for every line
+// it's said lately, so the same few don't win every turn; two that haven't spoken lately; the
+// drawn ones. A skill he has weighted 0 never makes it.
+export function shortlist(ranking: SkillRank[], drawn: SkillRank[], forced: SkillRank[] = [], recent: Map<string, number> = new Map(), tune: Tuning = NEUTRAL, n = 10): SkillRank[] {
   const seen = new Set<string>();
   const out: SkillRank[] = [];
   const add = (r?: SkillRank) => {
@@ -29,27 +38,32 @@ export function shortlist(ranking: SkillRank[], drawn: SkillRank[], forced: Skil
     out.push(r);
   };
   forced.forEach(add);
-  // The three closest stay, whoever they are; then the next closest, scored down gently for
-  // each line lately; then two that haven't spoken; then the drawn ones.
-  ranking.slice(0, 3).forEach(add);
-  const fresh = ranking.filter((r) => !recent.get(r.id) && !seen.has(r.id)).slice(0, 2);
-  const close = ranking.slice(3).sort((a, b) => b.score * 0.75 ** (recent.get(b.id) ?? 0) - a.score * 0.75 ** (recent.get(a.id) ?? 0));
-  close.slice(0, 3).forEach(add);
-  fresh.forEach(add);
-  drawn.forEach(add);
-  close.slice(3).forEach(add);
+  const open = ranking.filter((r) => tune.weight(r.id) > 0);
+  const value = (r: SkillRank) => r.score * (0.4 + 0.6 * tune.weight(r.id)) * 0.75 ** (recent.get(r.id) ?? 0);
+  // The one that fits this moment best, whatever its weight (unless he's set it to 0).
+  add(open[0]);
+  // The ones he's turned up, by how well they fit.
+  open.filter((r) => tune.weight(r.id) >= 2).slice(0, 2).forEach(add);
+  // Then the best by fit times weight, scored down for talking lately.
+  const best = [...open].sort((a, b) => value(b) - value(a));
+  best.slice(0, 4).forEach(add);
+  // Two that haven't spoken lately, the best of those.
+  best.filter((r) => !recent.get(r.id) && !seen.has(r.id)).slice(0, 2).forEach(add);
+  drawn.filter((r) => tune.weight(r.id) > 0).forEach(add);
+  best.forEach(add);
   return out;
 }
 
 // What the thinking pass is asked: who could speak, who must, and the thoughts that could.
-export function castAsk(candidates: SkillRank[], cards: SkillCards | null | undefined, forced: SkillRank[], thoughts: Thought[], recent: Map<string, number> = new Map()): string {
-  const lately = (id: string) => { const k = recent.get(id) ?? 0; return k ? ` [${k} ${k === 1 ? 'line' : 'lines'} lately]` : ' [hasn\'t spoken lately]'; };
-  const skills = candidates.map((c) => `- ${c.name}${cards?.[c.id]?.ability ? ` (${cards[c.id].ability})` : ''}${lately(c.id)}`).join('\n');
+export function castAsk(candidates: SkillRank[], cards: SkillCards | null | undefined, forced: SkillRank[], thoughts: Thought[], recent: Map<string, number> = new Map(), tune: Tuning = NEUTRAL): string {
+  const lately = (id: string) => { const k = recent.get(id) ?? 0; return k ? `${k} ${k === 1 ? 'line' : 'lines'} lately` : "hasn't spoken lately"; };
+  const wants = (id: string) => { const w = tune.weight(id); return w >= 2 ? `he wants to hear it (weight ${w})` : w < 1 ? `he's turned it down (weight ${w})` : ''; };
+  const skills = candidates.map((c) => `- ${c.name}${cards?.[c.id]?.ability ? ` (${cards[c.id].ability})` : ''} [level ${tune.level(c.id)}; ${[wants(c.id), lately(c.id)].filter(Boolean).join('; ')}]`).join('\n');
   const must = forced.length ? `\n${forced.map((f) => f.name).join(' and ')} speaks first: he just rolled it.` : '';
   const thoughtList = thoughts.length
     ? `\n\nTHOUGHTS that could speak after the skills (his Thought Cabinet's, and ones he might pick up):\n${thoughts.map((t) => `- ${t.name}: ${t.problem}`).join('\n')}\nUnder THE THOUGHT, name one only if it truly bears on this moment (most turns it's none); otherwise write none.`
     : '';
-  return `WHO COULD SPEAK this turn. Choose once you've worked out what's going on, not from his words alone:\n${skills}${must}\nUnder WHO SPEAKS, name 2 to 4 of them, comma-separated, in the order they come in: the one who'd notice first, then who answers it. Pick the ones this moment actually calls for, and keep the cast moving: at least one that hasn't spoken lately, and at most two of the ones that have said the most. The body and the street have voices too (Half Light, Shivers, Pain Threshold, Physical Instrument, Endurance, Electrochemistry, Hand/Eye Coordination, Reaction Speed): when one of them is on the list and has an angle, let it in.${thoughtList}`;
+  return `WHO COULD SPEAK this turn. Choose once you've worked out what's going on, not from his words alone:\n${skills}${must}\nUnder WHO SPEAKS, name 2 to 4 of them, comma-separated, in the order they come in: the one who'd notice first, then who answers it. Pick the ones this moment actually calls for, and weigh what he's told you: favour the ones he wants to hear, go light on the ones he's turned down, and let a high-level skill lead where it has an angle. Keep the cast moving: at least one that hasn't spoken lately, and at most two of the ones that have said the most. The body and the street have voices too (Half Light, Shivers, Pain Threshold, Physical Instrument, Endurance, Electrochemistry, Hand/Eye Coordination, Reaction Speed): when one of them is on the list and has an angle, let it in.${thoughtList}`;
 }
 
 // The text under one of the plan's headings, up to the next heading.

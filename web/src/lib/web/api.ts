@@ -128,7 +128,7 @@ function turnStream(body: { say?: string; option?: Option; opening?: boolean }):
         // The cabinet ticks over: each internalizing thought is a turn closer.
         const done: string[] = [];
         if (!body.opening) for (const r of cab) if (r.state === 'internalizing' && --r.turnsLeft <= 0) { r.state = 'internalized'; r.turnsLeft = 0; r.doneAt = now(); done.push(r.thoughtId); }
-        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, levels: levels(), cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '', ledger: th.ledger ?? [], settled: th.settled ?? null }, send);
+        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, levels: levels(), weights: load<{ skills?: Record<string, number> }>(K.weights, {}).skills ?? {}, cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '', ledger: th.ledger ?? [], settled: th.settled ?? null }, send);
         const all = await thoughts(fetch);
         updateCurrent((t) => {
           if (out.you) t.turns.push(out.you as unknown as Turn);

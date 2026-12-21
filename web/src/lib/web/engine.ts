@@ -237,6 +237,8 @@ export interface TurnInput {
   opening?: boolean;
   thread: Turn[];
   levels: Record<string, number>;
+  // His weight for each skill (0 to 3), from the character page.
+  weights?: Record<string, number>;
   cabinet: { thoughtId: string; state: string; turnsLeft: number }[];
   subqKey: string;
   // The reference scenes this thread follows, and the beats hit (engine/prompt/ledger.ts).
@@ -302,7 +304,8 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const forced = check ? [ranking.find((r) => r.id === check!.id)!] : [];
   const drawn = fixed ? [volition] : check ? [forced[0], ...draw().filter((r) => r.id !== check!.id).slice(0, 2)] : draw();
   const recent = recentVoices(input.thread);
-  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced, recent);
+  const tune = { level: levelOf, weight: (id: string) => { const w = Number(input.weights?.[id]); return Number.isFinite(w) ? Math.min(3, Math.max(0, w)) : 1; } };
+  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced, recent, tune);
   const cls = clsOf(skills);
 
   const memAt = Date.now();
@@ -323,7 +326,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const runsPrompt = said && !input.opening ? runsForPrompt(await runsFor(about)) : '';
   if (said && !input.opening) {
     emit({ type: 'thinking', stage: 'planning' });
-    const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, [], recent);
+    const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, [], recent, tune);
     const think: ChatMessage[] = [
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),
