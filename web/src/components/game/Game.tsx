@@ -144,7 +144,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     };
   }, [dispatch, store, openWhenReady]);
 
-  // Keys, like the game: a number picks that option; Space moves on; left and right step
+  // Keys, like the game: a number picks that option; Space or Enter moves on; left and right step
   // through the spoken lines.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -156,7 +156,8 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       if (e.key === 'c' || e.key === 'C') return void toggle('character');
       if (e.key === 'Escape') return void dispatch(game.openPanel(null));
       if (open) return;
-      if (e.key === ' ' && skip()) return void e.preventDefault();
+      // Space or Enter moves on: CONTINUE, or the voice cut short.
+      if ((e.key === ' ' || e.key === 'Enter') && !(e.target as HTMLElement)?.closest?.('button, a, input, summary') && skip()) return void e.preventDefault();
       // Left and right step back and on through the spoken lines, each heard as it's picked.
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         if ((e.target as HTMLElement)?.tagName === 'INPUT') return;

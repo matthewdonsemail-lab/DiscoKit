@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { game, type ContextInfo } from '~/store/gameSlice';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { play } from '~/lib/audio';
-import { runTurn } from '~/lib/turn';
+import { runTurn, skip } from '~/lib/turn';
 import { startDictation, type Dictation, type DictationState } from '~/lib/dictate';
 import { STATIC_SITE } from '~/lib/demo/flag';
 
@@ -86,7 +86,9 @@ export default function ChatBox() {
             if (e.key.length === 1 || e.key === 'Backspace') play('type');
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              submit();
+              // Nothing typed: Enter is CONTINUE, like anywhere else. Something typed: it's said.
+              if (!e.currentTarget.value.trim() && !dictating.current) skip();
+              else submit();
             }
           }}
         />
