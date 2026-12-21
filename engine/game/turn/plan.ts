@@ -19,12 +19,14 @@ export interface PlanInput {
   cabinetNow: string[];
   // Either who could speak (the plan chooses), or the speakers already fixed (a crisis).
   cast: string;
+  // The reference scenes the thread has followed, and their beats (prompt/ledger.ts), or ''.
+  ledger: string;
   lost: boolean;
   circling: boolean;
   asked: boolean;
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, lost, circling, asked }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   return [
     { role: 'system', content: planSystem(TOOLS_TEXT) },
@@ -37,6 +39,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '',
       cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '',
       cast,
+      ledger,
       lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '',
       circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '',
       asked ? 'He asked you to look something up or do something: call the tools now, and put what you found under WHAT\'S TRUE.' : '',

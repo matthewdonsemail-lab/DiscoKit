@@ -3,11 +3,12 @@
 // levels and settings, in localStorage) and turns are played by lib/web/engine.ts, reading their
 // messages through log and writing with their own SubQ key. Not signed in, the demo answers.
 // Cloudflare's Functions (functions/api/...) only do the sign-in and relay to log and SubQ.
+import type { LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import { demoAnswer } from '../demo/api';
 
 type Turn = Record<string, unknown> & { who: string; text: string };
 type Option = { text: string; skill?: string; id?: string; cls?: string };
-type ThreadRec = { id: number; startedAt: string; turns: Turn[]; options: Option[] };
+type ThreadRec = { id: number; startedAt: string; turns: Turn[]; options: Option[]; ledger?: LedgerEntry[] };
 type CabinetRow = { thoughtId: string; state: string; gainedAt: string; turnsLeft: number; doneAt: string | null };
 type Player = { name?: string; handles?: string[]; aliases?: string[] };
 
@@ -126,12 +127,13 @@ function turnStream(body: { say?: string; option?: Option; opening?: boolean }):
         // The cabinet ticks over: each internalizing thought is a turn closer.
         const done: string[] = [];
         if (!body.opening) for (const r of cab) if (r.state === 'internalizing' && --r.turnsLeft <= 0) { r.state = 'internalized'; r.turnsLeft = 0; r.doneAt = now(); done.push(r.thoughtId); }
-        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, levels: levels(), cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '' }, send);
+        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, levels: levels(), cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '', ledger: th.ledger ?? [] }, send);
         const all = await thoughts(fetch);
         updateCurrent((t) => {
           if (out.you) t.turns.push(out.you as unknown as Turn);
           t.turns.push(...(out.voices as unknown as Turn[]));
           t.options = out.options as Option[];
+          t.ledger = out.ledger;
           for (const id of done) { const x = all.find((y) => y.id === id); if (x) { t.turns.push({ who: 'Thought', id: `thought:${id}`, cls: 'thought', check: 'Internalized', text: `${x.name} — ${x.solution ?? ''}` }); send({ type: 'thought', stage: 'internalized', thought: { id, name: x.name, text: x.solution, effects: x.effects.filter((e) => e.when === 'completion').map((e) => e.bonus) } }); } }
           if (out.thought && cab.length < 12 && !cab.some((r) => r.thoughtId === out.thought!.id)) {
             cab.push({ thoughtId: out.thought.id, state: 'internalizing', gainedAt: now(), turnsLeft: 4, doneAt: null });

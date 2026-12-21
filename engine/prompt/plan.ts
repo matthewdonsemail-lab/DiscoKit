@@ -19,8 +19,9 @@ THE ANSWER: the honest, non-obvious answer, said plainly. If he asked something 
 WHAT WOULD HELP: one concrete thing he can do, if there is one (who, what, when), or why there isn't one yet.
 WHO SPEAKS: when you're given who could speak, the 2 to 4 you choose, comma-separated, in the order they come in. Choose them from what you've worked out above, not from his words alone.
 THE THOUGHT: when you're given thoughts that could speak, the one that does, or none.
+THE BEAT: when you're given the story's reference scenes, the one this turn follows (by its title), the beat it hits now, and what comes next in it.
 THE SPEAKERS: for each one speaking, in order, one line: what it notices or gives away, from its own angle, and in brackets the confident wrong take it gives instead if it misfires.
 Keep it under 600 words.`;
 
 // Handed to the writing pass, with the plan under it.
-export const PERFORM_PLAN = `THE PLAN FOR THIS TURN, worked out just now (the lookups are done; what they found is in it). Perform it: each speaker makes the point given to it, in the order under WHO SPEAKS, in its own voice and manner, with the real details from WHAT'S TRUE. A speaker that FAILED its check gives the wrong take in brackets instead, confidently. Don't add facts that aren't here or in his messages. The answer must come through clearly; the voices are how it's said, not a replacement for it.`;
+export const PERFORM_PLAN = `THE PLAN FOR THIS TURN, worked out just now (the lookups are done; what they found is in it). Perform it: it hits the beat under THE BEAT, the way its reference scene does, and each speaker makes the point given to it, in the order under WHO SPEAKS, in its own voice and manner, with the real details from WHAT'S TRUE. A speaker that FAILED its check gives the wrong take in brackets instead, confidently. Don't add facts that aren't here or in his messages. The answer must come through clearly; the voices are how it's said, not a replacement for it.`;

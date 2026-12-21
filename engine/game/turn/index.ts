@@ -7,8 +7,8 @@ import { ASKS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.t
 import { SHAPES_MANY, SHAPES_ONE, SHAPE_DIRECT } from '../../constants/shapes.ts';
 import { COMPACT_AT } from '../../constants/context.ts';
 import { onRateWait } from '../../subq/index.ts';
-import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf } from '../../prompt/index.ts';
-import { pairsFor } from '../../cast/index.ts';
+import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes } from '../../prompt/index.ts';
+import { pairsFor, conversationText } from '../../cast/index.ts';
 import { latest, memoriesFor } from '../../life/index.ts';
 import { pickOne } from '../../utils/random.ts';
 import { addTurn, currentThread } from '../store/index.ts';
@@ -106,7 +106,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     const cast = fixed
       ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.`
       : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t));
-    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, cast, lost, circling, asked }, emit, timing);
+    plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, cast, ledger: ledgerForPlan(thread.ledger), lost, circling, asked }, emit, timing);
     if (plan) console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
     const chose = plan && !fixed ? parseCast(plan, candidates, forced, thoughtOptions.map((r) => r.t)) : null;
     if (chose) {
@@ -128,9 +128,16 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // Scenes from the game like this moment, matched on what the plan worked out it's about.
   const scenesAt = Date.now();
   const reading = plan ? `${sectionOf(plan, "WHAT HE'S REALLY ASKING")} ${sectionOf(plan, 'THE ANSWER')}`.trim() : '';
-  const scenes = await deps.meaning.scenesFor(reading || about);
-  const scenesPrompt = scenesForPrompt(scenes);
-  timing.push({ label: 'Finding scenes from the game like this one', ms: Date.now() - scenesAt, detail: scenes.length ? scenes.map((s) => s.title).join('; ') : 'none (no local model)' });
+  const matched = await deps.meaning.scenesFor(reading || about);
+  // With the ledger's: the reference scenes this thread has been following come back.
+  const scenes = scenesWithLedger(matched, thread.ledger);
+  // Each whole, raw, with every conversation it leads to (cast/conversation.ts).
+  const scenesPrompt = scenesForPrompt(scenes, await fullScenes(scenes, (c) => conversationText(ctx.gameDb, c)));
+  timing.push({ label: 'Finding scenes from the game like this one', ms: Date.now() - scenesAt, detail: `${scenes.length ? scenes.map((x) => x.title).join('; ') : 'none (no local model)'} · ${Math.round(scenesPrompt.length / 4).toLocaleString()} tokens of game dialogue` });
+  // The ledger: this turn's matches come in, and the beat it hits goes to the scene it follows.
+  const turnNo = thread.turns.filter((t) => t.who === 'You').length + 1;
+  const ledger = updateLedger(thread.ledger, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
+  db.prepare('update threads set ledger = ? where id = ?').run(JSON.stringify(ledger), thread.id);
 
   // What this thread has been saying lately, so the voices don't repeat themselves.
   const spoke = thread.turns.filter((t) => t.who !== 'You' && t.who !== 'Thought');
@@ -164,7 +171,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     // Who the plan is for, so the page can put each one's picture by its point, and the
     // scenes the writer follows, under it, so you can see how the turn was shaped.
     const planWho = speakerList(speakers, thinking, clsOf);
-    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => `- ${x.title}${x.situation ? `: ${x.situation}` : ''} (${sceneOutline(x)})`).join('\n')}` : plan;
+    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => { const e = ledger.find((y) => y.conv === x.conv); return `- ${x.title}${x.situation ? `: ${x.situation}` : ''}${x.lines.length ? ` (${sceneOutline(x)})` : ''}${e?.beats.length ? ` · beats: ${e.beats.map((b) => `turn ${b.turn}: ${b.note}`).join('; ')}` : ''}`; }).join('\n')}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (mine != null) db.prepare('update turns set plan = ?, planWho = ? where id = ?').run(shown, JSON.stringify(planWho), mine);
     messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });

@@ -75,6 +75,15 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   const rank = (s: ReturnType<typeof loadScenes>[number]) => (s.lines.some((l) => l.choices) ? 10 : 0) + s.lines.filter((l) => l.role === 'skill').length;
   const kept = [...perConv.values()].flatMap((list) => list.sort((a, b) => rank(b) - rank(a)).slice(0, 6));
   writeFileSync(join(site, 'assets/data/scenes.json'), JSON.stringify(kept));
+  // Every conversation, whole and raw, one file each (a scene's own, and the ones it leads
+  // to): the browser fetches only the ones a turn needs.
+  const { conversationText } = await import('../engine/cast/conversation.ts');
+  const { DatabaseSync } = await import('node:sqlite');
+  const gdb = new DatabaseSync(gameDb, { readOnly: true });
+  const allConvs = (gdb.prepare('select id from dialogues').all() as { id: number }[]).map((r) => r.id);
+  gdb.close();
+  mkdirSync(join(site, 'assets/data/conversations'), { recursive: true });
+  for (const conv of allConvs) writeFileSync(join(site, `assets/data/conversations/${conv}.txt`), conversationText(gameDb, conv));
   cpSync(resolve(repo, 'data/skillCards.json'), join(site, 'assets/data/skillCards.json'));
 }
 

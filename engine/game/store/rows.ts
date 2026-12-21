@@ -8,6 +8,7 @@ export interface ThreadRow {
   summary: string | null;
   summaryUpTo: number | null;
   openedAt: string | null;
+  ledger: string | null;
 }
 
 export interface TurnRow {

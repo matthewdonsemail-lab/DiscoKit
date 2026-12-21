@@ -3,3 +3,4 @@ export { loadCast } from './loadCast.ts';
 export { loadBeats } from './loadBeats.ts';
 export { pairsFor } from './pairs.ts';
 export { loadScenes } from './scenes.ts';
+export { conversationText } from './conversation.ts';

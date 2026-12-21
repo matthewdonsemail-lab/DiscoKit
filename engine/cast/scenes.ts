@@ -32,7 +32,7 @@ export function loadScenes(gameDb: string, skills: Skill[]): Scene[] {
     const e = entries.get(k)!;
     const skill = skillOf(e.actor);
     const who = skill ?? actor.get(e.actor) ?? '?';
-    return { who, role: who === 'You' ? 'you' : skill ? 'skill' : 'other', text: clean(e.t).slice(0, 260) };
+    return { who, role: who === 'You' ? 'you' : skill ? 'skill' : 'other', text: clean(e.t) };
   };
 
   const used = new Set<string>();
@@ -51,13 +51,15 @@ export function loadScenes(gameDb: string, skills: Skill[]): Scene[] {
     }
     const after: string[] = [];
     const choices = new Map<string, string[]>();
+    const been = new Set([...before, k]); // the game's links loop back; never the same line twice
     cur = k;
     for (let i = 0; i < 10 && after.length < 5; i++) {
-      const n = next.get(cur) ?? [];
+      const n = (next.get(cur) ?? []).filter((x) => !been.has(x));
       const yours = n.filter((x) => said(x) && actor.get(entries.get(x)!.actor) === 'You');
-      if (yours.length > 1) choices.set(cur, yours.slice(0, 5).map((x) => clean(entries.get(x)!.t).slice(0, 110)));
+      if (yours.length > 1) choices.set(cur, yours.map((x) => clean(entries.get(x)!.t)));
       if (!n.length) break;
       cur = n[0];
+      been.add(cur);
       if (said(cur)) after.push(cur);
     }
     const keys = [...before, k, ...after];
@@ -65,7 +67,7 @@ export function loadScenes(gameDb: string, skills: Skill[]): Scene[] {
     if (lines.length < 4 || new Set(lines.map((l) => l.who)).size < 2) continue;
     keys.forEach((x) => used.add(x));
     const conv = convs.get(e.c);
-    scenes.push({ title: conv?.title ?? '', situation: clean(conv?.description ?? '').slice(0, 300), lines });
+    scenes.push({ conv: e.c, title: conv?.title ?? '', situation: clean(conv?.description ?? ''), lines });
   }
   return scenes;
 }

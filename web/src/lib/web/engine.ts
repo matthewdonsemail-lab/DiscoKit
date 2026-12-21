@@ -11,6 +11,7 @@ import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
+import { beatOf, fullScenes, ledgerForPlan, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
 import { ASKS, CRISIS, DIRECT, LOST, ABOUT_ME, NEVER_SAY, EXCLUDE } from '../../../../engine/constants/patterns.ts';
@@ -219,6 +220,8 @@ export interface TurnInput {
   levels: Record<string, number>;
   cabinet: { thoughtId: string; state: string; turnsLeft: number }[];
   subqKey: string;
+  // The reference scenes this thread follows, and the beats hit (engine/prompt/ledger.ts).
+  ledger?: LedgerEntry[];
 }
 
 export interface TurnOutput {
@@ -226,6 +229,7 @@ export interface TurnOutput {
   voices: Turn[];
   options: Option[];
   thought: Thought | null; // newly offered, to gain
+  ledger: LedgerEntry[];
 }
 
 const clsOf = (skills: Skill[]) => (id: string) => {
@@ -300,7 +304,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),
       { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, ledgerForPlan(input.ledger ?? []), lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
     ];
     const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
     plan = t.text || null;
@@ -312,8 +316,15 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
 
   // Scenes from the game like this moment, matched on what the plan worked out it's about.
   const reading = plan ? `${sectionOf(plan, "WHAT HE'S REALLY ASKING")} ${sectionOf(plan, 'THE ANSWER')}`.trim() : '';
-  const scenes = await scenesFor(reading || about);
-  const scenesPrompt = scenesForPrompt(scenes);
+  const matched = await scenesFor(reading || about);
+  // With the ledger's: the reference scenes this thread has been following come back, each
+  // whole and raw with every conversation it leads to (scripts/buildSite.ts writes them).
+  const ledgerBefore = input.ledger ?? [];
+  const scenes = scenesWithLedger(matched, ledgerBefore);
+  const conversation = (c: number) => fetch(`/assets/data/conversations/${c}.txt`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  const scenesPrompt = scenesForPrompt(scenes, await fullScenes(scenes, conversation));
+  const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
+  const ledger = updateLedger(ledgerBefore, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
 
   const spoke = input.thread.filter((t) => t.who !== 'You' && t.who !== 'Thought');
   const { phrases, tics } = overused(spoke.slice(-40).map((t) => t.text));
@@ -334,7 +345,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   messages.push({ role: 'system', content: brief });
   if (plan) {
     const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
-    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => `- ${x.title}${x.situation ? `: ${x.situation}` : ''} (${sceneOutline(x)})`).join('\n')}` : plan;
+    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => { const e = ledger.find((y) => y.conv === x.conv); return `- ${x.title}${x.situation ? `: ${x.situation}` : ''}${x.lines.length ? ` (${sceneOutline(x)})` : ''}${e?.beats.length ? ` · beats: ${e.beats.map((b) => `turn ${b.turn}: ${b.note}`).join('; ')}` : ''}`; }).join('\n')}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (you) Object.assign(you, { plan: shown, planWho });
     messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
@@ -378,5 +389,5 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   emit({ type: 'timing', total, steps: timing });
   if (you) you.timing = { total, steps: timing };
   const offered = thoughtOf(String(reply.thought ?? ''));
-  return { you, voices, options, thought: offered && !input.cabinet.some((r) => r.thoughtId === offered.id) ? offered : null };
+  return { you, voices, options, thought: offered && !input.cabinet.some((r) => r.thoughtId === offered.id) ? offered : null, ledger };
 }

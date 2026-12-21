@@ -71,6 +71,8 @@ export interface Thread {
   cabinet: CabinetEntry[];
   summary: string | null;
   summaryUpTo: number;
+  // The reference scenes from the game it follows, and the beats hit (prompt/ledger.ts).
+  ledger: import('../prompt/ledger.ts').LedgerEntry[];
 }
 
 export interface CabinetEntry {
