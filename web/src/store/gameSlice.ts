@@ -63,6 +63,7 @@ type GameState = {
   panel: Panel; // a screen open over the game: the Thought Cabinet or your character
   continue: boolean; // CONTINUE is showing under the line just said
   continueWait: { text: string; id: string | null } | null; // what it's waiting on while greyed, or null when ready
+  cursor: number | null; // the line picked with the arrow keys (or a click), by its key
 };
 
 const initialState: GameState = {
@@ -80,6 +81,7 @@ const initialState: GameState = {
   panel: null,
   continue: false,
   continueWait: null,
+  cursor: null,
 };
 
 let nextKey = 1;
@@ -105,6 +107,7 @@ const gameSlice = createSlice({
     addLine(state, a: PayloadAction<{ line: NewLine; dim?: boolean }>) {
       if (a.payload.dim) state.lines.forEach((l) => (l.greyed = true));
       state.lines.push(keyed(a.payload.line) as Line);
+      if (a.payload.line.kind === 'voice') state.cursor = null; // a new line: back to following along
     },
     setLineAudio(state, a: PayloadAction<{ key: number; audio: string }>) {
       const l = state.lines.find((x) => x.key === a.payload.key);
@@ -112,6 +115,9 @@ const gameSlice = createSlice({
     },
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));
+    },
+    setCursor(state, a: PayloadAction<number | null>) {
+      state.cursor = a.payload;
     },
     showContinue(state, a: PayloadAction<{ on: boolean; waiting: { text: string; id: string | null } | null }>) {
       state.continue = a.payload.on;

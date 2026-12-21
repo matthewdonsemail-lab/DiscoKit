@@ -5,9 +5,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { setStripElement } from '~/lib/strip';
-import { speakLine, stopLine } from '~/lib/audio';
-import { setHue, setThermal } from '~/lib/prism';
-import { skip, showSpeaker } from '~/lib/turn';
+import { skip, hearLine } from '~/lib/turn';
+import { game } from '~/store/gameSlice';
 import { LineView } from './Lines';
 import { portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
@@ -23,7 +22,6 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   const optionCount = useAppSelector((s) => s.game.options.length);
   const firstFresh = useRef<number | null>(null);
   const store = useAppStore();
-  const replaying = useRef(0); // the newest replay; an older one ending doesn't end the thermogram
 
   useEffect(() => {
     setStripElement(columnRef.current);
@@ -50,17 +48,9 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
     if (t.closest('a, form, button, details, summary')) return;
     const line = t.closest('p[data-id]') as HTMLElement | null;
     if (line && !line.dataset.audio) return;
-    const spoken = line;
-    if (spoken) {
-      stopLine();
-      // The painting goes thermal in the speaker's colour while the line plays, then back.
-      setHue(spoken.dataset.cls ?? '');
-      showSpeaker(store, spoken.dataset.id, spoken.dataset.cls ?? ''); // their portrait, or the thought's picture
-      setThermal(true);
-      const mine = ++replaying.current;
-      return void speakLine(spoken.dataset.audio!).finally(() => {
-        if (mine === replaying.current && !store.getState().game.busy) setThermal(false);
-      });
+    if (line) {
+      store.dispatch(game.setCursor(Number(line.dataset.key)));
+      return hearLine(store, { audio: line.dataset.audio, cls: line.dataset.cls, id: line.dataset.id });
     }
     skip();
   };

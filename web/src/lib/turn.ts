@@ -136,6 +136,40 @@ export function skip(): boolean {
 }
 export const speaking = () => !!skipSpeech;
 
+// Hear a line again: its voice, the painting in its colour, its portrait up. The newest
+// replay wins; the painting goes back once it's done, if no turn is running.
+let replaying = 0;
+export function hearLine(store: AppStore, l: { audio?: string | null; cls?: string; id?: string }) {
+  if (!l.audio) return;
+  stopLine();
+  setHue(l.cls ?? '');
+  showSpeaker(store, l.id, l.cls ?? '');
+  setThermal(true);
+  const mine = ++replaying;
+  void speakLine(l.audio).finally(() => {
+    if (mine === replaying && !store.getState().game.busy) setThermal(false);
+  });
+}
+
+// The arrow keys: step back or on through the spoken lines, each heard as it's picked. Right
+// on the newest line is CONTINUE (when it's ready).
+export function stepLine(store: AppStore, dir: -1 | 1): boolean {
+  const { lines, cursor } = store.getState().game;
+  const voices = lines.filter((l) => l.kind === 'voice');
+  if (!voices.length) return false;
+  const at = cursor == null ? voices.length - 1 : voices.findIndex((l) => l.key === cursor);
+  const to = cursor == null && dir < 0 ? voices.length - 1 : at + dir;
+  if (to >= voices.length) {
+    store.dispatch(game.setCursor(null));
+    return skip();
+  }
+  const l = voices[Math.max(0, to)];
+  store.dispatch(game.setCursor(l.key));
+  document.querySelector(`.column [data-key="${l.key}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (l.kind === 'voice') hearLine(store, l);
+  return true;
+}
+
 // ---- the turn ----
 // What a tool call is doing, in plain words, from the tool and what it ran.
 export function toolLabel(name: string, what: string) {

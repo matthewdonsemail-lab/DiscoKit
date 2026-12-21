@@ -37,6 +37,10 @@
 /* Lines. */
 .game p.line { font-size: 14pt; line-height: 1.3em; margin: 1em 0; color: #c5c9b5; }
 .game p.line.greyed { opacity: .5; }
+/* The line picked with the arrow keys: brighter, but an old line still reads as old. */
+.game p.line.cursor { position: relative; transition: opacity .25s; }
+.game p.line.greyed.cursor { opacity: .82; }
+.game p.line.cursor::before { content: ''; position: absolute; left: -12px; top: .25em; bottom: .25em; width: 2px; background: #9a9484; opacity: .7; }
 .game p.line { transition: opacity 1s; }
 .game .name { font-family: var(--spectral); color: white; text-transform: uppercase; }
 .game .psy { font-family: var(--spectral); color: #705cbb; text-transform: uppercase; }
@@ -54,6 +58,7 @@
 /* Arrival: each line writes in left to right, from blurred to sharp. */
 .game .write-in { animation: lifeWrite .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: var(--d, 0ms); }
 .game p.greyed.write-in { --o: .5; }
+.game p.greyed.cursor.write-in { --o: .82; }
 @keyframes lifeWrite {
   from { clip-path: inset(0 100% 0 -60px); opacity: 0; filter: blur(6px); }
   60% { opacity: 1; }

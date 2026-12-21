@@ -1,5 +1,6 @@
 'use client';
 import type { ToolCall } from '~/store/gameSlice';
+import { useAppSelector } from '~/store/hooks';
 import { ATTR_COLOR, portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
 import RichText from './RichText';
@@ -11,6 +12,8 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
   const style = d != null ? ({ '--d': `${d}ms` } as React.CSSProperties) : undefined;
   const fresh = d != null ? ' write-in' : '';
   const grey = line.greyed ? ' greyed' : '';
+  // The line picked with the arrow keys (or a click): brighter, still grey if it's an old one.
+  const picked = useAppSelector((s) => s.game.cursor) === line.key ? ' cursor' : '';
   if (line.kind === 'you') {
     return (
       <p className={`line you${grey}${fresh}`} style={style}>
@@ -63,7 +66,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
   if (line.kind === 'timing') return <TimingTree total={line.total} steps={line.steps} className={`line ptree ttree${fresh}`} style={style} />;
   if (line.kind === 'note') return <p className={`line note${fresh}`} style={style}>{line.text}</p>;
   return (
-    <p className={`line${grey}${fresh}`} style={style} data-audio={line.audio || undefined} data-cls={line.cls} data-id={line.id}>
+    <p className={`line${grey}${picked}${fresh}`} style={style} data-audio={line.audio || undefined} data-cls={line.cls} data-id={line.id} data-key={line.key}>
       <span className={line.cls}>{line.who.toUpperCase()}</span> <span className='check'>[{line.check}]</span> — <RichText text={line.text} />
     </p>
   );
