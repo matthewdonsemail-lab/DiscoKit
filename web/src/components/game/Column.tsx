@@ -5,9 +5,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { setStripElement } from '~/lib/strip';
-import { speakLine } from '~/lib/audio';
+import { speakLine, stopLine } from '~/lib/audio';
 import { setHue, setThermal } from '~/lib/prism';
-import { skip, speaking, showSpeaker } from '~/lib/turn';
+import { skip, showSpeaker } from '~/lib/turn';
 import { LineView } from './Lines';
 import { portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
@@ -43,12 +43,16 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   if (arrived && firstFresh.current == null) firstFresh.current = Math.max(0, lines.length - 9);
   const writeIn = (i: number) => (arrived && firstFresh.current != null && i >= firstFresh.current && !live ? (i - firstFresh.current) * 110 : undefined);
 
-  // Click a spoken line to hear it again; anywhere else moves the turn on.
+  // Click a line to hear it (again): it never moves the turn on, and a line whose voice
+  // hasn't come yet just waits. A click anywhere else in the column moves the turn on.
   const onClick = (e: React.MouseEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('a, form, button')) return;
-    const spoken = t.closest('p[data-audio]') as HTMLElement | null;
-    if (spoken && !speaking()) {
+    if (t.closest('a, form, button, details, summary')) return;
+    const line = t.closest('p[data-id]') as HTMLElement | null;
+    if (line && !line.dataset.audio) return;
+    const spoken = line;
+    if (spoken) {
+      stopLine();
       // The painting goes thermal in the speaker's colour while the line plays, then back.
       setHue(spoken.dataset.cls ?? '');
       showSpeaker(store, spoken.dataset.id, spoken.dataset.cls ?? ''); // their portrait, or the thought's picture

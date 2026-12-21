@@ -250,6 +250,17 @@ async function awake(en: Engine) {
   return en.ctx.state === 'running';
 }
 
+// Is a line being spoken right now?
+export const lineSounding = () => !!speaking;
+
+// Stop the line being spoken now, if any.
+export function stopLine() {
+  try {
+    speaking?.stop();
+  } catch {}
+  speaking = null;
+}
+
 export async function speakLine(url: string) {
   const en = e();
   if (!en || !(await awake(en))) return;

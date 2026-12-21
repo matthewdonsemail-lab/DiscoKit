@@ -8,7 +8,7 @@ import { onboarding } from '~/store/onboardingSlice';
 import type { PlanWho } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
-import { play, speakLine, playThought, playSkill } from './audio';
+import { play, speakLine, stopLine, lineSounding, playThought, playSkill } from './audio';
 import { setMood, pulse, setSkill, setHue, setThermal, showChosen } from './prism';
 import { burst, clearTint } from './checkfx';
 import { stripSpin, stripRest } from './strip';
@@ -129,6 +129,7 @@ export function skip(): boolean {
   const any = !!(skipHold || skipSpeech);
   if (any && showing) play('continue');
   pressed = true;
+  if (skipSpeech) stopLine(); // cutting a voice stops it, even if the next line has none
   skipHold?.();
   skipSpeech?.();
   return any;
@@ -212,6 +213,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         });
   let voices = 0;
   const writtenAt: number[] = []; // when each line was written, for its voice's grace period
+  let onScreen = -1; // the newest line on screen
   let noCredits = false;
   let speakers: { id: string; name: string; cls: string }[] = [];
   let shownCalls = 0; // lookups already shown in the thinking tree
@@ -341,6 +343,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.thinkSpoke());
         dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url && url !== 'cut' ? url : null } }));
         lineKeys[i] = store.getState().game.lines.at(-1)!.key;
+        onScreen = i;
         // The line is up: the status says who has the floor, not who was clearing their throat.
         stage([{ text: v.skill, cls: v.cls }, { text: ' has the floor.' }], null);
         lineShown();
@@ -366,6 +369,18 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       audio[ev.index] = ev.url;
       if (ev.url && lineKeys[ev.index]) dispatch(game.setLineAudio({ key: lineKeys[ev.index], audio: ev.url }));
       arrived[ev.index]?.(ev.url);
+      // A voice that came after its line was already up: if that's still the newest line and
+      // nothing else is speaking, it plays now, by itself. CONTINUE (or Space) cuts it.
+      if (ev.url && lineKeys[ev.index] && ev.index === onScreen && !lineSounding()) {
+        // While the line's own reading time is still running, its cut already stops this; once
+        // it's waiting on CONTINUE, this voice gets a cut of its own.
+        if (skipSpeech) void speakLine(ev.url);
+        else {
+          const cut = new Promise<void>((ok) => (skipSpeech = ok));
+          const mine = skipSpeech;
+          void Promise.race([speakLine(ev.url), cut]).finally(() => { if (skipSpeech === mine) skipSpeech = null; });
+        }
+      }
       return;
     }
     if (ev.type === 'thought') {
