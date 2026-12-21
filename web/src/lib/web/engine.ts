@@ -73,7 +73,8 @@ function hitLines(text: string): string[] {
     .filter((h) => h.chunk?.text && !EXCLUDE.test(h.chunk.text))
     .map((h) => {
       const c = h.chunk!;
-      const lines = c.text!.split('\n').filter((l) => !/^\(\d+ more line/.test(l)).map((l) => l.replace(/^@([^:]+):\s?/, (_, who: string) => `${mine(who) ? PLAYER : who}: `));
+      // People as log names them (engine/prompt/people.ts): the player by name, everyone else by @handle.
+      const lines = c.text!.split('\n').filter((l) => !/^\(\d+ more line/.test(l)).map((l) => l.replace(/^@([^:]+):\s?/, (_, who: string) => `${mine(who) ? PLAYER : `@${who}`}: `));
       return `${day(c.at)} ${c.platform ?? ''}${c.with?.length ? ` with ${c.with.slice(0, 3).join(', ')}` : ''}: ${lines.join(' / ')}`;
     });
 }

@@ -3,6 +3,7 @@
 // the player's life, the tools and the reply format.
 import { PLAYER } from '../config/player.ts';
 import { STYLE } from './style.ts';
+import { PEOPLE_RULE } from './people.ts';
 import { DIFFICULTY } from '../constants/checks.ts';
 import type { Cast, SkillCard, SkillCards, Thought } from '../types/index.ts';
 
@@ -74,6 +75,8 @@ ${thoughtsText(thoughts)}
 
 ${PLAYER.toUpperCase()}'S LIFE: ${life.length} conversations of his from Discord, X, Instagram and Telegram, oldest first. "${PLAYER}:" lines are him.
 ${life.join('\n')}
+
+${PEOPLE_RULE}
 
 ${toolsText}
 FORMAT

@@ -2,7 +2,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { EXCLUDE } from '../constants/patterns.ts';
 import { LIFE_TOKENS } from '../constants/context.ts';
-import { LOG_DB, ME, OWNER, PLAYER } from '../constants/owner.ts';
+import { LOG_DB } from '../constants/owner.ts';
+import { whois } from '../people/whois.ts';
 import { rows } from '../utils/sqlite.ts';
 import { day } from '../utils/text.ts';
 import { hasLocalDb } from '../logAccess/status.ts';
@@ -16,7 +17,8 @@ interface Chunk {
   text: string;
 }
 
-const mine = (r: Chunk) => OWNER.some((h) => r.text.includes(`@${h}:`)) && !EXCLUDE.test(r.text);
+// A conversation the player is in: one of its lines is from one of their own accounts, on its platform.
+const mine = (r: Chunk) => { const w = whois(); return [...r.text.matchAll(/^@([^:]+):/gm)].some((m) => w.isOwner(r.platform, m[1])) && !EXCLUDE.test(r.text); };
 
 // One conversation as a line: [date platform with who] <player>: ... / them: ...
 export function formatChunk(r: Chunk): string {
@@ -27,9 +29,9 @@ export function formatChunk(r: Chunk): string {
   const text = r.text
     .split('\n')
     .filter((l) => !/^\(\d+ more line/.test(l))
-    .map((l) => l.replace(/^@([^:]+):/, (_, h: string) => (ME.has(h) ? `${PLAYER}:` : `${h}:`)))
+    .map((l) => l.replace(/^@([^:]+):/, (_, h: string) => `${whois().nameOf(r.platform, h)}:`))
     .join(' / ');
-  return `[${day(r.at)} ${r.platform}${who.length ? ` with ${who.slice(0, 3).join(', ')}` : ''}] ${text}`;
+  return `[${day(r.at)} ${r.platform}${who.length ? ` with ${who.slice(0, 3).map((h) => whois().nameOf(r.platform, h.replace(/^@/, ''))).join(', ')}` : ''}] ${text}`;
 }
 
 // Your life for the prefix: each skill's best-matching conversations, taken in turn
