@@ -2,12 +2,17 @@
 // audio, thought, options, error), so the page can show each the moment it's ready.
 // GET picks the turn in progress up again after a reload: what's happened so far, then the rest.
 import { runLive, attach, liveTurn } from '~/server/live';
+import { logStatus } from '../../../../../engine/index.ts';
+import { repo } from '~/server/game';
 
 const HEADERS = { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const encoder = new TextEncoder();
+  // No log yet (not installed here, not signed in): nothing to read your life from. The page
+  // asks you to sign in with log, and nothing is sent to SubQ.
+  if (logStatus(repo).mode === 'none') return new Response(JSON.stringify({ type: 'needLog' }) + '\n', { headers: HEADERS });
   const stream = new ReadableStream({
     async start(controller) {
       let open = true;

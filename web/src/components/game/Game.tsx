@@ -3,7 +3,7 @@
 // The game screen. Picks up where you left off: the saved thread loads under a skeleton,
 // in the final fonts, scrolled to the end, then the skeleton wipes away and the newest
 // lines write in. Your character and sound settings load alongside.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { game, type NewLine, type Option } from '~/store/gameSlice';
 import { settings, readSettings } from '~/store/settingsSlice';
@@ -11,6 +11,7 @@ import { character } from '~/store/characterSlice';
 import { initAudio, applySettings } from '~/lib/audio';
 import { skip, runTurn } from '~/lib/turn';
 import { showSpeaker } from '~/lib/turn';
+import { setGameCovered } from '~/lib/prism';
 import Prism from './Prism';
 import CheckFx from './CheckFx';
 import Portrait from './Portrait';
@@ -23,6 +24,9 @@ import Cabinet from '~/components/cabinet/Cabinet';
 import CharacterPanel from '~/components/character/CharacterPanel';
 import TopBar from './TopBar';
 import SettingsPanel from '~/components/settings/SettingsPanel';
+import Onboarding from '~/components/onboarding/Onboarding';
+import { onboarded } from '~/store/onboardingSlice';
+import { refreshLog } from '~/lib/log';
 import type { Panel, TimingStep } from '~/store/gameSlice';
 
 type SavedTurn = { who: string; id?: string; cls?: string; check?: string | { skill: string; difficulty: string; target: number; cls: string }; text: string; audio?: string | null; plan?: string; planWho?: { id: string; name: string; cls: string }[]; timing?: { total: number; steps: TimingStep[] } };
@@ -57,6 +61,15 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const columnRef = useRef<HTMLDivElement>(null);
+  // A new thread's opening waits for the way in to finish, and for log to read from.
+  const openingWaits = useRef(false);
+  const openWhenReady = useCallback(async () => {
+    if (!openingWaits.current) return;
+    const log = store.getState().onboarding.log ?? (await refreshLog(store));
+    if (!log || log.mode === 'none') return; // your first message asks you to sign in
+    openingWaits.current = false;
+    runTurn(store, { opening: true });
+  }, [store]);
   const [skeletonOut, setSkeletonOut] = useState(false);
   const loading = useAppSelector((s) => s.game.loading);
   const panel = useAppSelector((s) => s.game.panel);
@@ -73,6 +86,9 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     }, 420);
     return () => clearTimeout(t);
   }, [panel, shown]);
+  // The painting rests while a panel (once it's fully in) or the sign-in covers the screen.
+  const signingIn = useAppSelector((s) => s.onboarding.step === 'signin');
+  useEffect(() => setGameCovered((!!shown && !leaving) || signingIn), [shown, leaving, signingIn]);
   useEffect(() => {
     if (initialPanel) dispatch(game.openPanel(initialPanel));
   }, [dispatch, initialPanel]);
@@ -117,12 +133,15 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       dispatch(game.arrived());
       // A new thread: its opening streams in like any turn, a voice and then your options.
       if (live) runTurn(store, live.body, { resume: true });
-      else if (!turns.length) runTurn(store, { opening: true });
+      else if (!turns.length) {
+        openingWaits.current = true;
+        if (onboarded()) openWhenReady();
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [dispatch, store]);
+  }, [dispatch, store, openWhenReady]);
 
   // Keys, like the game: a number picks that option; Space moves on.
   useEffect(() => {
@@ -158,6 +177,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       {shown === 'settings' && <SettingsPanel leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {soundBlocked && <div className='sound-blocked'>Click anywhere to turn the sound on</div>}
       <TopBar />
+      <Onboarding onDone={openWhenReady} />
     </div>
   );
 }

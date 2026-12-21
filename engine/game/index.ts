@@ -25,6 +25,7 @@ import { currentThread, closeThreads, listThreads, newThread, openThread } from 
 import { computeStats } from '../stats/index.ts';
 import { discoveredIn } from '../thoughts/discovered.ts';
 import { setSubqRepo } from '../subq/index.ts';
+import { hasLocalDb, setLogRepo } from '../logAccess/index.ts';
 import { ATTR_CLASS } from '../constants/checks.ts';
 import { LOG_DB } from '../constants/owner.ts';
 import { REPO_FILES } from '../constants/files.ts';
@@ -39,6 +40,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function createLifeGame(opts: GameOptions) {
   const ctx = createContext(opts);
   setSubqRepo(ctx.repo);
+  setLogRepo(ctx.repo);
   const me = createCharacter(ctx);
   const cabinet = createCabinet(ctx, me);
   const deps: TurnDeps = { ctx, me, cabinet, meaning: createMeaning(ctx) };
@@ -137,7 +139,7 @@ export function createLifeGame(opts: GameOptions) {
     voices: (said: string) => turn({ say: said }),
     stats({ fresh = false }: { fresh?: boolean } = {}) {
       const state = ctx.init();
-      if (fresh) state.stats = computeStats(LOG_DB, state.skills, ctx.file(REPO_FILES.stats));
+      if (fresh && hasLocalDb()) state.stats = computeStats(LOG_DB, state.skills, ctx.file(REPO_FILES.stats));
       return state.stats ? { ...state.stats, progress: me.progress(), character: me.character()?.levels ?? null, levels: Object.fromEntries(state.skills.map((s) => [s.id, me.levelOf(s.id)])), cabinet: cabinet.list() } : null;
     },
     // Your levels as set on the character page: only the 24 skills, whole levels 1..20.

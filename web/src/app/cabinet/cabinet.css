@@ -21,7 +21,7 @@
 .cabinet-screen .close:hover { color: white; }
 
 /* Left: stats. */
-.cabinet-screen .stats { position: relative; z-index: 2; padding: 84px 30px 30px 0; background: linear-gradient(to right, rgba(10,9,8,.96), rgba(14,12,11,.9)), url("/assets/images/backgroundtrans.png") center top / 100% auto; border-right: 2px solid #3a352f; overflow-y: auto; }
+.cabinet-screen .stats { position: relative; z-index: 2; padding: 84px 30px 30px 0; background: linear-gradient(to right, rgba(10,9,8,.96), rgba(14,12,11,.9)), url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") center top / 100% auto; border-right: 2px solid #3a352f; overflow-y: auto; }
 .cabinet-screen .title-card { background: #e9e7e1; color: #111; font: 600 22pt var(--geologica); text-transform: uppercase; padding: 14px 30px 12px 48px; margin-bottom: 22px; box-shadow: 0 6px 20px rgba(0,0,0,.5); letter-spacing: .5px; }
 .cabinet-screen .attrs { display: flex; gap: 10px; padding-left: 58px; }
 .cabinet-screen .attr { display: flex; flex-direction: column; align-items: center; min-width: 38px; padding: 2px 4px 0; }
@@ -75,7 +75,7 @@
 .cabinet-screen .list li.unknown { cursor: default; color: rgba(246,240,228,.4); text-transform: none; font-style: italic; margin-top: 8px; }
 
 /* Right: the thought. */
-.cabinet-screen .info { position: relative; z-index: 2; padding: 28px 36px 26px; background: linear-gradient(rgba(14,12,11,.88), rgba(10,9,8,.95)), url("/assets/images/backgroundtrans.png") center top / 100% auto; border-left: 2px solid #3a352f; display: flex; flex-direction: column; overflow-y: auto; }
+.cabinet-screen .info { position: relative; z-index: 2; padding: 28px 36px 26px; background: linear-gradient(rgba(14,12,11,.88), rgba(10,9,8,.95)), url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") center top / 100% auto; border-left: 2px solid #3a352f; display: flex; flex-direction: column; overflow-y: auto; }
 .cabinet-screen .info { isolation: isolate; }
 /* The painting fills the top of the panel and dissolves into it: a mask with torn,
    paint-like edges (turbulence-displaced) that also fades out towards the text. */

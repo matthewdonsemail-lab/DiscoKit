@@ -5,6 +5,7 @@ import { LIFE_TOKENS } from '../constants/context.ts';
 import { LOG_DB, ME, OWNER, PLAYER } from '../constants/owner.ts';
 import { rows } from '../utils/sqlite.ts';
 import { day } from '../utils/text.ts';
+import { hasLocalDb } from '../logAccess/status.ts';
 import type { Cast } from '../types/index.ts';
 
 interface Chunk {
@@ -33,7 +34,10 @@ export function formatChunk(r: Chunk): string {
 
 // Your life for the prefix: each skill's best-matching conversations, taken in turn
 // across all 24 so every skill's themes are there, until the budget is used.
+// Without log.db on this computer (hosted log), there's no life prefix: each turn's search
+// brings your messages instead.
 export function gatherLife(cast: Cast): string[] {
+  if (!hasLocalDb()) return [];
   const log = new DatabaseSync(LOG_DB, { readOnly: true });
   const q = log.prepare(
     `select c.rowId as id, c.platform, c.at, c.withWho, c.text from searchChunksText join searchChunks c on c.rowId = searchChunksText.rowid
@@ -61,6 +65,7 @@ export function gatherLife(cast: Cast): string[] {
 
 // Your latest conversations anywhere, newest first.
 export function latest(n = 25): string[] {
+  if (!hasLocalDb()) return [];
   const log = new DatabaseSync(LOG_DB, { readOnly: true });
   const found = rows<Chunk>(log.prepare('select platform, at, withWho, text from searchChunks order by at desc limit 400'));
   log.close();

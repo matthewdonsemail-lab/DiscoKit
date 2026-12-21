@@ -6,6 +6,7 @@ import gameReducer from './gameSlice';
 import settingsReducer from './settingsSlice';
 import characterReducer from './characterSlice';
 import cabinetReducer from './cabinetSlice';
+import onboardingReducer from './onboardingSlice';
 import attributesReducer from '@/redux/slices/attributesSlice';
 import skillsReducer from '@/redux/slices/skillsSlice';
 import selectedSkillReducer from '@/redux/slices/selectedSkillSlice';
@@ -18,6 +19,7 @@ export const makeStore = () =>
       settings: settingsReducer,
       character: characterReducer,
       cabinet: cabinetReducer,
+      onboarding: onboardingReducer,
       // The skill editor's, by the names its components read.
       attributes: attributesReducer,
       skills: skillsReducer,

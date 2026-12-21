@@ -8,8 +8,10 @@ const spectral = Spectral({ variable: '--font-spectral', subsets: ['latin'], wei
 const geologica = Geologica({ variable: '--font-geologica', subsets: ['latin'], weight: ['300', '400', '500', '600', '700'] });
 
 export const metadata: Metadata = {
-  title: 'Disco Elysium — your life',
-  description: 'Your life, played as Disco Elysium.',
+  // Where the Open Graph image's address starts (set DISCOKIT_URL when it runs somewhere else).
+  metadataBase: new URL(process.env.DISCOKIT_URL ?? 'http://localhost:3000'),
+  title: 'DiscoKit',
+  description: 'Talk to the 24 skills and the Thought Cabinet of Disco Elysium about your own life.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

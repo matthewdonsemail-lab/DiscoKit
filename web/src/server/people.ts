@@ -2,6 +2,7 @@
 // pictures: who can be named in a line or a plan, and the picture to show beside the name.
 import { DatabaseSync } from 'node:sqlite';
 import { homedir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { OWNER_HANDLES, PLAYER_ALIASES } from '../../../engine/config/index.ts';
 
@@ -15,6 +16,7 @@ let cache: { at: number; people: Person[] } | null = null;
 
 export function people(): Person[] {
   if (cache && Date.now() - cache.at < 10 * 60_000) return cache.people;
+  if (!existsSync(LOG_DB)) return []; // hosted log: no local database to read people from
   const db = new DatabaseSync(LOG_DB, { readOnly: true });
   try {
     // Everyone with a picture who has written to him (or is a named person in log), busiest first.
@@ -57,7 +59,7 @@ export function people(): Person[] {
 }
 
 export function avatar(hash: string): Buffer | null {
-  if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+  if (!/^[0-9a-f]{64}$/.test(hash) || !existsSync(LOG_DB)) return null;
   const db = new DatabaseSync(LOG_DB, { readOnly: true });
   try {
     const row = db.prepare("select bytes from blobs where hash = ? and kind = 'avatar' and codec = 'raw'").get(hash) as { bytes: Uint8Array } | undefined;

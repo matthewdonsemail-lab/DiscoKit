@@ -27,7 +27,9 @@ const nextConfig: NextConfig = {
       ],
     },
   },
-  images: { unoptimized: true },
+  // Images through Next's optimizer: the skill cards (PNG, ~230 KB each) go out as WebP or
+  // AVIF at the size they're shown, a few tens of KB.
+  images: { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
 };
 
 export default nextConfig;

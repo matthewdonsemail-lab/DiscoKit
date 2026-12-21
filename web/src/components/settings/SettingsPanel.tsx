@@ -2,7 +2,11 @@
 
 // Settings, over the game: the sound (volume, ambience, effects, on or off) and the thread
 // you're in. Each choice is picked the way the character panel picks OVERVIEW / INFO.
-import { useAppDispatch, useAppSelector } from '~/store/hooks';
+import { useEffect } from 'react';
+import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
+import { onboarding } from '~/store/onboardingSlice';
+import { refreshLog, signInWithLog, signOutOfLog } from '~/lib/log';
+import EnvSettings from './EnvSettings';
 import { settings } from '~/store/settingsSlice';
 import { play } from '~/lib/audio';
 import type { Volumes } from '~/lib/audio';
@@ -30,6 +34,9 @@ export function Pick<T extends string>({ value, options, onPick }: { value: T; o
 export default function SettingsPanel({ onClose, leaving = false }: { onClose: () => void; leaving?: boolean }) {
   const { volumes, muted } = useAppSelector((s) => s.settings);
   const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const log = useAppSelector((s) => s.onboarding.log);
+  useEffect(() => void refreshLog(store), [store]);
   const restart = async () => {
     if (!confirm('Restart from scratch? This thread is kept in life.db but closed.')) return;
     play('restart');
@@ -67,6 +74,49 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
           ))}
         </section>
         <section style={{ '--i': 4 } as React.CSSProperties}>
+          <h3>Your life</h3>
+          <div className='row'>
+            <span className='name'>
+              log
+              <small>
+                {log?.mode === 'local'
+                  ? 'Read from log on this computer.'
+                  : log?.mode === 'hosted'
+                    ? 'Signed in with log: each turn searches your messages.'
+                    : 'Not connected. Sign in with log, or install it on this computer.'}
+              </small>
+            </span>
+            {log?.signedIn ? (
+              <button className='act' onClick={() => signOutOfLog(store)}>
+                Sign out
+              </button>
+            ) : log?.mode !== 'local' ? (
+              <button className='act' onClick={signInWithLog}>
+                Sign in with log
+              </button>
+            ) : null}
+          </div>
+          <div className='row'>
+            <span className='name'>
+              The way in
+              <small>See the three shots and the tour of the screen again.</small>
+            </span>
+            <button
+              className='act'
+              onClick={() => {
+                onClose();
+                dispatch(onboarding.show({ step: 'shots', reason: 'first' }));
+              }}
+            >
+              Show again
+            </button>
+          </div>
+        </section>
+        <section style={{ '--i': 5 } as React.CSSProperties}>
+          <h3>Environment</h3>
+          <EnvSettings />
+        </section>
+        <section style={{ '--i': 6 } as React.CSSProperties}>
           <h3>Thread</h3>
           <div className='row'>
             <span className='name'>

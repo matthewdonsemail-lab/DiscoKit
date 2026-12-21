@@ -3,6 +3,8 @@
 // moment it's written, its audio when spoken, thoughts, then options. They play in order
 // through a reveal queue: each line waits for its voice, then its text and voice arrive
 // together and it speaks through before the next. Click or Space moves on sooner.
+import { logReady } from './log';
+import { onboarding } from '~/store/onboardingSlice';
 import type { PlanWho } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
@@ -21,6 +23,7 @@ type Voice = { skill: string; id: string; cls: string; check: string; text: stri
 type Thought = { id: string; name: string; text: string; effects: string[] };
 type Event =
   | { type: 'error'; error: string }
+  | { type: 'needLog' }
   | { type: 'check'; check: Check }
   | { type: 'thinking'; stage: 'ranked'; ranking: { id: string; name: string; cls: string; score: number }[]; speakers: { id: string; name: string; cls: string }[]; thoughts?: { id: string; thoughtId: string; name: string; cls: string; score: number; held: boolean }[] }
   | { type: 'thinking'; stage: 'remembered'; count: number }
@@ -115,6 +118,8 @@ function showRoll(store: AppStore, c: Check) {
 export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean }, { resume = false } = {}) {
   const { dispatch } = store;
   if (store.getState().game.busy) return;
+  // No log to read your life from: the sign-in opens instead, and nothing is sent.
+  if (!resume && !(await logReady(store))) return;
   const o = body.option;
   clearTint(); // the last result's tint fades as you pick again
   const pickedAt = performance.now();
@@ -154,6 +159,8 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   let speakers: { id: string; name: string; cls: string }[] = [];
 
   const handle = (ev: Event) => {
+    // The server found no log after all (signed out meanwhile): ask again.
+    if (ev.type === 'needLog') return void dispatch(onboarding.needLog());
     if (ev.type === 'error') {
       dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${ev.error}` } }));
       return;

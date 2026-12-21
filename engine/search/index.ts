@@ -1,33 +1,38 @@
-// Bridges the game to log-cli's semantic search over ~/.logCli/log.db.
+// Bridges the game to log's semantic search: the CLI over ~/.logCli/log.db when log is
+// installed here, otherwise hosted log, signed in (logAccess/).
 import { execFile } from 'node:child_process';
-import { resolve } from 'node:path';
-import { homedir } from 'node:os';
+import { LOG_CLI } from '../logAccess/constants.ts';
+import { hasLocalLog, logRepo } from '../logAccess/status.ts';
+import { hostedSearch } from '../logAccess/hosted.ts';
 import type { Hit, LogSearchResult, SearchableSkill } from './types.ts';
 
 export type * from './types.ts';
 
-const LOG = process.env.LOG_CLI ?? resolve(homedir(), '.bun/bin/log.exe');
 const cache = new Map<string, Promise<LogSearchResult>>();
 
 export function logSearch(query: string, limit: number): Promise<LogSearchResult> {
   const key = `${limit}\u0000${query}`;
   let run = cache.get(key);
   if (!run) {
-    run = new Promise<LogSearchResult>((ok, fail) => {
-      // No shell: the query goes through as one argument, never parsed as a command.
-      execFile(LOG, ['search', query, '--limit', String(limit), '--json'], { maxBuffer: 32 << 20, windowsHide: true }, (err, stdout) => {
-        if (err) return fail(err);
-        try {
-          ok(JSON.parse(stdout) as LogSearchResult);
-        } catch (e) {
-          fail(e);
-        }
-      });
-    });
+    run = hasLocalLog() ? localSearch(query, limit) : hostedSearch(logRepo(), query, limit);
     cache.set(key, run);
     run.catch(() => cache.delete(key));
   }
   return run;
+}
+
+// The installed CLI. No shell: the query goes through as one argument, never parsed as a command.
+function localSearch(query: string, limit: number): Promise<LogSearchResult> {
+  return new Promise<LogSearchResult>((ok, fail) => {
+    execFile(LOG_CLI, ['search', query, '--limit', String(limit), '--json'], { maxBuffer: 32 << 20, windowsHide: true }, (err, stdout) => {
+      if (err) return fail(err);
+      try {
+        ok(JSON.parse(stdout) as LogSearchResult);
+      } catch (e) {
+        fail(e);
+      }
+    });
+  });
 }
 
 // Trim log-cli's hit down to what the page shows.

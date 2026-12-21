@@ -6,9 +6,27 @@ DiscoKit is a harness built on the UI and the voices of *Disco Elysium*, the 201
 
 It's built on top of **[log](https://log.listeningkit.com)** (log.listeningkit), which indexes all of your conversations (Discord, X, Instagram, Telegram, Slack, LinkedIn and more) into one local database. DiscoKit reads that database, so when Logic tells you what you said in July, it's quoting you.
 
+![DiscoKit's way in: the logo over the skills' cards, Sign in with log](docs/screenshots/onboarding/home.png)
+
+**[See it on the web →](https://matthewdonsemail-lab.github.io/DiscoKit/)**
+
 ![DiscoKit: the painting on the left, the voices on the right](docs/screenshots/explained/game.jpg)
 
-> Every screenshot here uses **demo content**: a made-up player and a made-up conversation. `scripts/screenshots.ts` puts it on the page and takes the shots, so nobody's real messages end up in the repo; `scripts/explainScreenshots.ts` adds the logo and the captions.
+> Every screenshot here uses **demo content**: a made-up player and a made-up conversation (`scripts/demo.ts`). `scripts/screenshots.ts` and `scripts/onboardingScreenshots.ts` put it on the page and take the shots, so nobody's real messages end up in the repo; `scripts/explainScreenshots.ts` adds the logo and the captions.
+
+---
+
+## The way in
+
+The first time you open it, DiscoKit asks how it can read your life. **Sign in with log** goes through log's own sign-in (Google, GitHub or an email code) and its screen to approve DiscoKit, then comes back signed in. With log installed on your computer, you can play with that instead. Behind it, the skills' cards slide past in three tilted rows, the edges bent and iridescent, with the game's painting burned into them.
+
+Then three shots of what it does, a short tour of the screen (the chat box, your options, the painting, your threads, everything up top), and you're ready.
+
+![Three shots of what DiscoKit does, one at a time](docs/screenshots/onboarding/shots.png)
+
+![The tour: the chat box lit, a card beside it](docs/screenshots/onboarding/tour.png)
+
+With log installed, everything reads from it on your computer. Signed in instead, each turn searches your messages through hosted log (while your log workspace is online). If you send a message with neither, the sign-in opens and nothing is sent.
 
 ---
 
@@ -84,6 +102,10 @@ All 53 of the game's thoughts, found in what you've said. Internalise them and t
 
 ![Settings: sound, ambience, effects, and restarting the thread](docs/screenshots/explained/settings.jpg)
 
+Settings also shows how the game reads your life (log on this computer, or signed in), and has an **Environment** section for what's in `.env.local`: your SubQ and Hugging Face keys, the voices, the tools, your name and your handles. Keys only ever show as set or not set; it only works on the computer DiscoKit runs on.
+
+![Settings › Environment: keys as set or not set, the voices and tools, your name and handles](docs/screenshots/onboarding/environment.png)
+
 ---
 
 ## Running it
@@ -96,7 +118,7 @@ You need:
 - **Kyutai Pocket TTS** for the voices: `uv tool install pocket-tts --with "tokenizers<1"`, plus a Hugging Face read token (`HF_TOKEN`) after accepting the model's terms. Voice cloning needs it.
 
 ```sh
-cp .env.example .env.local     # fill in SUBQ_API_KEY, HF_TOKEN, and who you are (LIFE_PLAYER_NAME, LIFE_OWNER_HANDLES)
+cp .env.example .env.local     # or set them later in Settings › Environment
 npm install
 npm --prefix web install
 node scripts/pocketServe.ts   # the local voice server, on :8765 (the game starts it too)

@@ -1,0 +1,102 @@
+/* The way in: cards over the game in its own style. Geologica spaced capitals for labels,
+   Spectral for what's said, the red of a red check for the way forward. */
+.ob { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; font-family: var(--font-spectral), serif; }
+.ob-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(20,17,15,.72), rgba(6,5,5,.94) 75%); backdrop-filter: blur(3px); animation: obFade .4s ease both; }
+.ob-card { position: relative; box-sizing: border-box; background: linear-gradient(180deg, #1b1815, #100e0c); border: 1px solid #3a342e; box-shadow: 0 30px 80px rgba(0,0,0,.65); color: #e9e4d8; animation: obIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.ob-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #d8431c; }
+
+.ob-signin, .ob-ready { width: min(560px, calc(100vw - 32px)); padding: 34px 44px 36px; text-align: left; }
+.ob-logo { display: block; width: min(360px, 80%); margin: -6px 0 18px -10px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
+.ob-label { margin: 0 0 8px; font: 600 10.5pt var(--font-geologica), sans-serif; letter-spacing: 3.5px; text-transform: uppercase; color: #d8431c; }
+.ob h2 { margin: 0 0 12px; font: 600 25pt/1.15 var(--font-spectral), serif; text-transform: uppercase; letter-spacing: .3px; color: #f3eee3; }
+.ob h3 { margin: 0 0 8px; font: 600 17pt/1.2 var(--font-spectral), serif; text-transform: uppercase; color: #f3eee3; }
+.ob-body { margin: 0 0 22px; font: italic 400 14pt/1.45 var(--font-spectral), serif; color: #b9b1a2; }
+.ob-error { margin: -8px 0 18px; padding: 10px 12px; border-left: 3px solid #d8431c; background: rgba(216,67,28,.1); font: 400 12pt var(--font-spectral), serif; color: #f0c4b4; }
+.ob-hint { margin: 16px 0 0; font: italic 400 12pt var(--font-spectral), serif; color: #8b8576; }
+.ob-hint a { color: #d8431c; }
+
+.ob-primary { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px 11px; border: 0; background: #d8431c; color: #1f1d1a; font: 600 11.5pt var(--font-geologica), sans-serif; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; transition: background .18s, transform .18s; }
+.ob-primary:hover, .ob-primary:focus-visible { background: #ef5a2f; transform: translateX(2px); outline: none; }
+.ob-secondary { display: block; margin-top: 14px; padding: 10px 0 2px; border: 0; background: none; color: #e9e4d8; font: 500 10.5pt var(--font-geologica), sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid #4a433c; }
+.ob-secondary:hover { color: #fff; border-bottom-color: #d8431c; }
+.ob-quiet { margin-top: 18px; padding: 0; border: 0; background: none; color: #8b8576; font: 400 9.5pt var(--font-geologica), sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+.ob-quiet:hover { color: #e9e4d8; }
+
+/* The three shots. */
+.ob-shots { width: min(1100px, calc(100vw - 48px)); padding: 0; }
+.ob-shot { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
+.ob-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity .5s ease, transform .8s ease; }
+.ob-shot img.on { opacity: 1; transform: none; }
+.ob-shots-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px 16px 28px; }
+.ob-dots { display: flex; gap: 10px; }
+.ob-dots button { width: 11px; height: 11px; padding: 0; border: 1px solid #8b8576; background: transparent; transform: rotate(45deg); cursor: pointer; }
+.ob-dots button.on { background: #e9e4d8; border-color: #e9e4d8; }
+
+/* The tour: everything dimmed but a lit cut-out around the part it's on. */
+.ob-tour { position: fixed; inset: 0; z-index: 60; }
+.ob-hole { position: fixed; box-shadow: 0 0 0 200vmax rgba(6,5,5,.8); border: 1px solid #d8431c; transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; pointer-events: none; }
+.ob-tip { position: fixed; width: 380px; padding: 20px 24px 18px 28px; }
+.ob-tip .ob-body { margin-bottom: 14px; font-size: 12.5pt; }
+.ob-row { display: flex; align-items: center; justify-content: space-between; }
+.ob-row .ob-quiet { margin: 0; }
+.ob-tip .ob-primary { padding: 9px 16px 8px; font-size: 10pt; }
+
+@keyframes obFade { from { opacity: 0; } }
+@keyframes obIn { from { opacity: 0; transform: translateY(14px); } }
+
+/* Behind the sign-in, bottom to top: the game's brown, the skills' cards sliding in tilted
+   rows (overexposed, the edges bent and iridescent), and the painting burning into them. */
+.ob-drift { position: absolute; inset: 0; overflow: hidden; isolation: isolate; animation: obFade .8s ease both;
+  background: radial-gradient(ellipse at 30% 20%, #2a231e, #171310 55%, #0e0c0b 100%); }
+.ob-sphere { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0; transition: opacity 1.2s ease;
+  filter: contrast(1.15) brightness(1.05) saturate(1.1); }
+.ob-sphere.ready { opacity: 1; }
+/* The painting over the cards, burned in hard. */
+.ob-drift .prism { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; mix-blend-mode: color-burn; }
+.ob-drift .prism.ready { opacity: .9; }
+/* Darker under the card in the middle and at the edges, so the sign-in reads. */
+.ob-drift-shade { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: radial-gradient(ellipse 42% 55% at 50% 50%, rgba(14,12,11,.72), rgba(14,12,11,.25) 70%, rgba(14,12,11,.6) 100%); }
+
+/* Short windows: the cards scroll inside rather than run off the screen, and shrink a little. */
+.ob-signin, .ob-ready { max-height: calc(100vh - 24px); overflow-y: auto; }
+@media (max-height: 640px) {
+  .ob-signin, .ob-ready { padding: 20px 30px 22px; }
+  .ob-logo { width: min(240px, 60%); margin-bottom: 10px; }
+  .ob h2 { font-size: 19pt; }
+  .ob-body { font-size: 12pt; margin-bottom: 14px; }
+}
+
+/* The sign-in with no box: the logo big in the middle, the way in as slabs cut like the ones
+   inside the logo (its torn black brush slab, and the orange-to-red one under its tagline),
+   leaning the way the logo leans. */
+.ob-front { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; width: min(900px, calc(100vw - 32px)); animation: obIn .7s cubic-bezier(.2,.8,.2,1) both; }
+.ob-front-logo { width: min(760px, 86vw); margin-bottom: -6px; filter: drop-shadow(0 18px 40px rgba(0,0,0,.75)); user-select: none; -webkit-user-drag: none; }
+.ob-slab { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 14px; margin: 0; border: 0; text-decoration: none; cursor: pointer;
+  font: 700 13pt var(--font-geologica), sans-serif; letter-spacing: 2.5px; text-transform: uppercase; color: #f1ece1;
+  transform: rotate(-4deg) skewX(-8deg); text-shadow: 0 2px 0 rgba(0,0,0,.45);
+  /* Torn edges, like a brush stroke. */
+  clip-path: polygon(1% 12%, 6% 4%, 14% 9%, 23% 2%, 34% 7%, 46% 1%, 58% 6%, 69% 0%, 80% 6%, 91% 2%, 99% 9%, 97% 30%, 100% 52%, 97% 74%, 99% 92%, 90% 98%, 79% 93%, 67% 100%, 55% 94%, 43% 99%, 31% 93%, 20% 99%, 9% 94%, 2% 97%, 0% 74%, 3% 50%, 0% 28%); }
+.ob-slab-red { padding: 16px 44px 15px; font-size: 16pt; background: linear-gradient(90deg, #f6a21c 0%, #ef6a22 35%, #e2402c 70%, #c9273b 100%); }
+.ob-slab-red::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(100deg, rgba(255,255,255,.07) 0 2px, transparent 2px 7px); mix-blend-mode: overlay; }
+.ob-slab-black { padding: 10px 26px 9px; font-size: 10.5pt; background: linear-gradient(90deg, #0b0d0c, #151917 50%, #0b0d0c); box-shadow: inset 0 0 0 1px rgba(60,200,150,.18); }
+.ob-slab:hover, .ob-slab:focus-visible { outline: none; filter: brightness(1.18); transform: rotate(-4deg) skewX(-8deg) translateX(3px); }
+.ob-slab-red:hover, .ob-slab-red:focus-visible { box-shadow: 0 0 0 0 transparent; }
+.ob-front-line { cursor: default; max-width: 640px; text-align: center; font: 600 11.5pt var(--font-geologica), sans-serif; letter-spacing: 1.5px; text-transform: none; }
+.ob-front-line:hover { filter: none; transform: rotate(-4deg) skewX(-8deg); }
+.ob-front-error { cursor: default; color: #ffb59c; font-size: 10pt; text-transform: none; letter-spacing: .5px; }
+.ob-front-go { margin-top: 4px; }
+.ob-front-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 2px; }
+@media (max-height: 640px) {
+  .ob-front { gap: 10px; }
+  .ob-front-logo { width: min(520px, 80vw); }
+  .ob-slab-red { padding: 11px 30px 10px; font-size: 13pt; }
+}
+
+/* Under the way in: what DiscoKit is built on. */
+.ob-slab.ob-built { gap: 9px; margin: 12px 0 0; padding: 9px 24px 8px; cursor: default; font: 500 9pt var(--font-geologica), sans-serif; letter-spacing: 2.5px; text-transform: uppercase; color: #b3aa9b; }
+.ob-slab.ob-built:hover { filter: none; transform: rotate(-4deg) skewX(-8deg); }
+.ob-built a { display: inline-flex; align-items: center; gap: 7px; color: #efe9dc; text-decoration: none; border-bottom: 1px solid rgba(216,67,28,.6); padding-bottom: 1px; }
+.ob-built a:hover { color: #fff; border-bottom-color: #d8431c; }
+.ob-built img { display: block; }
+.ob-built .ob-built-log { border-radius: 22%; }

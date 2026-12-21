@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { voiceLevel } from './audio';
 import { PRISM_FRAG } from './prismShader';
+import { optimized } from './img';
 
 export type Mood = 'idle' | 'thinking' | 'writing' | 'speaking' | 'check';
 const MOODS: Record<Mood, number> = { idle: 0, thinking: 0.35, writing: 0.6, speaking: 0.45, check: 1 };
@@ -16,7 +17,8 @@ const COLORS: Record<string, string> = { psy: '#705cbb', fys: '#c6496B', int: '#
 const ATTR: Record<string, string> = { Intellect: 'int', Psyche: 'psy', Physique: 'fys', Motorics: 'mot' };
 const LAYERS = 3;
 // A skill's portrait, or a thought's picture (thought:<id>) from the Thought Cabinet.
-const portraitOf = (id: string) => (id.startsWith('thought:') ? `/assets/data/thought-images/${id.slice(8)}.png` : `/assets/skills/${id}.png`);
+// Optimized (WebP/AVIF, 1080 wide): plenty for a painting that's blurred and graded anyway.
+const portraitOf = (id: string) => optimized(id.startsWith('thought:') ? `/assets/data/thought-images/${id.slice(8)}.png` : `/assets/skills/${id}.png`, 1080);
 
 let moodEnergy = 0;
 let pending: { portrait: string; cls: string } | null = null; // a speaker named before mounting
@@ -24,6 +26,13 @@ let pending: { portrait: string; cls: string } | null = null; // a speaker named
 type Api = { place: (p: string, cls: string, focus: boolean) => void; pulse: (s: number, c?: string) => void };
 const apis = new Set<Api>();
 let quietUntil = 0;
+
+// The game's painting stops drawing while something covers the whole screen (a panel, the
+// sign-in): nobody sees it, and it's a full-screen shader every frame.
+let covered = false;
+export function setGameCovered(on: boolean) {
+  covered = on;
+}
 
 export function setMood(mood: Mood) {
   moodEnergy = MOODS[mood] ?? 0;
@@ -271,6 +280,7 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
   renderer.setAnimationLoop(() => {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1); // no jump after a hidden tab comes back
+    if (opts.game && covered) return;
     // Ease towards the mood's energy; the voice follows the speaker's loudness closely.
     energy += (moodEnergy - energy) * Math.min(1, dt * 1.8);
     uniforms.uEnergy.value = energy;
