@@ -5,7 +5,7 @@
 
 type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
-  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail';
+  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead';
 
 const SETS: Record<SetName, string[]> = {
   type: ['soona-type-01', 'soona-type-02', 'soona-type-03', 'soona-type-04', 'soona-type-05', 'soona-type-06'],
@@ -23,10 +23,14 @@ const SETS: Record<SetName, string[]> = {
   // A passive check said as a line speaks: a soft accent when it passes, a tsk when it doesn't.
   passivePass: ['hover-special-01'],
   passiveFail: ['tsk-01'],
+  // Pressing CONTINUE: a small click, like the game's.
+  continue: ['hover-general-01'],
+  // The options hold a skill check: the moment slows before you choose.
+  checkAhead: ['cutscene-slowdown-01'],
 };
 const VOLUME: Record<SetName, number> = {
   type: 0.25, line: 0.45, voice: 0.5, hover: 0.35, pick: 0.6, roll: 0.7, success: 0.7, failure: 0.7,
-  restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5,
+  restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5, continue: 0.4, checkAhead: 0.35,
 };
 
 // Ambience: three long beds looping under everything, each slowly swelling and receding,
@@ -58,6 +62,14 @@ const THOUGHT_SOUNDS: Record<string, string> = {
   hobocop: 'thc-hobocop', radical_feminist_agenda: 'thc-radical-feminist-agenda',
   revacholian_nationhood: 'thc-revacholian-nationhood', sorry_cop: 'thc-sorry-cop-01',
   superstar_cop: 'thc-superstar-cop-01', white_mourning: 'thc-white-mourning-01',
+};
+
+// A skill's own sound from the game, under its line when it speaks (only the skills the game
+// gave one): Electrochemistry's hits, Physical Instrument's weights, Pain Threshold's crack.
+const SKILL_SOUNDS: Record<string, { names: string[]; volume: number }> = {
+  Electrochemistry: { names: ['electrochem-speed-1', 'electrochem-speed-2', 'electrochem-speed-3', 'electrochem-gyr-1', 'electrochem-gyr-2', 'electrohem-smoking-1', 'electrohem-smoking-2'], volume: 0.35 },
+  'Physical Instrument': { names: ['barbell-drops-01', 'barbell-drops-03'], volume: 0.22 },
+  'Pain Threshold': { names: ['bone-crack'], volume: 0.3 },
 };
 
 export type Volumes = { master: number; ambience: number; effects: number };
@@ -265,6 +277,20 @@ export async function speakLine(url: string) {
       done();
     };
   });
+}
+
+export async function playSkill(skill: string) {
+  const s = SKILL_SOUNDS[skill];
+  const en = e();
+  if (!s || !en || !(await awake(en))) return;
+  const buf = await load(s.names[Math.floor(Math.random() * s.names.length)]);
+  if (!buf) return;
+  const src = en.ctx.createBufferSource();
+  src.buffer = buf;
+  const g = en.ctx.createGain();
+  g.gain.value = s.volume;
+  src.connect(g).connect(en.fx);
+  src.start(en.ctx.currentTime + 0.08);
 }
 
 export async function playThought(id: string, { volume = 0.6 } = {}) {

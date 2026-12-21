@@ -8,7 +8,7 @@ import { onboarding } from '~/store/onboardingSlice';
 import type { PlanWho } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
-import { play, speakLine, playThought } from './audio';
+import { play, speakLine, playThought, playSkill } from './audio';
 import { setMood, pulse, setSkill, setHue, setThermal, showChosen } from './prism';
 import { burst, clearTint } from './checkfx';
 import { stripSpin, stripRest } from './strip';
@@ -42,39 +42,60 @@ type Event =
   | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number };
 
 // ---- the reveal queue: steps one after another, each held for a while ----
-type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean };
+// A line someone says can wait on CONTINUE, like the game: it shows with the line, pressing it
+// cuts the voice and moves on, and once the line's said it waits there until you press it, or
+// until the options are ready (they take its place, as the game's choice does).
+type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean };
 const reveal: Step[] = [];
 let revealing: Promise<void> | null = null;
 let skipHold: (() => void) | null = null;
 let skipSpeech: (() => void) | null = null;
+let continueShown: ((on: boolean) => void) | null = null; // set by the turn: shows or hides CONTINUE
+let waitsOnContinue = () => false; // the pace setting, read by the turn
+let pressed = false;
+let showing = false; // CONTINUE is on screen
+let stepWaits = false; // the step running now waits on CONTINUE
+// The line is on screen: CONTINUE comes up with it, unless the options are already waiting
+// (the last line before a choice leads straight into it, like the game's).
+const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
+const setContinue = (on: boolean) => { showing = on; continueShown?.(on); };
 
-function enqueue(fn: Step['fn'], ms = 0, instant = false) {
-  reveal.push({ fn, ms, instant });
+function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false) {
+  reveal.push({ fn, ms, instant, cont });
   revealing ??= pump();
   return revealing;
 }
 async function pump() {
   while (reveal.length) {
-    const { fn, ms } = reveal.shift()!;
+    const { fn, ms, cont } = reveal.shift()!;
+    const waits = cont && waitsOnContinue();
+    pressed = false;
+    stepWaits = waits;
     await fn(); // a step may wait (a voice speaking its line)
     const start = performance.now();
-    await new Promise<void>((ok) => {
-      skipHold = ok;
-      const tick = () => {
-        // Options don't wait on the last line: they appear the moment it's shown fully.
-        if (performance.now() - start >= ms || reveal[0]?.instant) return ok();
-        setTimeout(tick, 80);
-      };
-      tick();
-    });
+    if (!(waits && pressed)) {
+      await new Promise<void>((ok) => {
+        skipHold = ok;
+        const tick = () => {
+          // Options don't wait on the last line: they appear the moment it's shown fully.
+          if (reveal[0]?.instant || (!waits && performance.now() - start >= ms)) return ok();
+          setTimeout(tick, 80);
+        };
+        tick();
+      });
+    }
     skipHold = null;
+    stepWaits = false;
+    if (showing) setContinue(false);
   }
   revealing = null;
 }
 
-// Click or Space: move on now. true if there was something to skip.
+// Click, Space or CONTINUE: move on now. true if there was something to skip.
 export function skip(): boolean {
   const any = !!(skipHold || skipSpeech);
+  if (any && showing) play('continue');
+  pressed = true;
   skipHold?.();
   skipSpeech?.();
   return any;
@@ -126,6 +147,8 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   if (o?.skill && o.id) showSpeaker(store, o.id, o.cls ?? ''); // the beats: portrait up 0.1 s after the pick
   if (o?.skill) stripSpin();
   dispatch(game.turnStarted());
+  continueShown = (on) => dispatch(game.showContinue(on));
+  waitsOnContinue = () => store.getState().settings.pace === 'continue';
   setThermal(true); // the painting goes thermal for the turn, and back once it's over
   if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
   setMood('thinking');
@@ -264,15 +287,17 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.thinkSpoke());
         dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url && url !== 'cut' ? url : null } }));
         lineKeys[i] = store.getState().game.lines.at(-1)!.key;
+        lineShown();
         play('voice');
         play('line', { delay: 0.12 });
         // Its passive check, heard like the game's: an accent if it passes, a tsk if not.
         if (!rolled && /: Success/.test(v.check)) play('passivePass', { delay: 0.05 });
         if (!rolled && /: Failure/.test(v.check)) play('passiveFail', { delay: 0.05 });
+        playSkill(v.skill); // the skill's own sound from the game, where it has one
         if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
         else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
         skipSpeech = null;
-      }, 500); // a breath after it's spoken
+      }, 500, false, true); // a breath after it's spoken, or CONTINUE
       return;
     }
     if (ev.type === 'audio') {
@@ -300,6 +325,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       enqueue(() => {
         dispatch(game.turnEnded());
         dispatch(game.setOptions(options));
+        if (options.some((x) => x.skill)) play('checkAhead'); // a check among them: the moment slows
       }, 0, true);
     }
   };

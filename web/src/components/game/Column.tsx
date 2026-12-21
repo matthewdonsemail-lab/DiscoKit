@@ -16,6 +16,7 @@ import ChatBox from './ChatBox';
 export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLDivElement | null> }) {
   const { lines, loading, arrived, live } = useAppSelector((s) => s.game);
   const think = useAppSelector((s) => s.game.think);
+  const cont = useAppSelector((s) => s.game.continue);
   const optionCount = useAppSelector((s) => s.game.options.length);
   const firstFresh = useRef<number | null>(null);
   const store = useAppStore();
@@ -33,7 +34,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
     if (!c) return;
     if (loading) c.scrollTo({ top: c.scrollHeight, behavior: 'instant' });
     else if (live) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
-  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, columnRef]);
+  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, cont, columnRef]);
 
   // On arrival, the newest lines write in one after another; older ones just appear.
   if (arrived && firstFresh.current == null) firstFresh.current = Math.max(0, lines.length - 9);
@@ -67,6 +68,13 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
         <LineView key={l.key} line={l} d={writeIn(i)} />
       ))}
       <ThinkBlock />
+      {cont && (
+        <div className='options continue'>
+          <p className='choice'>
+            <a onClick={(e) => { e.stopPropagation(); skip(); }}>Continue</a>
+          </p>
+        </div>
+      )}
       <Options columnRef={columnRef} />
       <ChatBox />
     </div>

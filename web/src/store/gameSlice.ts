@@ -60,6 +60,7 @@ type GameState = {
   portrait: { id: string; cls: Cls } | null;
   context: ContextInfo | null; // how full the context sent to SubQ is
   panel: Panel; // a screen open over the game: the Thought Cabinet or your character
+  continue: boolean; // CONTINUE is showing under the line just said
 };
 
 const initialState: GameState = {
@@ -75,6 +76,7 @@ const initialState: GameState = {
   context: null,
   portrait: null,
   panel: null,
+  continue: false,
 };
 
 let nextKey = 1;
@@ -108,6 +110,9 @@ const gameSlice = createSlice({
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));
     },
+    showContinue(state, a: PayloadAction<boolean>) {
+      state.continue = a.payload;
+    },
     setOptions(state, a: PayloadAction<Option[]>) {
       state.options = a.payload;
     },
@@ -121,6 +126,7 @@ const gameSlice = createSlice({
     },
     turnEnded(state) {
       state.busy = false;
+      state.continue = false;
       state.think = null;
     },
     thinkFaces(state, a: PayloadAction<Face[]>) {

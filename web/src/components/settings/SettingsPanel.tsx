@@ -32,7 +32,7 @@ export function Pick<T extends string>({ value, options, onPick }: { value: T; o
 }
 
 export default function SettingsPanel({ onClose, leaving = false }: { onClose: () => void; leaving?: boolean }) {
-  const { volumes, muted } = useAppSelector((s) => s.settings);
+  const { volumes, muted, pace } = useAppSelector((s) => s.settings);
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const log = useAppSelector((s) => s.onboarding.log);
@@ -72,6 +72,13 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
               <span className='value'>{Math.round(volumes[k] * 100)}</span>
             </label>
           ))}
+          <div className='row'>
+            <span className='name'>
+              Pace
+              <small>{pace === 'continue' ? 'Each line waits on CONTINUE, like the game.' : 'The lines play straight through.'}</small>
+            </span>
+            <Pick value={pace} options={[['continue', 'Continue'], ['flow', 'Flow']]} onPick={(v) => { dispatch(settings.setPace(v as 'continue' | 'flow')); play('hover'); }} />
+          </div>
         </section>
         <section style={{ '--i': 4 } as React.CSSProperties}>
           <h3>Your life</h3>
