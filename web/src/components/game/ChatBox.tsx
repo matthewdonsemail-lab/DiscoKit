@@ -1,11 +1,13 @@
 'use client';
 
 // The chat box: the last numbered option, what you type yourself.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { game, type ContextInfo } from '~/store/gameSlice';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { play } from '~/lib/audio';
 import { runTurn } from '~/lib/turn';
+import { startDictation, type Dictation, type DictationState } from '~/lib/dictate';
+import { STATIC_SITE } from '~/lib/demo/flag';
 
 export default function ChatBox() {
   const n = useAppSelector((s) => s.game.options.length) + 1;
@@ -24,7 +26,45 @@ export default function ChatBox() {
     t.style.height = 'auto';
     t.style.height = `${t.scrollHeight}px`;
   };
-  const submit = () => {
+  // Dictation (lib/dictate.ts): the words go into the box as they're heard, after whatever
+  // was typed before; click the mic again to stop, and the text stays to edit or send.
+  const [mic, setMic] = useState<DictationState | null>(null);
+  const [micWhy, setMicWhy] = useState('');
+  const dictating = useRef<Dictation | null>(null);
+  const before = useRef('');
+  const stopMic = async () => {
+    const d = dictating.current;
+    dictating.current = null;
+    if (d) await d.stop();
+    setMic(null);
+    ref.current?.focus();
+  };
+  const toggleMic = async () => {
+    if (dictating.current || mic) return void stopMic();
+    const t = ref.current;
+    if (!t) return;
+    before.current = t.value.trim();
+    setMicWhy('');
+    play('pick');
+    try {
+      dictating.current = await startDictation(
+        (text) => {
+          t.value = [before.current, text].filter(Boolean).join(' ');
+          grow();
+        },
+        (s, why) => {
+          setMic(s);
+          if (why) setMicWhy(why);
+        },
+      );
+    } catch (e) {
+      setMic('error');
+      setMicWhy((e as Error).message);
+      dictating.current = null;
+    }
+  };
+  const submit = async () => {
+    if (dictating.current) await stopMic();
     const t = ref.current;
     const text = t?.value.trim();
     if (!t || !text || busy) return;
@@ -50,6 +90,17 @@ export default function ChatBox() {
             }
           }}
         />
+        {!STATIC_SITE && (
+          <button
+            type='button'
+            className={`mic${mic ? ` ${mic}` : ''}`}
+            onClick={toggleMic}
+            title={mic === 'error' ? `Dictation failed: ${micWhy}` : mic === 'starting' ? 'Starting Parakeet…' : mic ? 'Stop dictating' : 'Dictate (Parakeet, on this computer)'}
+            aria-pressed={!!mic && mic !== 'error'}
+          >
+            <svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='3' width='6' height='11' rx='3' /><path d='M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6' fill='none' /></svg>
+          </button>
+        )}
         <button type='submit' className='say' disabled={busy} title='Say it (Enter)'>
           Say <kbd>↵</kbd>
         </button>

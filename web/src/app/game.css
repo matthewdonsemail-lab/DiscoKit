@@ -116,6 +116,14 @@
 .game .chat textarea:focus { color: white; border-bottom-color: #be3c1c; }
 /* Say: a small key at the end of the line, the game's red, filling on hover. */
 .game .chat .say { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-bottom: 3px; padding: 5px 10px 4px 12px; background: transparent; color: #be3c1c; border: 1px solid rgba(190,60,28,.55); font: 400 9pt var(--geologica); letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+.game .chat .mic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px; margin: 0 6px 3px 0; padding: 0; background: transparent; color: #8b8576; border: 1px solid #4a443d; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+.game .chat .mic svg { width: 15px; height: 15px; fill: currentColor; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.game .chat .mic svg path { fill: none; }
+.game .chat .mic:hover { color: #e3d9c2; border-color: #8b8576; }
+.game .chat .mic.listening { color: white; background: #be3c1c; border-color: #be3c1c; animation: micLive 1.4s ease-in-out infinite; }
+.game .chat .mic.starting, .game .chat .mic.finishing { color: #d9b26b; border-color: #d9b26b; animation: micLive 1s ease-in-out infinite; }
+.game .chat .mic.error { color: #e0612a; border-color: #e0612a; }
+@keyframes micLive { 50% { box-shadow: 0 0 0 4px rgba(190,60,28,.25); } }
 .game .chat .say kbd { font: 400 9pt var(--geologica); letter-spacing: 0; padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; opacity: .7; }
 .game .chat .say:hover:not(:disabled) { background: #be3c1c; border-color: #be3c1c; color: white; }
 .game .chat .say:disabled { opacity: .35; cursor: wait; }
