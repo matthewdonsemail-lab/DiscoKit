@@ -18,6 +18,9 @@ import { readTime } from './rules';
 const RESULT_AFTER = 1300;
 // A line waits this long for its voice (a new skill's first can wait on Inworld's 2 clones a minute).
 const AUDIO_WAIT = 90000;
+// A line waits at most this long for its voice (from when it was written); after that it
+// shows without one, and the voice is put on it when it comes (click the line to hear it).
+const VOICE_GRACE = 15000;
 
 type Voice = { skill: string; id: string; cls: string; check: string; text: string; portrait?: string | null };
 type Thought = { id: string; name: string; text: string; effects: string[] };
@@ -47,12 +50,12 @@ type Event =
 // until the options are ready (they take its place, as the game's choice does).
 // CONTINUE is greyed until what comes next is ready: the next line written and its voice
 // made, or the options; it says what it's waiting on, and a press while it's grey does nothing.
-type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean; ready?: () => boolean; who?: string };
+type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean; ready?: () => boolean; who?: { name: string; id: string } };
 const reveal: Step[] = [];
 let revealing: Promise<void> | null = null;
 let skipHold: (() => void) | null = null;
 let skipSpeech: (() => void) | null = null;
-let continueShown: ((on: boolean, waitingOn: string | null) => void) | null = null; // set by the turn: shows or hides CONTINUE
+let continueShown: ((on: boolean, waitingOn: Waiting | null) => void) | null = null; // set by the turn: shows or hides CONTINUE
 let waitsOnContinue = () => false; // the pace setting, read by the turn
 let pressed = false;
 let showing = false; // CONTINUE is on screen
@@ -60,12 +63,13 @@ let stepWaits = false; // the step running now waits on CONTINUE
 // The line is on screen: CONTINUE comes up with it, unless the options are already waiting
 // (the last line before a choice leads straight into it, like the game's).
 const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
-// What CONTINUE is waiting on, or null when it's ready.
-const waitingOn = (): string | null => {
+// What CONTINUE is waiting on (and whose portrait to show), or null when it's ready.
+export type Waiting = { text: string; id: string | null };
+const waitingOn = (): Waiting | null => {
   const next = reveal[0];
-  if (!next) return 'The voices are still writing…';
+  if (!next) return { text: 'The voices are still writing…', id: null };
   if (next.instant || !next.ready || next.ready()) return null;
-  return `${next.who ?? 'The next voice'} is clearing its throat…`;
+  return { text: `${next.who?.name ?? 'The next voice'} is clearing its throat…`, id: next.who?.id ?? null };
 };
 let watch: ReturnType<typeof setInterval> | null = null;
 let lastWait: string | null | undefined;
@@ -77,13 +81,17 @@ const setContinue = (on: boolean) => {
   if (!on) return void continueShown?.(false, null);
   const update = () => {
     const w = waitingOn();
-    if (w !== lastWait) continueShown?.(true, (lastWait = w));
+    const k = w ? `${w.id}|${w.text}` : null;
+    if (k !== lastWait) {
+      lastWait = k;
+      continueShown?.(true, w);
+    }
   };
   update();
   watch = setInterval(update, 120);
 };
 
-function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false, ready?: () => boolean, who?: string) {
+function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false, ready?: () => boolean, who?: Step['who']) {
   reveal.push({ fn, ms, instant, cont, ready, who });
   revealing ??= pump();
   return revealing;
@@ -202,6 +210,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
           setTimeout(() => ok(null), AUDIO_WAIT);
         });
   let voices = 0;
+  const writtenAt: number[] = []; // when each line was written, for its voice's grace period
   let noCredits = false;
   let speakers: { id: string; name: string; cls: string }[] = [];
   let shownCalls = 0; // lookups already shown in the thinking tree
@@ -294,6 +303,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
     if (ev.type === 'voice') {
       const v = ev.voice;
       const i = voices++;
+      writtenAt[i] = performance.now();
       // What was looked up goes into the turn once, just before its first line.
       const looked = store.getState().game.think?.tools ?? [];
       if (i === 0 && looked.length > shownCalls) dispatch(game.addLine({ line: { kind: 'context', calls: looked.slice(shownCalls).map((c) => ({ ...c })) } })); // only ones the plan's tree didn't show
@@ -305,8 +315,12 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (url === undefined) {
           dispatch(game.thinkVoicing(v.id));
           stage([{ text: v.skill, cls: v.cls }, { text: ' clears its throat…' }], null);
-          url = await Promise.race([ready(i), cut]);
+          const left = Math.max(0, VOICE_GRACE - (performance.now() - writtenAt[i]));
+          url = await Promise.race([ready(i), cut, new Promise<null>((ok) => setTimeout(() => ok(null), left))]);
           dispatch(game.thinkVoicing(null));
+          // A click while it waited brings the line up without its voice; it doesn't also
+          // count as CONTINUE, so the line still waits for you.
+          pressed = false;
         }
         // Then the line and its voice together, and the painting answers it.
         setMood('speaking');
@@ -330,7 +344,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
         else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
         skipSpeech = null;
-      }, 500, false, true, () => audio[i] !== undefined, v.skill); // a breath after it's spoken, or CONTINUE; ready once its voice is
+      }, 500, false, true, () => audio[i] !== undefined || performance.now() - writtenAt[i] > VOICE_GRACE, { name: v.skill, id: v.id }); // a breath after it's spoken, or CONTINUE; ready once its voice is
       return;
     }
     if (ev.type === 'audio') {

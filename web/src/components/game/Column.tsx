@@ -9,6 +9,8 @@ import { speakLine } from '~/lib/audio';
 import { setHue, setThermal } from '~/lib/prism';
 import { skip, speaking, showSpeaker } from '~/lib/turn';
 import { LineView } from './Lines';
+import { portrait } from '~/lib/rules';
+import { thoughtPicture } from '~/lib/thoughts';
 import ThinkBlock from './ThinkBlock';
 import Options from './Options';
 import ChatBox from './ChatBox';
@@ -75,7 +77,14 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
             {/* Greyed, saying what it waits on; then that fades out and CONTINUE fades in. */}
             <a onClick={(e) => { e.stopPropagation(); skip(); }} aria-disabled={!!contWait}>
               <span key={contWait ? 'wait' : 'go'} className='label'>
-                {contWait ? <><i className='spin' />{contWait}</> : 'Continue'}
+                {contWait ? (
+                  <>
+                    {contWait.id && <img className='who' src={contWait.id.startsWith('thought:') ? thoughtPicture(contWait.id.slice(8)) : portrait(contWait.id)} alt='' />}
+                    <span>{contWait.text}</span>
+                  </>
+                ) : (
+                  'Continue'
+                )}
               </span>
             </a>
           </p>
