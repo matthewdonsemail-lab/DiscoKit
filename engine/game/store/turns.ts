@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { row, rows } from '../../utils/sqlite.ts';
 import type { ThreadRow, TurnRow } from './rows.ts';
 import type { LedgerEntry } from '../../prompt/ledger.ts';
+import type { Settled } from '../../prompt/settled.ts';
 import type { CabinetEntry, Option, SpeakerClass, Thread, Turn } from '../../types/index.ts';
 
 // Adds a line to the thread and returns its row id, which its audio is saved against once spoken.
@@ -34,5 +35,5 @@ export function currentThread(db: DatabaseSync, cabinet: CabinetEntry[]): Thread
     thread = row<ThreadRow>(db.prepare('select * from threads where id = ?'), Number(id))!;
   }
   const turns = rows<TurnRow>(db.prepare('select * from turns where threadId = ? order by seq'), thread.id).map(toTurn);
-  return { id: Number(thread.id), startedAt: thread.startedAt, turns, options: JSON.parse(thread.options) as Option[], cabinet, summary: thread.summary ?? null, summaryUpTo: thread.summaryUpTo ?? -1, ledger: JSON.parse(thread.ledger ?? '[]') as LedgerEntry[] };
+  return { id: Number(thread.id), startedAt: thread.startedAt, turns, options: JSON.parse(thread.options) as Option[], cabinet, summary: thread.summary ?? null, summaryUpTo: thread.summaryUpTo ?? -1, ledger: JSON.parse(thread.ledger ?? '[]') as LedgerEntry[], settled: JSON.parse(thread.settled ?? 'null') as Settled | null };
 }

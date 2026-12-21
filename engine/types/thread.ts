@@ -73,6 +73,8 @@ export interface Thread {
   summaryUpTo: number;
   // The reference scenes from the game it follows, and the beats hit (prompt/ledger.ts).
   ledger: import('../prompt/ledger.ts').LedgerEntry[];
+  // What's settled in it, and what's already been put to him (prompt/settled.ts).
+  settled: import('../prompt/settled.ts').Settled | null;
 }
 
 export interface CabinetEntry {

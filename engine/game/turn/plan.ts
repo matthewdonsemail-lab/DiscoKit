@@ -23,12 +23,14 @@ export interface PlanInput {
   ledger: string;
   // The game's skills talking to each other, as examples for THE EXCHANGE (prompt/runs.ts).
   runs: string;
+  // What's settled in the thread and what's already been put to him (prompt/settled.ts).
+  settled: string;
   lost: boolean;
   circling: boolean;
   asked: boolean;
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, runs, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, runs, settled, lost, circling, asked }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   return [
     { role: 'system', content: planSystem(TOOLS_TEXT) },
@@ -37,6 +39,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
     ...threadMessages(thread.turns.slice(thread.summaryUpTo + 1).slice(-40)),
     { role: 'user', content: message },
     { role: 'system', content: [
+      settled,
       `His latest messages anywhere, newest first:\n${latest(15).join('\n')}`,
       memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '',
       cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '',

@@ -3,6 +3,7 @@ export { buildPrefix, cardText, thoughtsText, type Prefix } from './prefix.ts';
 export { turnBrief, type BriefInput } from './brief.ts';
 export { planSystem, PERFORM_PLAN } from './plan.ts';
 export { overused } from './repetition.ts';
+export { settledForPrompt, updateSettled, emptySettled, type Settled, type SettledItem } from './settled.ts';
 export { runsForPrompt, runText, type Run } from './runs.ts';
 export { scenesShown, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, linkedConvs, ledgerActive, type LedgerEntry, type LedgerBeat } from './ledger.ts';
 export { shortlist, castAsk, parseCast, sectionOf, type CastChoice } from './cast.ts';

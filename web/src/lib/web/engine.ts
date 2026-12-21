@@ -12,6 +12,7 @@ import { recentHistory, threadMessages } from '../../../../engine/prompt/history
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
 import { runsForPrompt, runText, type Run } from '../../../../engine/prompt/runs.ts';
+import { emptySettled, settledForPrompt, updateSettled, type Settled } from '../../../../engine/prompt/settled.ts';
 import { beatOf, fullScenes, ledgerForPlan, scenesShown, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
@@ -240,6 +241,8 @@ export interface TurnInput {
   subqKey: string;
   // The reference scenes this thread follows, and the beats hit (engine/prompt/ledger.ts).
   ledger?: LedgerEntry[];
+  // What's settled in this thread, and what's already been put to him (engine/prompt/settled.ts).
+  settled?: Settled | null;
 }
 
 export interface TurnOutput {
@@ -248,6 +251,7 @@ export interface TurnOutput {
   options: Option[];
   thought: Thought | null; // newly offered, to gain
   ledger: LedgerEntry[];
+  settled: Settled;
 }
 
 const clsOf = (skills: Skill[]) => (id: string) => {
@@ -323,7 +327,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),
       { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, ledgerForPlan(input.ledger ?? []), runsPrompt, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', settledForPrompt(input.settled), castText, ledgerForPlan(input.ledger ?? []), runsPrompt, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
     ];
     const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
     plan = t.text || null;
@@ -344,6 +348,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const fullText = await fullScenes(scenes, conversation);
   const scenesPrompt = scenesForPrompt(scenes, fullText);
   const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
+  const { settled } = plan ? updateSettled(input.settled, plan, turnNo) : { settled: input.settled ?? emptySettled() };
   const ledger = updateLedger(ledgerBefore, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
 
   const spoke = input.thread.filter((t) => t.who !== 'You' && t.who !== 'Thought');
@@ -368,7 +373,8 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
     emit({ type: 'plan', text: shown, who: planWho });
     if (you) Object.assign(you, { plan: shown, planWho });
-    messages.push({ role: 'system', content: `${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });
+    const settledText = settledForPrompt(settled);
+    messages.push({ role: 'system', content: `${settledText ? `${settledText}\n\n` : ''}${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });
   }
 
   emit({ type: 'thinking', stage: 'writing' });
@@ -409,5 +415,5 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   emit({ type: 'timing', total, steps: timing });
   if (you) you.timing = { total, steps: timing };
   const offered = thoughtOf(String(reply.thought ?? ''));
-  return { you, voices, options, thought: offered && !input.cabinet.some((r) => r.thoughtId === offered.id) ? offered : null, ledger };
+  return { you, voices, options, thought: offered && !input.cabinet.some((r) => r.thoughtId === offered.id) ? offered : null, ledger, settled };
 }

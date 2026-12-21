@@ -27,6 +27,8 @@ export function openLifeDb(dataDir: string): DatabaseSync {
   if (!hasColumn(db, 'threads', 'openedAt')) db.exec('alter table threads add column openedAt text');
   // The thread's ledger: the reference scenes from the game it follows, and the beats hit.
   if (!hasColumn(db, 'threads', 'ledger')) db.exec('alter table threads add column ledger text');
+  // What's settled in the thread, and what's already been put to him (prompt/settled.ts).
+  if (!hasColumn(db, 'threads', 'settled')) db.exec('alter table threads add column settled text');
   // The Thought Cabinet: thoughts you've gained, internalizing over a few turns, then held.
   db.exec(`create table if not exists cabinet (thoughtId text primary key, state text not null, gainedAt text not null, turnsLeft integer not null, doneAt text)`);
   return db;

@@ -14,13 +14,15 @@ Look up whatever would make the answer truer, his messages above all (bash \`log
 You are NOT writing the skills' lines: no "SKILL —" lines, no voices, no roleplay. Notes for the writer, in your own plain words.
 Then reply in plain text, with these headings, each on its own line:
 WHAT HE'S REALLY ASKING: one or two sentences, the question under the question.
-WHAT'S TRUE: the facts that bear on it, from his messages, the thread and the lookups, each with its date or source (names, amounts, places, exact words he used). Only real ones.
+WHAT'S TRUE: the facts that bear on it, from his messages, the thread and the lookups, each with its date or source (names, amounts, places, exact words he used). Only real ones, and only ones not already put to him in the last turns (listed for you when there are any): new facts, or none.
 THE ANSWER: the honest, non-obvious answer, said plainly. If he asked something directly, answer it directly.
-WHAT WOULD HELP: one concrete thing he can do, if there is one (who, what, when), or why there isn't one yet.
+WHAT WOULD HELP: one concrete thing he can do, if there is one (who, what, when), or why there isn't one yet. Never advice already given in the last turns unless he asks for it again, and never a step that goes against one of his settled positions.
+WHAT'S SETTLED: what this turn settles that later turns must keep, one per line starting "- ": a fact now established, or a position or decision of his ("He's certain X", "He won't Y"). When he states something as his position, it goes here as his position; you can disagree once in THE ANSWER, but after that it stands. To replace an earlier item, "- CORRECTS #n: <the new version>". Write none if nothing new is settled.
 WHO SPEAKS: when you're given who could speak, the 2 to 4 you choose, comma-separated, in the order they come in. Choose them from what you've worked out above, not from his words alone.
 THE THOUGHT: when you're given thoughts that could speak, the one that does, or none.
 THE BEAT: when you're given the story's reference scenes, the one this turn follows (by its title), the beat it hits now, and what comes next in it.
 THE EXCHANGE: the voices talking, as a run of 4 to 9 short beats, one per line, in order, each as "<Skill> to <who it answers: him, or another skill>: <what it says, and how it answers the line before: agrees, contradicts, calls it out, gives itself away, piles on, settles it>". Each beat reacts to the one before it; one running thread carries through and lands at the end. A skill can come back more than once. They talk about him to each other as much as to him. Only the ones under WHO SPEAKS (and the thought, last). For a skill that may misfire, add in brackets the confident wrong take it gives instead.
+Rules for every turn: what's settled stands, so build on it and never argue it again; if he pushes back on something you said, he wins it: record his correction under WHAT'S SETTLED and move on. Only tie what he says now to an earlier topic if he made that link himself; a new topic gets its own answer. Don't repeat facts or advice he has already been given.
 Keep it under 600 words.`;
 
 // Handed to the writing pass, with the plan under it.
