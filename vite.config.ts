@@ -42,7 +42,7 @@ const inkLiveReload: Plugin = {
   },
 };
 
-// Your sound effects live outside the game folder (and outside git), in
+// The sound effects live outside the game folder, in
 // sfx/Sound Effects. Serve them at /sfx/ for the game to play.
 const sfxDir = resolve(import.meta.dirname, 'sfx', 'Sound Effects');
 const sfxServe: Plugin = {

@@ -9,8 +9,6 @@ data/life.db
 data/life.db-*
 data/life.backup-*.db
 
-# Your sound effects: kept local, never committed or pushed
-sfx/
 
 # The character page, built from skill-editor/ + patches/ (npm run build:character)
 .build/
