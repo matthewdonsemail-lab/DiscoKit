@@ -92,6 +92,9 @@
 .game .options.continue .label .who { flex: none; width: 22px; height: 28px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff26; box-shadow: 0 0 0 2px #1a1310, 0 1px 4px #000a; filter: grayscale(.35) brightness(.85); animation: contWho 1.6s ease-in-out infinite; }
 @keyframes contWho { 50% { filter: grayscale(.1) brightness(1); } }
 .game .options.continue .label { display: inline-flex; align-items: center; justify-content: center; gap: 9px; animation: contLabel .45s ease-out both; }
+.game .options.continue p.choice a { position: relative; overflow: hidden; }
+.game .options.continue .countdown { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: rgba(243,236,228,.55); transform-origin: left; animation: contCount linear both; pointer-events: none; }
+@keyframes contCount { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes contLabel { from { opacity: 0; } }
 .game .options.continue.waiting p.choice a:hover { background: #3a2a24; }
 @keyframes contIn { from { opacity: 0; transform: translateY(4px); } }

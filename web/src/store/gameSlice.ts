@@ -64,6 +64,7 @@ type GameState = {
   continue: boolean; // CONTINUE is showing under the line just said
   continueWait: { text: string; id: string | null } | null; // what it's waiting on while greyed, or null when ready
   cursor: number | null; // the line picked with the arrow keys (or a click), by its key
+  autoAt: number | null; // Auto pace: when CONTINUE's countdown began, or null
 };
 
 const initialState: GameState = {
@@ -82,6 +83,7 @@ const initialState: GameState = {
   continue: false,
   continueWait: null,
   cursor: null,
+  autoAt: null,
 };
 
 let nextKey = 1;
@@ -116,11 +118,15 @@ const gameSlice = createSlice({
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));
     },
+    setAutoAt(state, a: PayloadAction<number | null>) {
+      state.autoAt = a.payload;
+    },
     setCursor(state, a: PayloadAction<number | null>) {
       state.cursor = a.payload;
     },
     showContinue(state, a: PayloadAction<{ on: boolean; waiting: { text: string; id: string | null } | null }>) {
       state.continue = a.payload.on;
+      if (!a.payload.on) state.autoAt = null;
       state.continueWait = a.payload.on ? a.payload.waiting : null;
     },
     setOptions(state, a: PayloadAction<Option[]>) {

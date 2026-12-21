@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { setStripElement } from '~/lib/strip';
-import { skip, hearLine } from '~/lib/turn';
+import { skip, hearLine, AUTO_AFTER } from '~/lib/turn';
 import { game } from '~/store/gameSlice';
 import { LineView } from './Lines';
 import { portrait } from '~/lib/rules';
@@ -19,6 +19,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   const think = useAppSelector((s) => s.game.think);
   const cont = useAppSelector((s) => s.game.continue);
   const contWait = useAppSelector((s) => s.game.continueWait);
+  const autoAt = useAppSelector((s) => s.game.autoAt);
   const optionCount = useAppSelector((s) => s.game.options.length);
   const firstFresh = useRef<number | null>(null);
   const store = useAppStore();
@@ -70,6 +71,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
           <p className='choice'>
             {/* Greyed, saying what it waits on; then that fades out and CONTINUE fades in. */}
             <a onClick={(e) => { e.stopPropagation(); skip(); }} aria-disabled={!!contWait}>
+              {!contWait && autoAt != null && <span key={autoAt} className='countdown' style={{ animationDuration: `${AUTO_AFTER}ms` }} />}
               <span key={contWait ? 'wait' : 'go'} className='label'>
                 {contWait ? (
                   <>

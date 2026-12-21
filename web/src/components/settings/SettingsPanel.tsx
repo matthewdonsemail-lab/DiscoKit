@@ -75,9 +75,9 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
           <div className='row'>
             <span className='name'>
               Pace
-              <small>{pace === 'continue' ? 'Each line waits on CONTINUE, like the game.' : 'The lines play straight through.'}</small>
+              <small>{pace === 'continue' ? 'Each line waits on CONTINUE, like the game.' : pace === 'auto' ? 'Each line waits on CONTINUE, then moves on by itself 7 seconds after its voice ends.' : 'The lines play straight through.'}</small>
             </span>
-            <Pick value={pace} options={[['continue', 'Continue'], ['flow', 'Flow']]} onPick={(v) => { dispatch(settings.setPace(v as 'continue' | 'flow')); play('hover'); }} />
+            <Pick value={pace} options={[['continue', 'Continue'], ['auto', 'Auto'], ['flow', 'Flow']]} onPick={(v) => { dispatch(settings.setPace(v)); play('hover'); }} />
           </div>
         </section>
         <section style={{ '--i': 4 } as React.CSSProperties}>

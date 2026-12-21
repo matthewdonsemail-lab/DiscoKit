@@ -2,8 +2,9 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { Volumes } from '~/lib/audio';
 
-// pace: 'continue' waits on CONTINUE after each line, like the game; 'flow' plays straight through.
-export type Pace = 'continue' | 'flow';
+// pace: 'continue' waits on CONTINUE after each line, like the game; 'auto' waits too, but
+// moves on by itself 7 s after the line's voice ends; 'flow' plays straight through.
+export type Pace = 'continue' | 'auto' | 'flow';
 type Settings = { volumes: Volumes; muted: boolean; pace: Pace };
 const DEFAULTS: Settings = { volumes: { master: 0.5, ambience: 0.35, effects: 0.6 }, muted: false, pace: 'continue' };
 
@@ -11,7 +12,8 @@ const DEFAULTS: Settings = { volumes: { master: 0.5, ambience: 0.35, effects: 0.
 export function readSettings(): Settings {
   if (typeof localStorage === 'undefined') return DEFAULTS;
   const volumes = JSON.parse(localStorage.getItem('lifeVolume') ?? 'null') ?? DEFAULTS.volumes;
-  const pace: Pace = localStorage.getItem('lifePace') === 'flow' ? 'flow' : 'continue';
+  const saved = localStorage.getItem('lifePace');
+  const pace: Pace = saved === 'flow' || saved === 'auto' ? saved : 'continue';
   return { volumes: { ...DEFAULTS.volumes, ...volumes }, muted: localStorage.getItem('lifeMuted') === '1', pace };
 }
 const persist = (s: Settings) => {

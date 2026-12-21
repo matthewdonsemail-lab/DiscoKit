@@ -58,6 +58,9 @@ let skipHold: (() => void) | null = null;
 let skipSpeech: (() => void) | null = null;
 let continueShown: ((on: boolean, waitingOn: Waiting | null) => void) | null = null; // set by the turn: shows or hides CONTINUE
 let waitsOnContinue = () => false; // the pace setting, read by the turn
+let autoAfter = (): number | null => null; // Auto pace: move on this long after the voice ends
+let countdown: ((at: number | null) => void) | null = null; // shows CONTINUE's countdown
+export const AUTO_AFTER = 7000;
 let pressed = false;
 let showing = false; // CONTINUE is on screen
 let stepWaits = false; // the step running now waits on CONTINUE
@@ -106,11 +109,29 @@ async function pump() {
     await fn(); // a step may wait (a voice speaking its line)
     const start = performance.now();
     if (!(waits && pressed)) {
+      const auto = waits ? autoAfter() : null;
+      let readySince: number | null = null;
       await new Promise<void>((ok) => {
         skipHold = ok;
         const tick = () => {
           // Options don't wait on the last line: they appear the moment it's shown fully.
           if (reveal[0]?.instant || (!waits && performance.now() - start >= ms)) return ok();
+          // Auto: once the voice has ended and what's next is ready, it counts down and goes on.
+          if (auto != null && showing) {
+            if (waitingOn()) {
+              if (readySince != null) countdown?.(null);
+              readySince = null;
+            } else {
+              if (readySince == null) {
+                readySince = performance.now();
+                countdown?.(readySince);
+              }
+              if (performance.now() - readySince >= auto) {
+                play('continue');
+                return ok();
+              }
+            }
+          }
           setTimeout(tick, 80);
         };
         tick();
@@ -216,7 +237,9 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   if (o?.skill) stripSpin();
   dispatch(game.turnStarted());
   continueShown = (on, waiting) => dispatch(game.showContinue({ on, waiting }));
-  waitsOnContinue = () => store.getState().settings.pace === 'continue';
+  waitsOnContinue = () => store.getState().settings.pace !== 'flow';
+  autoAfter = () => (store.getState().settings.pace === 'auto' ? AUTO_AFTER : null);
+  countdown = (at) => dispatch(game.setAutoAt(at == null ? null : Date.now()));
   setThermal(true); // the painting goes thermal for the turn, and back once it's over
   if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
   setMood('thinking');
