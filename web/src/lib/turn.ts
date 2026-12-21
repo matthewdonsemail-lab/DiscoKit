@@ -195,8 +195,8 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         const on = new Set(ev.speakers.map((x) => x.id));
         dispatch(game.thinkFaces(ev.ranking.map((r) => ({ ...r, on: on.has(r.id) }))));
         dispatch(game.thinkThoughts((ev.thoughts ?? []).map((r) => ({ ...r, on: on.has(r.id) }))));
-        dispatch(game.thinkPhase(`Matched what you said against ${ev.ranking.length} skills and ${(ev.thoughts ?? []).length} thoughts`));
-        // A beat while they're weighed; then the speakers step forward.
+        dispatch(game.thinkPhase(`Chose ${ev.speakers.length} of ${ev.ranking.length} skills for what's going on`));
+        // A beat; then the ones chosen for what's going on step forward.
         setTimeout(() => {
           dispatch(game.thinkLight());
           play('voice', { volume: 0.6 });

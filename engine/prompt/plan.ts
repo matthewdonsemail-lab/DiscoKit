@@ -17,8 +17,10 @@ WHAT HE'S REALLY ASKING: one or two sentences, the question under the question.
 WHAT'S TRUE: the facts that bear on it, from his messages, the thread and the lookups, each with its date or source (names, amounts, places, exact words he used). Only real ones.
 THE ANSWER: the honest, non-obvious answer, said plainly. If he asked something directly, answer it directly.
 WHAT WOULD HELP: one concrete thing he can do, if there is one (who, what, when), or why there isn't one yet.
-THE SPEAKERS: for each speaker named below, one line: the specific point it makes, from its own angle. A speaker that FAILED its check gets the specific wrong take it confidently gives instead.
+WHO SPEAKS: when you're given who could speak, the 2 to 4 you choose, comma-separated, in the order they come in. Choose them from what you've worked out above, not from his words alone.
+THE THOUGHT: when you're given thoughts that could speak, the one that does, or none.
+THE SPEAKERS: for each one speaking, in order, one line: what it notices or gives away, from its own angle, and in brackets the confident wrong take it gives instead if it misfires.
 Keep it under 600 words.`;
 
 // Handed to the writing pass, with the plan under it.
-export const PERFORM_PLAN = `THE PLAN FOR THIS TURN, worked out just now (the lookups are done; what they found is in it). Perform it: each speaker makes the point given to it, in its own voice and manner, with the real details from WHAT'S TRUE. Don't add facts that aren't here or in his messages. The answer must come through clearly; the voices are how it's said, not a replacement for it.`;
+export const PERFORM_PLAN = `THE PLAN FOR THIS TURN, worked out just now (the lookups are done; what they found is in it). Perform it: each speaker makes the point given to it, in the order under WHO SPEAKS, in its own voice and manner, with the real details from WHAT'S TRUE. A speaker that FAILED its check gives the wrong take in brackets instead, confidently. Don't add facts that aren't here or in his messages. The answer must come through clearly; the voices are how it's said, not a replacement for it.`;

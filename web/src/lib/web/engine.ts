@@ -10,6 +10,7 @@ import { planSystem, PERFORM_PLAN } from '../../../../engine/prompt/plan.ts';
 import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
+import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
 import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
 import { ASKS, CRISIS, DIRECT, LOST, ABOUT_ME, NEVER_SAY, EXCLUDE } from '../../../../engine/constants/patterns.ts';
@@ -271,19 +272,49 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
     return out;
   };
   const volition = ranking.find((r) => r.id === 'volition')!;
-  const speakers = (said && CRISIS.test(said)) || input.opening ? [volition] : check ? [ranking.find((r) => r.id === check!.id)!, ...draw().filter((r) => r.id !== check!.id).slice(0, 2)] : draw();
-  const names = speakers.map((s) => s.name);
+  const fixed = !!input.opening || (!!said && CRISIS.test(said));
+  const forced = check ? [ranking.find((r) => r.id === check!.id)!] : [];
+  const drawn = fixed ? [volition] : check ? [forced[0], ...draw().filter((r) => r.id !== check!.id).slice(0, 2)] : draw();
+  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced);
   const cls = clsOf(skills);
-  emit({ type: 'thinking', stage: 'ranked', ranking: ranking.map((r) => ({ id: r.id, name: r.name, cls: cls(r.id), score: +r.score.toFixed(2) })), speakers: speakers.map((s) => ({ id: s.id, name: s.name, cls: cls(s.id) })), thoughts: [] });
 
-  const scenes = await scenesFor(about);
-  const scenesPrompt = scenesForPrompt(scenes);
   const memAt = Date.now();
   const memories = said && !EXCLUDE.test(said) ? await searchMessages(said, 24).catch(() => []) : [];
   timing.push({ label: 'Searching your messages (log)', ms: Date.now() - memAt, detail: `${memories.length} found` });
   emit({ type: 'thinking', stage: 'remembered', count: memories.length });
-
   const asked = !!said && ASKS.test(said);
+  const lost = !!said && LOST.test(said);
+  const lastYours = input.thread.filter((t) => t.who === 'You').slice(-3).map((t) => t.text);
+  const circling = lastYours.length >= 3 && lastYours.every((t) => ABOUT_ME.test(t) && !ASKS.test(t));
+  const thoughtOf = (id: string) => thoughts.find((t) => t.id === id);
+  const cabinetNow = input.cabinet.map((r) => ({ r, t: thoughtOf(r.thoughtId) })).filter((x) => x.t).map(({ r, t }) => (r.state === 'internalized' ? `${t!.name} (internalized, his now): ${t!.solution ?? t!.problem}` : `${t!.name} (internalizing, ${r.turnsLeft} turns left): ${t!.problem}`));
+  const you: Turn | null = said ? { who: 'You', text: said, check, at: new Date().toISOString() } : null;
+
+  // Think first: what's going on, what's true, the answer. Then, from that, who speaks.
+  let speakers = drawn;
+  let plan: string | null = null;
+  if (said && !input.opening) {
+    emit({ type: 'thinking', stage: 'planning' });
+    const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, []);
+    const think: ChatMessage[] = [
+      { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
+      ...threadMessages(input.thread.slice(-40)),
+      { role: 'user', content: said },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', castText, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+    ];
+    const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
+    plan = t.text || null;
+    const chose = plan && !fixed ? parseCast(plan, candidates, forced, []) : null;
+    if (chose) speakers = chose.speakers;
+  }
+  const names = speakers.map((s) => s.name);
+  emit({ type: 'thinking', stage: 'ranked', ranking: ranking.map((r) => ({ id: r.id, name: r.name, cls: cls(r.id), score: +r.score.toFixed(2) })), speakers: speakers.map((s) => ({ id: s.id, name: s.name, cls: cls(s.id) })), thoughts: [] });
+
+  // Scenes from the game like this moment, matched on what the plan worked out it's about.
+  const reading = plan ? `${sectionOf(plan, "WHAT HE'S REALLY ASKING")} ${sectionOf(plan, 'THE ANSWER')}`.trim() : '';
+  const scenes = await scenesFor(reading || about);
+  const scenesPrompt = scenesForPrompt(scenes);
+
   const spoke = input.thread.filter((t) => t.who !== 'You' && t.who !== 'Thought');
   const { phrases, tics } = overused(spoke.slice(-40).map((t) => t.text));
   const ownLately = names.map((n) => { const m = spoke.filter((t) => t.who === n).slice(-3).map((t) => `  · ${t.text.slice(0, 220)}`); return m.length ? `${n} lately:\n${m.join('\n')}` : ''; }).filter(Boolean);
@@ -291,11 +322,6 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const shape = pickOne(direct ? [SHAPE_DIRECT] : names.length > 1 ? SHAPES_MANY : SHAPES_ONE);
   const stakes = 0.4;
   const passives = passiveChecks(speakers, check, stakes, levelOf);
-  const lost = !!said && LOST.test(said);
-  const lastYours = input.thread.filter((t) => t.who === 'You').slice(-3).map((t) => t.text);
-  const circling = lastYours.length >= 3 && lastYours.every((t) => ABOUT_ME.test(t) && !ASKS.test(t));
-  const thoughtOf = (id: string) => thoughts.find((t) => t.id === id);
-  const cabinetNow = input.cabinet.map((r) => ({ r, t: thoughtOf(r.thoughtId) })).filter((x) => x.t).map(({ r, t }) => (r.state === 'internalized' ? `${t!.name} (internalized, his now): ${t!.solution ?? t!.problem}` : `${t!.name} (internalizing, ${r.turnsLeft} turns left): ${t!.problem}`));
   const brief = turnBrief({
     opening: !!input.opening, names, lately, check, message: said, ranking, speakers, cards, passives, levelOf, meaning: null,
     thinking: null, thinkingEvidence: [], stakes, lost, circling, direct, shape, ownLately, phrases, tics,
@@ -306,27 +332,12 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const messages: ChatMessage[] = [{ role: 'system', content: prefix.text }, ...recentHistory(input.thread)];
   if (said) messages.push({ role: 'user', content: said });
   messages.push({ role: 'system', content: brief });
-  const you: Turn | null = said ? { who: 'You', text: said, check, at: new Date().toISOString() } : null;
-
-  // Think, then write.
-  let plan: string | null = null;
-  if (said && !input.opening) {
-    emit({ type: 'thinking', stage: 'planning' });
-    const think: ChatMessage[] = [
-      { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
-      ...threadMessages(input.thread.slice(-40)),
-      { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', `This turn's speakers, in order: ${speakers.map((sp) => `\n- ${sp.name} (${cards[sp.id]?.ability ?? 'a skill'}): ${passives.get(sp.id)!.success ? 'passed its check' : 'FAILED its check'}`).join('')}`, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : '', scenesPrompt ? `${scenesPrompt}\nUnder THE SPEAKERS, plan who notices what and in what order the way these scenes unfold.` : ''].filter(Boolean).join('\n\n') },
-    ];
-    const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
-    plan = t.text || null;
-    if (plan) {
-      const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
-      const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((s) => `- ${s.title}${s.situation ? `: ${s.situation}` : ''} (${sceneOutline(s)})`).join('\n')}` : plan;
-      emit({ type: 'plan', text: shown, who: planWho });
-      if (you) Object.assign(you, { plan: shown, planWho });
-      messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
-    }
+  if (plan) {
+    const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
+    const shown = scenes.length ? `${plan}\nSCENES FROM THE GAME:\n${scenes.map((x) => `- ${x.title}${x.situation ? `: ${x.situation}` : ''} (${sceneOutline(x)})`).join('\n')}` : plan;
+    emit({ type: 'plan', text: shown, who: planWho });
+    if (you) Object.assign(you, { plan: shown, planWho });
+    messages.push({ role: 'system', content: `${PERFORM_PLAN}\n\n${plan}` });
   }
 
   emit({ type: 'thinking', stage: 'writing' });
