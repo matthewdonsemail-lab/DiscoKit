@@ -180,6 +180,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   let voices = 0;
   let noCredits = false;
   let speakers: { id: string; name: string; cls: string }[] = [];
+  let shownCalls = 0; // lookups already shown in the thinking tree
 
   const handle = (ev: Event) => {
     // The server found no log after all (signed out meanwhile): ask again.
@@ -244,7 +245,12 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
     }
     if (ev.type === 'context') return void dispatch(game.setContext(ev.context));
     // Where the time went: folded at the very end of the turn, after its last line.
-    if (ev.type === 'plan') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'plan', text: ev.text, who: ev.who ?? [] } })); }, 0);
+    if (ev.type === 'plan') {
+      // The lookups made while thinking go inside the thinking tree, as its first branch.
+      const calls = (store.getState().game.think?.tools ?? []).map((c) => ({ ...c }));
+      shownCalls = calls.length;
+      return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'plan', text: ev.text, who: ev.who ?? [], calls } })); }, 0);
+    }
     if (ev.type === 'timing') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'timing', total: ev.total, steps: ev.steps } })); }, 0);
     if (ev.type === 'check') {
       const c = ev.check;
@@ -266,7 +272,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       const i = voices++;
       // What was looked up goes into the turn once, just before its first line.
       const looked = store.getState().game.think?.tools ?? [];
-      if (i === 0 && looked.length) dispatch(game.addLine({ line: { kind: 'context', calls: looked.map((c) => ({ ...c })) } }));
+      if (i === 0 && looked.length > shownCalls) dispatch(game.addLine({ line: { kind: 'context', calls: looked.slice(shownCalls).map((c) => ({ ...c })) } })); // only ones the plan's tree didn't show
       enqueue(async () => {
         keysOff();
         const cut = new Promise<'cut'>((ok) => (skipSpeech = () => ok('cut')));
@@ -287,12 +293,15 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.thinkSpoke());
         dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url && url !== 'cut' ? url : null } }));
         lineKeys[i] = store.getState().game.lines.at(-1)!.key;
+        // The line is up: the status says who has the floor, not who was clearing their throat.
+        stage([{ text: v.skill, cls: v.cls }, { text: ' has the floor.' }], null);
         lineShown();
         play('voice');
         play('line', { delay: 0.12 });
-        // Its passive check, heard like the game's: an accent if it passes, a tsk if not.
-        if (!rolled && /: Success/.test(v.check)) play('passivePass', { delay: 0.05 });
-        if (!rolled && /: Failure/.test(v.check)) play('passiveFail', { delay: 0.05 });
+        // Its passive check, heard like the game's: an accent if it passes, a tsk if not,
+        // with the game's success or failure sting under it, a little softer than a check you rolled.
+        if (!rolled && /: Success/.test(v.check)) { play('success', { volume: 0.6 }); play('passivePass', { delay: 0.05 }); }
+        if (!rolled && /: Failure/.test(v.check)) { play('failure', { volume: 0.6 }); play('passiveFail', { delay: 0.05 }); }
         playSkill(v.skill); // the skill's own sound from the game, where it has one
         if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
         else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it

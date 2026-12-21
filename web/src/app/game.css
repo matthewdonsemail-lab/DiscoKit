@@ -318,11 +318,16 @@
 .game details.ptree li > details > summary { color: #6d685d; }
 .game details.ptree li > details[open] > summary { color: #a39d8e; }
 .game details.ptree li > details > ul { padding-bottom: 4px; }
-.game details.ptree .leaf span { display: block; text-transform: none; letter-spacing: .2px; font: 400 11pt/1.4 var(--spectral); color: #9a9484; }
+.game details.ptree .leaf > span { display: block; text-transform: none; letter-spacing: .2px; font: 400 11pt/1.4 var(--spectral); color: #9a9484; }
 .game details.ptree details.answer > summary { color: #b08a55; }
-.game details.ptree details.answer .leaf span { color: #d3ccb8; }
+.game details.ptree details.answer .leaf > span { color: #d3ccb8; }
+.game details.ptree .leaf.call > details > summary { text-transform: none; letter-spacing: .2px; font: italic 400 11pt/1.4 var(--spectral); color: #8b8576; }
+.game details.ptree .leaf.call > details > summary::before { content: '✓ '; font-style: normal; color: #6cc6ce; }
+.game details.ptree .leaf.call > details[open] > summary { color: #c9c2b2; }
+.game details.ptree .leaf.call .cmd { margin: 4px 0 0 4px; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; word-break: break-word; text-transform: none; }
+.game details.ptree .leaf.call .out { max-height: 220px; overflow: auto; margin: 4px 0 6px 4px; padding: 8px 10px; background: rgba(0,0,0,.35); border-left: 2px solid #3a352f; white-space: pre-wrap; font: 400 9pt/1.45 var(--geologica); color: #6d685d; text-transform: none; letter-spacing: 0; }
 .game details.ptree .leaf.who { display: flex; gap: 9px; align-items: flex-start; }
-.game details.ptree .leaf.who img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
+.game details.ptree .leaf.who > img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
 .game details.ptree .leaf.who b { font: 500 8.5pt var(--geologica); letter-spacing: 1.3px; margin-right: 3px; }
 
 /* Links in the lines: the red of a red check. People: their picture inline, before the name. */

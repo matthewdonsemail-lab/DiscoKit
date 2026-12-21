@@ -11,6 +11,8 @@ import { ATTR_COLOR } from '~/lib/rules';
 
 export default function ThinkBlock() {
   const think = useAppSelector((s) => s.game.think);
+  // While CONTINUE waits on you, there's nothing to report: you're reading.
+  const waiting = useAppSelector((s) => s.game.continue);
   const [since, setSince] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const busy = !!think;
@@ -30,7 +32,7 @@ export default function ThinkBlock() {
     return () => clearInterval(t);
   }, [busy]);
 
-  if (!think) return null;
+  if (!think || waiting) return null;
   const cls = `think${think.writing ? ' writing' : ''}${think.voicing ? ' voicing' : ''}`;
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   return (

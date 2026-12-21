@@ -1,4 +1,5 @@
 'use client';
+import type { ToolCall } from '~/store/gameSlice';
 import { ATTR_COLOR, portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
 import RichText from './RichText';
@@ -48,7 +49,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
         ))}
       </details>
     );
-  if (line.kind === 'plan') return <PlanTree text={line.text} who={line.who ?? []} className={`line ptree${fresh}`} style={style} />;
+  if (line.kind === 'plan') return <PlanTree text={line.text} who={line.who ?? []} calls={line.calls ?? []} className={`line ptree${fresh}`} style={style} />;
   if (line.kind === 'timing') return <TimingTree total={line.total} steps={line.steps} className={`line ptree ttree${fresh}`} style={style} />;
   if (line.kind === 'note') return <p className={`line note${fresh}`} style={style}>{line.text}</p>;
   return (
@@ -60,7 +61,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
 
 // The thinking behind a turn as a trace: a tree of folders, each heading a branch that opens
 // and closes, its points the leaves, all joined by lines.
-function PlanTree({ text, who, className, style }: { text: string; who: { id: string; name: string; cls: string }[]; className: string; style?: React.CSSProperties }) {
+function PlanTree({ text, who, calls, className, style }: { text: string; who: { id: string; name: string; cls: string }[]; calls: ToolCall[]; className: string; style?: React.CSSProperties }) {
   const parts: { head: string; rows: string[] }[] = [];
   for (const raw of text.replace(/\*\*/g, '').split('\n')) {
     const m = raw.match(/^\s*#*\s*([A-Z][A-Z' ]{3,40}):\s*(.*)$/);
@@ -86,6 +87,24 @@ function PlanTree({ text, who, className, style }: { text: string; who: { id: st
     <details className={className} style={style}>
       <summary><span className='tw' />The thinking behind this turn</summary>
       <ul>
+        {calls.length > 0 && (
+          <li>
+            <details className='lookups'>
+              <summary><span className='tw' />what it looked up<span className='count'>{calls.length}</span></summary>
+              <ul>
+                {calls.map((c) => (
+                  <li key={c.id} className='leaf call'>
+                    <details>
+                      <summary><span className='tw' />{c.doing || c.what}</summary>
+                      <p className='cmd'>{c.what}</p>
+                      {c.result && <p className='out'>{c.result}{(c.size ?? 0) > c.result.length ? '\n…' : ''}</p>}
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        )}
         {parts.map((p, i) => (
           <li key={i}>
             <details open className={p.head === 'THE ANSWER' ? 'answer' : undefined}>
