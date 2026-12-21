@@ -6,7 +6,7 @@ export { overused } from './repetition.ts';
 export { settledForPrompt, updateSettled, emptySettled, type Settled, type SettledItem } from './settled.ts';
 export { runsForPrompt, runText, type Run } from './runs.ts';
 export { scenesShown, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, linkedConvs, ledgerActive, type LedgerEntry, type LedgerBeat } from './ledger.ts';
-export { shortlist, castAsk, parseCast, sectionOf, type CastChoice } from './cast.ts';
+export { recentVoices, shortlist, castAsk, parseCast, sectionOf, type CastChoice } from './cast.ts';
 export { scenesForPrompt, sceneOutline, sceneText, type Scene, type SceneLine } from './scenes.ts';
 export { STYLE } from './style.ts';
 export { TOOLS_TEXT } from './toolsText.ts';

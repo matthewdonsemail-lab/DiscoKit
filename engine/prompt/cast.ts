@@ -10,26 +10,46 @@ export interface CastChoice {
   thought: Thought | null;
 }
 
-// The closest six, the drawn ones and any that must speak, up to nine, closest first.
-export function shortlist(ranking: SkillRank[], drawn: SkillRank[], forced: SkillRank[] = [], n = 9): SkillRank[] {
+// How many lines each skill has said lately (its id -> count), from the thread's last lines.
+export function recentVoices(turns: { who: string; id?: string | null }[], lines = 24): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of turns.filter((x) => x.who !== 'You' && x.who !== 'Thought' && x.id && !x.id.startsWith('thought:')).slice(-lines)) out.set(t.id!, (out.get(t.id!) ?? 0) + 1);
+  return out;
+}
+
+// The shortlist, up to ten: any that must speak; the three closest; three more, scored down
+// for every line they've said lately, so the same few don't win every turn; two that haven't
+// spoken at all lately, the ones that fit best of those, so every voice gets heard; the drawn.
+export function shortlist(ranking: SkillRank[], drawn: SkillRank[], forced: SkillRank[] = [], recent: Map<string, number> = new Map(), n = 10): SkillRank[] {
   const seen = new Set<string>();
   const out: SkillRank[] = [];
-  for (const r of [...forced, ...ranking.slice(0, 6), ...drawn]) {
-    if (!r || seen.has(r.id) || out.length >= n) continue;
+  const add = (r?: SkillRank) => {
+    if (!r || seen.has(r.id) || out.length >= n) return;
     seen.add(r.id);
     out.push(r);
-  }
+  };
+  forced.forEach(add);
+  // The three closest stay, whoever they are; then the next closest, scored down gently for
+  // each line lately; then two that haven't spoken; then the drawn ones.
+  ranking.slice(0, 3).forEach(add);
+  const fresh = ranking.filter((r) => !recent.get(r.id) && !seen.has(r.id)).slice(0, 2);
+  const close = ranking.slice(3).sort((a, b) => b.score * 0.75 ** (recent.get(b.id) ?? 0) - a.score * 0.75 ** (recent.get(a.id) ?? 0));
+  close.slice(0, 3).forEach(add);
+  fresh.forEach(add);
+  drawn.forEach(add);
+  close.slice(3).forEach(add);
   return out;
 }
 
 // What the thinking pass is asked: who could speak, who must, and the thoughts that could.
-export function castAsk(candidates: SkillRank[], cards: SkillCards | null | undefined, forced: SkillRank[], thoughts: Thought[]): string {
-  const skills = candidates.map((c) => `- ${c.name}${cards?.[c.id]?.ability ? ` (${cards[c.id].ability})` : ''}`).join('\n');
+export function castAsk(candidates: SkillRank[], cards: SkillCards | null | undefined, forced: SkillRank[], thoughts: Thought[], recent: Map<string, number> = new Map()): string {
+  const lately = (id: string) => { const k = recent.get(id) ?? 0; return k ? ` [${k} ${k === 1 ? 'line' : 'lines'} lately]` : ' [hasn\'t spoken lately]'; };
+  const skills = candidates.map((c) => `- ${c.name}${cards?.[c.id]?.ability ? ` (${cards[c.id].ability})` : ''}${lately(c.id)}`).join('\n');
   const must = forced.length ? `\n${forced.map((f) => f.name).join(' and ')} speaks first: he just rolled it.` : '';
   const thoughtList = thoughts.length
     ? `\n\nTHOUGHTS that could speak after the skills (his Thought Cabinet's, and ones he might pick up):\n${thoughts.map((t) => `- ${t.name}: ${t.problem}`).join('\n')}\nUnder THE THOUGHT, name one only if it truly bears on this moment (most turns it's none); otherwise write none.`
     : '';
-  return `WHO COULD SPEAK this turn. Choose once you've worked out what's going on, not from his words alone:\n${skills}${must}\nUnder WHO SPEAKS, name 2 to 4 of them, comma-separated, in the order they come in: the one who'd notice first, then who answers it. Pick the ones this moment actually calls for.${thoughtList}`;
+  return `WHO COULD SPEAK this turn. Choose once you've worked out what's going on, not from his words alone:\n${skills}${must}\nUnder WHO SPEAKS, name 2 to 4 of them, comma-separated, in the order they come in: the one who'd notice first, then who answers it. Pick the ones this moment actually calls for, and keep the cast moving: at least one that hasn't spoken lately, and at most two of the ones that have said the most. The body and the street have voices too (Half Light, Shivers, Pain Threshold, Physical Instrument, Endurance, Electrochemistry, Hand/Eye Coordination, Reaction Speed): when one of them is on the list and has an angle, let it in.${thoughtList}`;
 }
 
 // The text under one of the plan's headings, up to the next heading.

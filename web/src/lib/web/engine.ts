@@ -10,7 +10,7 @@ import { planSystem, PERFORM_PLAN } from '../../../../engine/prompt/plan.ts';
 import { overused } from '../../../../engine/prompt/repetition.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
-import { shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
+import { recentVoices, shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
 import { runsForPrompt, runText, type Run } from '../../../../engine/prompt/runs.ts';
 import { emptySettled, settledForPrompt, updateSettled, type Settled } from '../../../../engine/prompt/settled.ts';
 import { beatOf, fullScenes, ledgerForPlan, scenesShown, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
@@ -301,7 +301,8 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const fixed = !!input.opening || (!!said && CRISIS.test(said));
   const forced = check ? [ranking.find((r) => r.id === check!.id)!] : [];
   const drawn = fixed ? [volition] : check ? [forced[0], ...draw().filter((r) => r.id !== check!.id).slice(0, 2)] : draw();
-  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced);
+  const recent = recentVoices(input.thread);
+  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced, recent);
   const cls = clsOf(skills);
 
   const memAt = Date.now();
@@ -322,7 +323,7 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const runsPrompt = said && !input.opening ? runsForPrompt(await runsFor(about)) : '';
   if (said && !input.opening) {
     emit({ type: 'thinking', stage: 'planning' });
-    const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, []);
+    const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, [], recent);
     const think: ChatMessage[] = [
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
       ...threadMessages(input.thread.slice(-40)),

@@ -7,7 +7,7 @@ import { ASKS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.t
 import { SHAPES_MANY, SHAPES_ONE, SHAPE_DIRECT } from '../../constants/shapes.ts';
 import { COMPACT_AT } from '../../constants/context.ts';
 import { onRateWait } from '../../subq/index.ts';
-import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled } from '../../prompt/index.ts';
+import { turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, recentVoices, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled } from '../../prompt/index.ts';
 import { pairsFor, conversationText } from '../../cast/index.ts';
 import { latest, memoriesFor } from '../../life/index.ts';
 import { pickOne } from '../../utils/random.ts';
@@ -96,7 +96,8 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const fixed = opening || (!!said && CRISIS.test(said));
   const forced = check ? [ranking.find((r) => r.id === check!.id)!] : [];
   const drawn = chooseSpeakers(ranking, me, { message: said, opening, check });
-  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced);
+  const spokeLately = recentVoices(thread.turns);
+  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced, spokeLately);
   const thoughtOptions = thoughtRanking
     .filter((r) => r.weight > 0 && r.score > 0.3)
     .sort((a, b) => b.score * 0.25 ** b.recent * b.weight - a.score * 0.25 ** a.recent * a.weight)
@@ -110,7 +111,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   if (said && !opening) {
     const cast = fixed
       ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.`
-      : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t));
+      : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t), spokeLately);
     plan = await thinkItThrough(ctx, { thread: threadNow, message: said, memories, cabinetNow: cabinetLines, cast, ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, settled: settledForPrompt(thread.settled), lost, circling, asked }, emit, timing);
     if (plan) console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
     const chose = plan && !fixed ? parseCast(plan, candidates, forced, thoughtOptions.map((r) => r.t)) : null;
