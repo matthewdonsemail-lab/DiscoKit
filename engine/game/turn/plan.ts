@@ -4,7 +4,8 @@
 // takes. Every lookup happens here. Then the writing pass performs that plan (write.ts).
 import { readFileSync } from 'node:fs';
 import { savantWithTools } from '../../subq/index.ts';
-import { PLAN_SYSTEM } from '../../prompt/plan.ts';
+import { planSystem } from '../../prompt/plan.ts';
+import { TOOLS_TEXT } from '../../prompt/toolsText.ts';
 import { REPO_FILES } from '../../constants/files.ts';
 import { latest } from '../../life/index.ts';
 import { threadMessages } from '../history.ts';
@@ -29,7 +30,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   const cards = ctx.init().cards;
   return [
-    { role: 'system', content: PLAN_SYSTEM },
+    { role: 'system', content: planSystem(TOOLS_TEXT) },
     ...(notes ? [{ role: 'system' as const, content: `His notes (what's been kept about him):\n${notes}` }] : []),
     ...(thread.summary ? [{ role: 'system' as const, content: `The thread so far, compacted:\n${thread.summary}` }] : []),
     ...threadMessages(thread.turns.slice(thread.summaryUpTo + 1).slice(-40)),

@@ -8,9 +8,13 @@ import { resolve } from 'node:path';
 // Pages. No server: the route handlers (route.ts) are left out, and the page answers its own
 // /api calls (src/lib/demo/api.ts). Images go as they are (pre-converted to WebP).
 const demo = process.env.DISCOKIT_DEMO === '1';
+// The web version (DISCOKIT_WEB=1): the same static export, playing for real once you sign in
+// with log (src/lib/web/), with Cloudflare Functions (functions/) for the sign-in and relays.
+const web = process.env.DISCOKIT_WEB === '1';
+const staticSite = demo || web;
 
 const nextConfig: NextConfig = {
-  ...(demo ? { output: 'export' as const, pageExtensions: ['tsx'], env: { NEXT_PUBLIC_DISCOKIT_DEMO: '1' } } : {}),
+  ...(staticSite ? { output: 'export' as const, pageExtensions: ['tsx'], env: web ? { NEXT_PUBLIC_DISCOKIT_WEB: '1' } : { NEXT_PUBLIC_DISCOKIT_DEMO: '1' } } : {}),
   // The local models (transformers.js, onnxruntime) and the MCP client run as plain Node
   // packages on the server, not bundled.
   serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk'],
@@ -35,7 +39,7 @@ const nextConfig: NextConfig = {
   },
   // Images through Next's optimizer: the skill cards (PNG, ~230 KB each) go out as WebP or
   // AVIF at the size they're shown, a few tens of KB.
-  images: demo ? { unoptimized: true } : { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
+  images: staticSite ? { unoptimized: true } : { formats: ['image/avif', 'image/webp'], qualities: [75, 90] },
 };
 
 export default nextConfig;

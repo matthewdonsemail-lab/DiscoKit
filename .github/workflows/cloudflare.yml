@@ -1,5 +1,6 @@
-# The DiscoKit page (site/) on Cloudflare Pages (project discokit, discokit.pages.dev):
-# deployed whenever site/ changes on main, the way log's site deploys. Needs the repo secret
+# DiscoKit on Cloudflare Pages (project discokit, discokit.pages.dev): the site (site/, built
+# by scripts/buildSite.ts) and its Functions (functions/: Sign in with log, the relays to log
+# and SubQ), deployed whenever either changes on main, the way log's site deploys. Needs the repo secret
 # CLOUDFLARE_API_KEY (a Cloudflare API token that can edit Pages) and the repo variable
 # CLOUDFLARE_ACCOUNT_ID.
 name: Cloudflare Pages
@@ -7,7 +8,7 @@ name: Cloudflare Pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/cloudflare.yml']
+    paths: ['site/**', 'functions/**', '.github/workflows/cloudflare.yml']
   workflow_dispatch:
 
 permissions:

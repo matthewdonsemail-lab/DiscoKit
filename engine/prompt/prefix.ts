@@ -3,9 +3,7 @@
 // the player's life, the tools and the reply format.
 import { PLAYER } from '../config/player.ts';
 import { STYLE } from './style.ts';
-import { TOOLS_TEXT } from './toolsText.ts';
 import { DIFFICULTY } from '../constants/checks.ts';
-import { gatherLife } from '../life/chunks.ts';
 import type { Cast, SkillCard, SkillCards, Thought } from '../types/index.ts';
 
 export interface Prefix {
@@ -53,8 +51,9 @@ ${[...byConv].map(([c, ls]) => `# ${c}\n${ls.map((t) => `- ${t}`).join('\n')}`).
     .join('\n\n');
 }
 
-export function buildPrefix(cast: Cast, thoughts: Thought[] = [], beats: string[] = [], cards: SkillCards = {}): Prefix {
-  const life = gatherLife(cast);
+// life: the player's conversations, oldest first (on a computer, gathered from log.db; on the
+// web, none up front). toolsText: what the writer is told about the tools it has there.
+export function buildPrefix(cast: Cast, thoughts: Thought[] = [], beats: string[] = [], cards: SkillCards = {}, { life = [], toolsText }: { life?: string[]; toolsText: string }): Prefix {
   const text = `This is Disco Elysium, and the player is ${PLAYER}. The 24 skills are the voices inside his head, and the game is his own life.
 
 ${STYLE}
@@ -76,7 +75,7 @@ ${thoughtsText(thoughts)}
 ${PLAYER.toUpperCase()}'S LIFE: ${life.length} conversations of his from Discord, X, Instagram and Telegram, oldest first. "${PLAYER}:" lines are him.
 ${life.join('\n')}
 
-${TOOLS_TEXT}
+${toolsText}
 FORMAT
 Each turn you're told which skills speak and in what order. Write their lines as those skills, each the way its own lines above speak, talking to ${PLAYER} as "you", usually 2 to 6 sentences each (a one-liner now and then for contrast), and at least one of them goes deep: develops the thought with specifics from his messages and this thread, the way the game's skills hold forth. They hear each other. Then write ${PLAYER}'s next options: 2 or 3 plain things he might say, in his own way of talking from his messages, (one of them may be the daft, overconfident thing the game always offers), and 1 or 2 skill checks, each an action with a skill and a difficulty (${DIFFICULTY.map(([d]) => d).join(', ')}), "red": true only for a one-shot move.
 Never invent facts about his life that aren't in his messages. Never tell him to kill himself or that he'd be better off dead.

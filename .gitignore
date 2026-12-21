@@ -40,6 +40,7 @@ web/next-env.d.ts
 
 # Your API keys: never committed (copy .env.example to .env.local)
 .env.local
+.dev.vars
 .env*.local
 
 # The writer's own workspace (notes it keeps about you between turns): never committed

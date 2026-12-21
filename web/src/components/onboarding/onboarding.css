@@ -103,3 +103,13 @@
 
 /* The demo build's corner slab. */
 .ob-slab.ob-demo { position: fixed; z-index: 70; right: 18px; bottom: 16px; padding: 8px 20px 7px; font-size: 8.5pt; letter-spacing: 2px; color: #e9e4d8; }
+
+/* The web version's setup on the ready card: your SubQ key and your name. */
+.ob-setup { display: grid; gap: 14px; }
+.ob-setup label { display: grid; gap: 6px; }
+.ob-setup label span { font: 600 9.5pt var(--font-geologica), sans-serif; letter-spacing: 2.5px; text-transform: uppercase; color: #d8431c; }
+.ob-setup input { background: #14110f; border: 1px solid #3a352f; color: #e9e7e1; padding: 10px 12px; font: 400 12pt var(--font-geologica), sans-serif; outline: none; }
+.ob-setup input:focus { border-color: #d8431c; }
+.ob-setup .ob-hint { margin: 0; }
+.ob-setup .ob-primary { justify-self: start; }
+.ob-setup .ob-primary:disabled { opacity: .4; cursor: default; transform: none; }

@@ -8,7 +8,7 @@ It's built on top of **[log](https://log.listeningkit.com)** (log.listeningkit),
 
 ![DiscoKit's way in: the logo over the skills' cards, Sign in with log](docs/screenshots/onboarding/home.png)
 
-**[Play the demo: discokit.pages.dev →](https://discokit.pages.dev)** The real app in your browser, playing a made-up player's life: sign in, the shots, the tour, then type anything and a scripted turn plays out. No keys, no log. (`npm run build:demo` builds it into `site/`; CI deploys it.)
+**[Play it on the web: discokit.pages.dev →](https://discokit.pages.dev)** Sign in with log and it reads your own messages (through log, from your log workspace), with SubQ Savant on your own SubQ API key (kept in your browser). Not signed in, "Look around first" plays a made-up player's life. Built by `npm run build:site` into `site/`; `functions/` does the sign-in and relays; CI deploys both.
 
 ![DiscoKit: the painting on the left, the voices on the right](docs/screenshots/explained/game.jpg)
 

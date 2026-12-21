@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["engine", "scripts", "vite.config.ts"]
+  "include": ["engine", "scripts", "functions", "vite.config.ts"]
 }

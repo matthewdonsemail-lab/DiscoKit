@@ -7,36 +7,10 @@ import { COMPACT_AT, KEEP_TURNS, WINDOW } from '../constants/context.ts';
 import { tokensOf } from '../utils/text.ts';
 import { prefixOf } from './prefix.ts';
 import type { GameContext } from './context.ts';
-import type { ChatMessage, ContextInfo, Thread, Turn } from '../types/index.ts';
+import type { ContextInfo, Thread } from '../types/index.ts';
 
-// Earlier turns as plain lines, so the reply format comes from the instruction, not from copying history.
-export function threadMessages(turns: Turn[]): ChatMessage[] {
-  const out: (ChatMessage | { role: 'assistant'; lines: { skill: string; text: string }[] })[] = [];
-  for (const t of turns) {
-    if (t.who === 'You') {
-      const c = t.check && typeof t.check === 'object' ? ` [${t.check.skill} check, ${t.check.difficulty} ${t.check.target}: rolled ${t.check.total}, ${t.check.success ? 'success' : 'failure'}]` : '';
-      out.push({ role: 'user', content: t.text + c });
-    } else {
-      const line = { skill: t.who, text: t.text };
-      const last = out.at(-1);
-      if (last && 'lines' in last) last.lines.push(line);
-      else out.push({ role: 'assistant', lines: [line] });
-    }
-  }
-  return out.map((m) => ('lines' in m ? { role: 'assistant', content: m.lines.map((l) => `${l.skill.toUpperCase()} — ${l.text}`).join('\n') } : m));
-}
-
-// The thread for SubQ: its last 30 exchanges word for word; before those, only what the player
-// said, briefly, so the old lines' habits stop being copied into the new ones.
-export function recentHistory(turns: Turn[]): ChatMessage[] {
-  const yours = turns.map((t, i) => (t.who === 'You' ? i : -1)).filter((i) => i >= 0);
-  const cut = yours.length > 30 ? yours[yours.length - 30] : 0;
-  const older = turns.slice(0, cut).filter((t) => t.who === 'You').map((t) => `- ${t.text.slice(0, 200)}`);
-  return [
-    ...(older.length ? [{ role: 'system' as const, content: `Earlier in this thread ${PLAYER} said (the skills' answers left out on purpose, so as not to repeat them):\n${older.join('\n')}` }] : []),
-    ...threadMessages(turns.slice(cut)),
-  ];
-}
+export { threadMessages, recentHistory } from '../prompt/history.ts';
+import { recentHistory } from '../prompt/history.ts';
 
 // What goes to SubQ each turn, in tokens: the fixed context, the thread's summary (if it
 // was compacted) and its turns since; against where compaction kicks in and the window.

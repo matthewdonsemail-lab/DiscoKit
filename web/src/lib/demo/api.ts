@@ -161,7 +161,7 @@ export function demoSignIn(): void {
   location.assign('/?log=signedIn');
 }
 
-async function answer(path: string, method: string, f: typeof fetch): Promise<Response> {
+export async function demoAnswer(path: string, method: string, f: typeof fetch): Promise<Response> {
   const route = path.split('?')[0];
   if (route === '/api/session') return json({ id: 1, startedAt: START, turns: savedTurns(), options: OPTIONS, cabinet: cabinetEntry(await loadThoughts(f)), summary: null, summaryUpTo: -1 });
   if (route === '/api/turn') return method === 'POST' ? turnStream(f) : json(null);
@@ -199,7 +199,7 @@ export function installDemoApi(): void {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     const { pathname, search, origin } = new URL(url, location.href);
-    if (origin === location.origin && pathname.startsWith('/api/')) return answer(pathname + search, (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase(), real);
+    if (origin === location.origin && pathname.startsWith('/api/')) return demoAnswer(pathname + search, (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase(), real);
     return real(input, init);
   };
 }

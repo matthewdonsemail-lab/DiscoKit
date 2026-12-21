@@ -1,9 +1,12 @@
-// The demo build for Cloudflare Pages (discokit.pages.dev): the real web app, exported as
-// static files (DISCOKIT_DEMO=1: no server, the page answers its own /api calls with a
-// made-up player's life), plus the game art it reads, re-encoded as WebP (the names kept,
-// so the code needn't change). Writes site/, which CI deploys.
+// The site on Cloudflare Pages (discokit.pages.dev): the real web app, exported as static files,
+// plus the game art and data it reads (art re-encoded as WebP under the same names).
+//   web (default, DISCOKIT_WEB=1): signed in with log, the real game, played in the browser on
+//     the player's own SubQ key, reading their messages through log; Cloudflare Functions
+//     (functions/) do the sign-in and relay. Not signed in, the demo.
+//   demo (DISCOKIT_SITE=demo): only the demo, a made-up player's life.
+// Writes site/, which CI deploys (with functions/).
 //
-//   node scripts/buildDemo.ts
+//   node scripts/buildSite.ts
 //
 // Never copies anything personal: no life.db, no pairs.json (it quotes your messages), no
 // .env.local; only the game's own art and thoughts.json.
@@ -17,13 +20,14 @@ const web = resolve(repo, 'web');
 const out = resolve(web, 'out');
 const site = resolve(repo, 'site');
 const URL = process.env.DISCOKIT_URL ?? 'https://discokit.pages.dev';
+const MODE = process.env.DISCOKIT_SITE === 'demo' ? 'demo' : 'web';
 
 type Sharp = (input: string) => { webp(o: { quality: number; alphaQuality?: number }): { toFile(path: string): Promise<unknown> }; resize(o: { width: number; withoutEnlargement: boolean }): { webp(o: { quality: number; alphaQuality?: number }): { toFile(path: string): Promise<unknown> } } };
 const sharp = createRequire(resolve(web, 'package.json'))('sharp') as Sharp;
 
 // 1. The static export.
 rmSync(out, { recursive: true, force: true });
-execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: web, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, DISCOKIT_DEMO: '1', DISCOKIT_URL: URL } });
+execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: web, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, ...(MODE === 'web' ? { DISCOKIT_WEB: '1' } : { DISCOKIT_DEMO: '1' }), DISCOKIT_URL: URL } });
 
 // 2. Into site/, fresh.
 rmSync(site, { recursive: true, force: true });
@@ -52,6 +56,20 @@ await copy(resolve(repo, 'skill-editor/src/content'), join(site, 'assets/editor'
 if (existsSync(join(game, 'data/thoughts.json'))) {
   await copy(join(game, 'data'), join(site, 'assets/data'), { maxWidth: 800, only: (n) => n === 'thoughts.json' || IMAGE.has(extname(n).toLowerCase()) });
 } else console.warn('discoelysiumgame/data/thoughts.json is missing: the demo cabinet will be empty');
+// What the browser's engine reads (web/src/lib/web/engine.ts): who each skill is, every line
+// each skill speaks in the game (data/disco-api/disco.db), and the game's own timing.
+{
+  const { loadCast, loadBeats } = await import('../engine/cast/index.ts');
+  const skillsList = JSON.parse(readFileSync(join(game, 'skills/index.json'), 'utf8')) as { id: string; name: string; attribute: 'Intellect' | 'Psyche' | 'Physique' | 'Motorics'; tagline: string; coolFor: string; description: string; portrait: string }[];
+  const gameDb = resolve(repo, 'data/disco-api/disco.db');
+  const cast = loadCast(gameDb, skillsList);
+  const lines = Object.fromEntries([...cast].map(([id, c]) => [id, c.lines.map((l) => [l.text, l.conversation])]));
+  mkdirSync(join(site, 'assets/data'), { recursive: true });
+  writeFileSync(join(site, 'assets/data/cast.json'), JSON.stringify(lines));
+  writeFileSync(join(site, 'assets/data/beats.json'), JSON.stringify(loadBeats(gameDb, skillsList)));
+  cpSync(resolve(repo, 'data/skillCards.json'), join(site, 'assets/data/skillCards.json'));
+}
+
 for (const leak of ['pairs.json', 'thoughts-discovered.json']) if (existsSync(join(site, 'assets/data', leak))) throw new Error(`${leak} must never be published`);
 
 // The sound effects the game plays (named in web/src/lib/audio.ts), as MP3 under their .wav
@@ -88,4 +106,4 @@ writeFileSync(join(site, '_headers'), '/assets/*\n  Cache-Control: public, max-a
 let total = 0;
 const walk = (d: string): void => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p); else total += statSync(p).size; } };
 walk(site);
-console.log(`site/: ${files} art files (${(bytes / 1048576).toFixed(1)} MB), ${(total / 1048576).toFixed(1)} MB in all`);
+console.log(`site/ (${MODE}): ${files} art files (${(bytes / 1048576).toFixed(1)} MB), ${(total / 1048576).toFixed(1)} MB in all`);

@@ -3,6 +3,8 @@
 // The last card: you're ready. Play starts the thread (a new one opens with a voice).
 import Image from 'next/image';
 import { useAppSelector } from '~/store/hooks';
+import { WEB } from '~/lib/demo/flag';
+import WebSetup from './WebSetup';
 
 export default function Ready({ onPlay }: { onPlay: () => void }) {
   const log = useAppSelector((s) => s.onboarding.log);
@@ -18,9 +20,14 @@ export default function Ready({ onPlay }: { onPlay: () => void }) {
             ? 'Signed in with log: each turn searches your messages.'
             : 'When you send your first message, sign in with log so the skills have your life to read.'}
       </p>
-      <button className='ob-primary' onClick={onPlay} autoFocus>
-        Play <span aria-hidden>→</span>
-      </button>
+      {WEB && log?.mode === 'hosted' ? (
+        // The web version plays on your own SubQ key, under your own name: asked once, here.
+        <WebSetup onSaved={() => location.reload()} />
+      ) : (
+        <button className='ob-primary' onClick={onPlay} autoFocus>
+          Play <span aria-hidden>→</span>
+        </button>
+      )}
     </div>
   );
 }
