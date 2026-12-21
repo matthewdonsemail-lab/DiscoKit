@@ -1,0 +1,10 @@
+{
+  "id": "logic",
+  "name": "Logic",
+  "attribute": "Intellect",
+  "tagline": "Wield raw intellectual power. Deduce the world.",
+  "coolFor": "Analysts, Pure Rationalists, Obviously Logicians.",
+  "description": "Logic urges you to analyze the living daylights out of the case. It enables you to piece evidence together, detect inconsistencies in statements, and impress everyone with your astonishing conclusions. It’s the bread and butter of many a detective.\n\nAt high levels, Logic will be able to solve even the most complicated puzzle. You will be very proud and thus susceptible to intellectual flattery; for those blinded by their own brilliance often miss important clues. With low levels of Logic, you’re going to have a hard time solving even the simplest puzzles. Even if you find the pieces, good luck putting them together.",
+  "portrait": "logic.png",
+  "source": "https://discoelysium.fandom.com/wiki/Logic"
+}

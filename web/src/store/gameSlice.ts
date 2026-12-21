@@ -1,0 +1,187 @@
+// The game screen: the thread's lines, your options, and what's on screen around them
+// while a turn plays (the deciding block, the check card, the roll, the portrait).
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+
+export type Panel = 'cabinet' | 'character' | 'settings' | null;
+export type Cls = 'int' | 'psy' | 'fys' | 'mot' | 'thought' | string;
+
+export type Option = {
+  text: string;
+  skill?: string;
+  id?: string;
+  cls?: Cls;
+  difficulty?: string;
+  target?: number;
+  level?: number;
+  red?: boolean;
+};
+
+export type Check = { skill: string; id: string; cls: Cls; difficulty: string; target: number; red?: boolean; dice: [number, number]; level?: number; total: number; success: boolean };
+
+export type Line =
+  | { key: number; kind: 'voice'; who: string; id?: string; cls: Cls; check: string; text: string; audio?: string | null; greyed?: boolean }
+  | { key: number; kind: 'you'; text: string; check?: { skill: string; difficulty: string; target: number; cls: Cls } | null; greyed?: boolean }
+  | { key: number; kind: 'thought'; stage: string; name: string; text: string; effects: string[]; greyed?: boolean }
+  | { key: number; kind: 'note'; text: string; greyed?: boolean }
+  // What the writer looked up before writing the turn (its tool calls), kept in the turn.
+  | { key: number; kind: 'context'; calls: ToolCall[]; greyed?: boolean }
+  // Where the turn's time went, step by step (shown folded at the end of the turn).
+  | { key: number; kind: 'timing'; total: number; steps: TimingStep[]; greyed?: boolean }
+  // How the turn was thought through before the skills spoke (the plain thinking pass).
+  | { key: number; kind: 'plan'; text: string; who?: PlanWho[]; greyed?: boolean };
+
+export type PlanWho = { id: string; name: string; cls: string };
+
+export type TimingStep = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string } };
+
+export type ToolCall = { id: string; name: string; what: string; doing: string; result?: string; size?: number };
+
+// A line before it has its key (Omit over each kind of line, keeping them apart).
+export type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key'> : never) : never;
+
+// Stage text, with names in their skill's colour: [{ text }, { text, cls }].
+export type Segment = { text: string; cls?: Cls };
+export type Face = { id: string; name: string; cls: Cls; score: number; on: boolean; thoughtId?: string; held?: boolean };
+
+export type Think = { faces: Face[]; thoughts: Face[]; tools: ToolCall[]; spoke?: boolean; phase?: string; lit: boolean; stage: Segment[]; stageKey: number; writing: boolean; voicing: boolean; next: string | null };
+
+export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; window: number; untilCompaction: number; lastPrompt: number | null };
+
+type GameState = {
+  lines: Line[];
+  options: Option[];
+  loading: boolean; // the first load: skeleton up, lines laid out unseen beneath it
+  arrived: boolean; // the first lines have written in
+  live: boolean; // you've played this visit: new lines scroll into view
+  busy: boolean; // a turn is running
+  think: Think | null;
+  odds: { option: Option; top: number; left: number } | null;
+  roll: { check: Check; key: number; out: boolean; glow: boolean } | null;
+  portrait: { id: string; cls: Cls } | null;
+  context: ContextInfo | null; // how full the context sent to SubQ is
+  panel: Panel; // a screen open over the game: the Thought Cabinet or your character
+};
+
+const initialState: GameState = {
+  lines: [],
+  options: [],
+  loading: true,
+  arrived: false,
+  live: false,
+  busy: false,
+  think: null,
+  odds: null,
+  roll: null,
+  context: null,
+  portrait: null,
+  panel: null,
+};
+
+let nextKey = 1;
+const keyed = <T extends object>(l: T) => ({ ...l, key: nextKey++ });
+
+const gameSlice = createSlice({
+  name: 'game',
+  initialState,
+  reducers: {
+    // The saved thread, all at once: everything but the last line already read.
+    loaded(state, a: PayloadAction<{ lines: NewLine[]; options: Option[] }>) {
+      const lines = a.payload.lines.map((l) => keyed(l) as Line);
+      const last = lines.map((l) => l.kind).lastIndexOf('voice');
+      lines.forEach((l, i) => (l.greyed = l.kind === 'you' || i < last));
+      state.lines = lines;
+      state.options = a.payload.options;
+    },
+    arrived(state) {
+      state.loading = false;
+      state.arrived = true;
+    },
+    // A new line; dim: everything before it now reads as already read.
+    addLine(state, a: PayloadAction<{ line: NewLine; dim?: boolean }>) {
+      if (a.payload.dim) state.lines.forEach((l) => (l.greyed = true));
+      state.lines.push(keyed(a.payload.line) as Line);
+    },
+    setLineAudio(state, a: PayloadAction<{ key: number; audio: string }>) {
+      const l = state.lines.find((x) => x.key === a.payload.key);
+      if (l && l.kind === 'voice') l.audio = a.payload.audio;
+    },
+    dimAll(state) {
+      state.lines.forEach((l) => (l.greyed = true));
+    },
+    setOptions(state, a: PayloadAction<Option[]>) {
+      state.options = a.payload;
+    },
+    turnStarted(state) {
+      state.live = true;
+      state.busy = true;
+      state.options = [];
+      state.odds = null;
+      state.roll = null;
+      state.think = { faces: [], thoughts: [], tools: [], lit: false, stage: [{ text: 'The voices stir…' }], stageKey: 0, writing: false, voicing: false, next: null };
+    },
+    turnEnded(state) {
+      state.busy = false;
+      state.think = null;
+    },
+    thinkFaces(state, a: PayloadAction<Face[]>) {
+      if (state.think) state.think.faces = a.payload;
+    },
+    // Your thoughts, weighed beside the skills; the closest one is lit with them.
+    thinkThoughts(state, a: PayloadAction<Face[]>) {
+      if (state.think) state.think.thoughts = a.payload;
+    },
+    thinkLight(state) {
+      if (state.think) state.think.lit = true;
+    },
+    thinkStage(state, a: PayloadAction<Segment[]>) {
+      if (!state.think) return;
+      state.think.stage = a.payload;
+      state.think.stageKey++;
+    },
+    thinkWriting(state) {
+      if (state.think) state.think.writing = true;
+    },
+    // What the turn is really doing right now, for the quiet line under the status.
+    thinkPhase(state, a: PayloadAction<string>) {
+      if (state.think) state.think.phase = a.payload;
+    },
+    // The first line is out: from here the block only says who's about to speak.
+    thinkSpoke(state) {
+      if (state.think) state.think.spoke = true;
+    },
+    // The writer reaching for a tool, and what came back.
+    thinkToolCall(state, a: PayloadAction<ToolCall>) {
+      if (state.think) state.think.tools = [...(state.think.tools ?? []), a.payload];
+    },
+    thinkToolResult(state, a: PayloadAction<{ id: string; result: string; size: number }>) {
+      const t = state.think?.tools?.find((x) => x.id === a.payload.id);
+      if (t) Object.assign(t, { result: a.payload.result, size: a.payload.size });
+    },
+    thinkVoicing(state, a: PayloadAction<string | null>) {
+      if (!state.think) return;
+      state.think.voicing = !!a.payload;
+      state.think.next = a.payload;
+    },
+    showOdds(state, a: PayloadAction<GameState['odds']>) {
+      state.odds = a.payload;
+    },
+    showRoll(state, a: PayloadAction<{ check: Check; glow: boolean } | null>) {
+      state.roll = a.payload ? { ...a.payload, key: nextKey++, out: false } : null;
+    },
+    rollOut(state) {
+      if (state.roll) state.roll.out = true;
+    },
+    openPanel(state, a: PayloadAction<Panel>) {
+      state.panel = a.payload;
+    },
+    setContext(state, a: PayloadAction<ContextInfo | null>) {
+      state.context = a.payload;
+    },
+    setPortrait(state, a: PayloadAction<GameState['portrait']>) {
+      state.portrait = a.payload;
+    },
+  },
+});
+
+export const game = gameSlice.actions;
+export default gameSlice.reducer;

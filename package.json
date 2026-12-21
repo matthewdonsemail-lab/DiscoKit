@@ -1,0 +1,40 @@
+{
+  "name": "discokit",
+  "version": "1.0.0",
+  "description": "Talk to the 24 skills and the Thought Cabinet of Disco Elysium about your own life.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:character": "node scripts/build-character.ts",
+    "typecheck": "tsc -p . && tsc -p discoelysiumgame && tsc -p web --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matthewdonsemail-lab/discoelysiumink.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/matthewdonsemail-lab/discoelysiumink/issues"
+  },
+  "homepage": "https://github.com/matthewdonsemail-lab/discoelysiumink#readme",
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.187.0",
+    "inkjs": "^2.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
+  },
+  "private": true,
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "jsonrepair": "^3.15.0",
+    "three": "^0.187.0"
+  },
+  "engines": {
+    "node": ">=23.6"
+  }
+}

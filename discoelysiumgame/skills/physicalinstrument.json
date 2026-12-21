@@ -1,0 +1,10 @@
+{
+  "id": "physicalinstrument",
+  "name": "Physical Instrument",
+  "attribute": "Physique",
+  "tagline": "Flex powerful muscles. Enjoy healthy organs.",
+  "coolFor": "Muscle Men, Bare Knuckle Brawlers, Gym Teachers",
+  "description": "Physical Instrument is not only your muscles and your skeleton – it is your ability to use them effectively. It enables you to do push-ups, sit-ups, knock-out punches, and 360-degree spin-kicks. It’s a one size fits all solution to thriving and surviving in a physical world.\n\nAt high levels, Physical Instrument breaks doors, chains, and bones, and it makes you laugh at the namby-pansies who can’t. You’ll be manned-up, encouraging others to curl iron until they’re manned-up too. At low levels, however, you’ll have a hard time arresting anyone who isn’t infirm or already dead. Indeed, engaging in physical confrontations could leave you in either state.",
+  "portrait": "physicalinstrument.png",
+  "source": "https://discoelysium.fandom.com/wiki/Physical_Instrument"
+}

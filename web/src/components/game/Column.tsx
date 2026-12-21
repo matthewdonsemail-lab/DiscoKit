@@ -1,0 +1,74 @@
+'use client';
+
+// The column: the header, the thread, what's being decided, your options and the chat box.
+// It scrolls itself; its painted paper scrolls with it, and its film strip spins on a check.
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useAppSelector, useAppStore } from '~/store/hooks';
+import { setStripElement } from '~/lib/strip';
+import { speakLine } from '~/lib/audio';
+import { setHue, setThermal } from '~/lib/prism';
+import { skip, speaking, showSpeaker } from '~/lib/turn';
+import { LineView } from './Lines';
+import ThinkBlock from './ThinkBlock';
+import Options from './Options';
+import ChatBox from './ChatBox';
+
+export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLDivElement | null> }) {
+  const { lines, loading, arrived, live } = useAppSelector((s) => s.game);
+  const think = useAppSelector((s) => s.game.think);
+  const optionCount = useAppSelector((s) => s.game.options.length);
+  const firstFresh = useRef<number | null>(null);
+  const store = useAppStore();
+  const replaying = useRef(0); // the newest replay; an older one ending doesn't end the thermogram
+
+  useEffect(() => {
+    setStripElement(columnRef.current);
+    return () => setStripElement(null);
+  }, [columnRef]);
+
+  // Start at the latest lines while still hidden under the skeleton; once playing,
+  // each new line scrolls into view. Only the column scrolls, never the page.
+  useLayoutEffect(() => {
+    const c = columnRef.current;
+    if (!c) return;
+    if (loading) c.scrollTo({ top: c.scrollHeight, behavior: 'instant' });
+    else if (live) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
+  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, columnRef]);
+
+  // On arrival, the newest lines write in one after another; older ones just appear.
+  if (arrived && firstFresh.current == null) firstFresh.current = Math.max(0, lines.length - 9);
+  const writeIn = (i: number) => (arrived && firstFresh.current != null && i >= firstFresh.current && !live ? (i - firstFresh.current) * 110 : undefined);
+
+  // Click a spoken line to hear it again; anywhere else moves the turn on.
+  const onClick = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('a, form, button')) return;
+    const spoken = t.closest('p[data-audio]') as HTMLElement | null;
+    if (spoken && !speaking()) {
+      // The painting goes thermal in the speaker's colour while the line plays, then back.
+      setHue(spoken.dataset.cls ?? '');
+      showSpeaker(store, spoken.dataset.id, spoken.dataset.cls ?? ''); // their portrait, or the thought's picture
+      setThermal(true);
+      const mine = ++replaying.current;
+      return void speakLine(spoken.dataset.audio!).finally(() => {
+        if (mine === replaying.current && !store.getState().game.busy) setThermal(false);
+      });
+    }
+    skip();
+  };
+
+  return (
+    <div ref={columnRef} className={`column${loading ? ' loading prep' : ''}`} onClick={onClick}>
+      <div className='header'>
+        <h1>Disco Elysium</h1>
+        <h2>your life</h2>
+      </div>
+      {lines.map((l, i) => (
+        <LineView key={l.key} line={l} d={writeIn(i)} />
+      ))}
+      <ThinkBlock />
+      <Options columnRef={columnRef} />
+      <ChatBox />
+    </div>
+  );
+}

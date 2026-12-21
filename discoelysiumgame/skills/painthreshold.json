@@ -1,0 +1,10 @@
+{
+  "id": "painthreshold",
+  "name": "Pain Threshold",
+  "attribute": "Physique",
+  "tagline": "Shrug off the pain. They’ll have to hurt you more.",
+  "coolFor": "Unstoppable Fighters, Guys who don’t die, Masochists",
+  "description": "Pain Threshold ignores damage so you can push on, bloodied and crawling, to the bitterest end. It enables you to negate damage you would otherwise take. Even mental pain – heartache and loneliness. In fact, these things can become a thrill you seek out and perversely revel in.\n\nAt high levels, Pain Threshold turns in on itself in a seriously unhealthy way, with full-on self-destructive behavior. With a low Pain Threshold, however, you will suffer too easily. Even a slap from a teenager will make you whine and complain.",
+  "portrait": "painthreshold.png",
+  "source": "https://discoelysium.fandom.com/wiki/Pain_Threshold"
+}

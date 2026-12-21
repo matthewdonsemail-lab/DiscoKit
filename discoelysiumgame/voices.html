@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Voices — your life, the game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=Geologica:wght@300;400;500;600;700&display=swap');
+    :root { --int: #6cc6ce; --psy: #705cbb; --phy: #c6496b; --mot: #e4b934; --text: #c5c9b5; --dim: #8b8576; --red: #be3c1c; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #0b0a09 url("images/backgroundtrans.png") right top / 55% no-repeat; color: var(--text); font-family: 'Quattrocento', serif; display: grid; grid-template-columns: 1fr minmax(320px, 560px); }
+    @media (max-width: 860px) { body { grid-template-columns: 1fr; background-size: cover; } aside { display: none; } }
+    aside { display: flex; align-items: center; justify-content: center; }
+    aside img { width: 60%; max-width: 340px; border: 3px solid #2c2925; transition: opacity .3s; }
+    .panel { display: flex; flex-direction: column; height: 100vh; background: linear-gradient(90deg, #0b0a09cc, #0b0a09); border-left: 1px solid #1d1b18; }
+    header { padding: 18px 24px 10px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 16px; color: white; letter-spacing: 2px; text-transform: uppercase; }
+    header a { color: var(--dim); font-family: 'Open Sans', sans-serif; font-size: 12px; }
+    #log { flex: 1; overflow-y: auto; padding: 8px 24px 24px; }
+    .turn { margin: 0 0 14px; line-height: 1.5; font-size: 16px; }
+    .turn b { text-transform: uppercase; letter-spacing: 1px; font-size: 14px; }
+    .turn .check { font-family: 'Open Sans', sans-serif; font-size: 11px; color: var(--dim); letter-spacing: .5px; }
+    .turn.you { color: white; }
+    .turn.you b { color: var(--red); }
+    .turn.voice { color: var(--text); }
+    .turn.voice b { cursor: pointer; }
+    .Intellect { color: var(--int); } .Psyche { color: var(--psy); } .Physique { color: var(--phy); } .Motorics { color: var(--mot); }
+    .wait { color: var(--dim); font-style: italic; }
+    form { display: flex; gap: 8px; padding: 14px 24px 18px; border-top: 1px solid #1d1b18; }
+    textarea { flex: 1; resize: none; height: 64px; background: #151311; border: 1px solid #3a352f; color: white; padding: 10px 12px; font: 15px 'Quattrocento', serif; }
+    button { background: var(--red); color: white; border: 0; padding: 0 18px; font-family: 'Open Sans', sans-serif; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: wait; }
+    select { background: #151311; color: var(--dim); border: 1px solid #3a352f; font-family: 'Open Sans', sans-serif; font-size: 11px; }
+    .rank { font-family: 'Open Sans', sans-serif; font-size: 10px; color: #4e4a43; padding: 0 24px 6px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <aside><img id="portrait" src="images/harry.jpg" alt=""></aside>
+  <div class="panel">
+    <header>
+      <h1>Voices</h1>
+      <a href="/">game</a><a href="skills.html">skills</a><a href="pairs.html">pairs</a>
+      <select id="force" title="Let one skill answer">
+        <option value="">any skill</option>
+      </select>
+    </header>
+    <div id="log">
+      <p class="turn voice"><b class="Psyche">Volition</b> <span class="check">[Trivial: Success]</span> — Go on. Say what's happening. We're all listening.</p>
+    </div>
+    <div class="rank" id="rank"></div>
+    <form id="say">
+      <textarea id="msg" placeholder="YOU — say something…"></textarea>
+      <button id="go">Say</button>
+    </form>
+  </div>
+  <script type="module" src="src/pages/voices.ts"></script>
+</body>
+</html>

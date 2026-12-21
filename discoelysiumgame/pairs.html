@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Skills × your messages</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=Geologica:wght@300;400;500;600;700&display=swap');
+    :root { --int: #6cc6ce; --psy: #705cbb; --phy: #c6496b; --mot: #e4b934; --text: #c5c9b5; --dim: #8b8576; --red: #be3c1c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b0a09; color: var(--text); font-family: 'Quattrocento', serif; }
+    header { padding: 24px 32px 4px; display: flex; gap: 20px; align-items: baseline; flex-wrap: wrap; }
+    header h1 { margin: 0; color: white; letter-spacing: 2px; text-transform: uppercase; font-size: 22px; }
+    header a, .note { color: var(--dim); font-family: 'Open Sans', sans-serif; font-size: 13px; }
+    .note { padding: 0 32px; margin: 4px 0 12px; }
+    nav { padding: 0 32px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+    nav a { font-family: 'Open Sans', sans-serif; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; text-decoration: none; padding: 4px 8px; border: 1px solid #2c2925; }
+    nav a.none { opacity: .35; }
+    main { padding: 0 32px 48px; max-width: 1200px; }
+    section.skill { margin-top: 28px; }
+    .head { display: flex; gap: 14px; align-items: center; border-bottom: 1px solid #2c2925; padding-bottom: 8px; }
+    .head img { width: 54px; border: 2px solid currentColor; }
+    .head h2 { margin: 0; text-transform: uppercase; letter-spacing: 2px; font-size: 20px; }
+    .head span { font-family: 'Open Sans', sans-serif; font-size: 12px; color: var(--dim); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 14px 0; border-bottom: 1px solid #1d1b18; }
+    @media (max-width: 860px) { .pair { grid-template-columns: 1fr; } }
+    .sit { grid-column: 1 / -1; font-family: 'Open Sans', sans-serif; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+    .sit b { color: white; }
+    .game .line { color: white; font-size: 16px; line-height: 1.45; }
+    .game .line b { text-transform: uppercase; letter-spacing: 1px; }
+    .ctx { color: var(--dim); font-size: 13px; line-height: 1.4; margin: 6px 0; }
+    .ctx b { text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+    .conv, .meta { font-family: 'Open Sans', sans-serif; font-size: 11px; color: #5d584f; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .you p { margin: 3px 0; line-height: 1.4; }
+    .you p b { text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: white; }
+    .you p.me b { color: var(--red); }
+    .you p.me { color: white; }
+    .you .around p { color: var(--dim); font-size: 13px; }
+    details summary { cursor: pointer; font-family: 'Open Sans', sans-serif; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin: 6px 0; }
+    .Intellect { color: var(--int); } .Psyche { color: var(--psy); } .Physique { color: var(--phy); } .Motorics { color: var(--mot); }
+    .empty { color: var(--dim); font-style: italic; padding: 10px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Skills × your messages</h1>
+    <a href="/">game</a><a href="skills.html">skills</a>
+  </header>
+  <p class="note">Each skill's real lines from the game, matched to your messages with BM25 over log.db, kept when GLiNER puts both sides in the same situation. Context either side is shown under each.</p>
+  <nav id="nav"></nav>
+  <main id="list"><p class="empty">Loading pairs…</p></main>
+  <script type="module" src="src/pages/pairs.ts"></script>
+</body>
+</html>

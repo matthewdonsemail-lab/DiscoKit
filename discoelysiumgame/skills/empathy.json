@@ -1,0 +1,10 @@
+{
+  "id": "empathy",
+  "name": "Empathy",
+  "attribute": "Psyche",
+  "tagline": "Understand others. Work your mirror neurons.",
+  "coolFor": "Judges of Character, Interviewers, Interrogators",
+  "description": "Empathy breaks into the souls of others and forces you to feel what’s inside. It enables you to notice social cues others may miss: perhaps a hidden sadness you could coax out a little more, a strange joy from someone who should be bereaved, or a hidden resentment that could return to harm you later.\n\nAt high levels, Empathy really puts you in other people’s shoes. You’ll cry for their sorrows, punch walls to relieve their angers, and be an even more unstable cop. With low Empathy, however, you’ll be an ungainly beast unable to talk to anyone without upsetting them.",
+  "portrait": "empathy.png",
+  "source": "https://discoelysium.fandom.com/wiki/Empathy"
+}

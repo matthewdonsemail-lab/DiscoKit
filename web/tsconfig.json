@@ -1,0 +1,89 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "~/*": [
+        "./src/*"
+      ],
+      "@/*": [
+        "../skill-editor/src/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ],
+      "react-dom": [
+        "./node_modules/@types/react-dom"
+      ],
+      "react-dom/*": [
+        "./node_modules/@types/react-dom/*"
+      ],
+      "react-redux": [
+        "./node_modules/react-redux"
+      ],
+      "react-redux/*": [
+        "./node_modules/react-redux/*"
+      ],
+      "@reduxjs/toolkit": [
+        "./node_modules/@reduxjs/toolkit"
+      ],
+      "@reduxjs/toolkit/*": [
+        "./node_modules/@reduxjs/toolkit/*"
+      ],
+      "next": [
+        "./node_modules/next"
+      ],
+      "next/*": [
+        "./node_modules/next/*"
+      ],
+      "redux": [
+        "./node_modules/redux"
+      ],
+      "redux/*": [
+        "./node_modules/redux/*"
+      ]
+    },
+    "typeRoots": [
+      "./node_modules/@types"
+    ]
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts",
+    "../skill-editor/src/components/**/*.tsx",
+    "../skill-editor/src/redux/**/*.ts",
+    "../skill-editor/src/utils/**/*.ts",
+    "../skill-editor/src/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

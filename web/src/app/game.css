@@ -1,0 +1,348 @@
+/* The game screen's look, from discoelysiumgame/style.css and life.js, under .game.
+   Tailwind's preflight resets margins, so paragraph spacing is set here explicitly. */
+
+.game {
+  --spectral: var(--font-spectral), Georgia, serif;
+  --geologica: var(--font-geologica), sans-serif;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: black;
+  font-family: var(--spectral);
+  color: #c5c9b5;
+}
+.game a { color: #be3c1c; transition: color .6s; text-decoration: none; }
+.game a:hover { color: white; transition: color .1s; }
+
+/* The painting behind everything, and the check haze over everything. */
+.game .prism { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; opacity: 0; transition: opacity 1.4s ease; }
+.game .prism.ready { opacity: 1; }
+.game .checkfx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; mix-blend-mode: screen; display: none; }
+
+/* The column: it scrolls itself; its painted paper (with the film-strip edges) scrolls with it. */
+.game .column {
+  position: relative; z-index: 1; height: 100vh; box-sizing: border-box; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; margin: 0 4vw 0 auto; width: 620px; max-width: 100vw;
+  padding: 4em 70px 8vh; text-indent: -20px;
+  background: linear-gradient(to right, transparent 7%, rgba(14,12,11,.86) 10.5%, rgba(14,12,11,.86) 89.5%, transparent 93%),
+    url("/assets/images/backgroundtrans.png") repeat-y center top / 100% auto local, #0e0c0b;
+  scrollbar-width: none;
+}
+.game .column > * { flex-shrink: 0; }
+.game .column .header { padding: 3em 0; margin-bottom: auto; text-indent: 0; text-align: center; }
+.game .column h1 { font: 20pt var(--spectral); color: white; text-transform: uppercase; margin: 0 0 10px; }
+.game .column h2 { font: 300 15pt var(--spectral); color: #8b8576; margin: 0; }
+.game .column.prep > * { visibility: hidden; }
+
+/* Lines. */
+.game p.line { font-size: 14pt; line-height: 1.3em; margin: 1em 0; color: #c5c9b5; }
+.game p.line.greyed { opacity: .5; }
+.game p.line { transition: opacity 1s; }
+.game .name { font-family: var(--spectral); color: white; text-transform: uppercase; }
+.game .psy { font-family: var(--spectral); color: #705cbb; text-transform: uppercase; }
+.game .fys { font-family: var(--spectral); color: #c6496B; text-transform: uppercase; }
+.game .int { font-family: var(--spectral); color: #6cc6ce; text-transform: uppercase; }
+.game .mot { font-family: var(--spectral); color: #E4b934; text-transform: uppercase; }
+.game .thought { font-family: var(--spectral); color: #cfe8e2; text-transform: uppercase; letter-spacing: .5px; }
+.game .check { color: #7e796a; }
+.game p.you::before { content: "YOU — "; }
+.game p.note { color: #8b8576; font-style: italic; }
+/* A line with its voice saved: click to hear it again. */
+.game p[data-audio] { cursor: pointer; }
+.game p[data-audio]::after { content: ' ♪'; color: #6d685d; font-size: .8em; transition: color .2s; }
+.game p[data-audio]:hover::after { color: #c5c9b5; }
+/* Arrival: each line writes in left to right, from blurred to sharp. */
+.game .write-in { animation: lifeWrite .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: var(--d, 0ms); }
+.game p.greyed.write-in { --o: .5; }
+@keyframes lifeWrite {
+  from { clip-path: inset(0 100% 0 -60px); opacity: 0; filter: blur(6px); }
+  60% { opacity: 1; }
+  to { clip-path: inset(0 -60px 0 -60px); opacity: var(--o, 1); filter: blur(0); }
+}
+
+/* A thought gained or internalized. */
+.game p.thoughtrec { padding: 8px 12px; margin: 10px 0 10px -20px; border-left: 2px solid #cfe8e2; background: rgba(207,232,226,.05); text-indent: 0; }
+.game p.thoughtrec .thoughtname { display: block; color: #cfe8e2; text-transform: uppercase; letter-spacing: 1.5px; font-size: 12pt; }
+.game p.thoughtrec .fx { display: inline-block; color: #8b8576; font: 10pt var(--geologica); letter-spacing: 1px; margin: 2px 0 4px; }
+.game p.thoughtrec .thoughttext { display: block; color: #a9ad9c; font-size: 12pt; line-height: 1.4; margin-top: 4px; }
+
+/* Options: numbered like the game, red, and skill checks on a light box. */
+.game .options { margin-top: .5em; }
+.game p.choice { font-size: 14pt; line-height: 1.3em; margin: 0; color: #be3c1c; }
+.game p.choice .n { color: white; }
+.game p.choice a { cursor: pointer; }
+.game p.choice.white, .game p.choice.red { padding: 4px 8px; margin: 6px 0 6px -20px; text-indent: 0; }
+.game p.choice.white { background: #cbc5b7; }
+.game p.choice.white:hover { background: #858070; }
+.game p.choice.red { background: #d8431c; }
+.game p.choice.white a, .game p.choice.red a, .game p.choice.white .n, .game p.choice.red .n { color: #1f1d1a; }
+.game p.choice.white .psy, .game p.choice.red .psy { color: #3b2a8c; }
+.game p.choice.white .int, .game p.choice.red .int { color: #0d5f68; }
+.game p.choice.white .fys, .game p.choice.red .fys { color: #8c1238; }
+.game p.choice.white .mot, .game p.choice.red .mot { color: #6b4a00; }
+.game p.choice.white:hover a, .game p.choice.white:hover .n, .game p.choice.white:hover span,
+.game p.choice.red:hover a, .game p.choice.red:hover .n, .game p.choice.red:hover span { color: white; }
+
+/* The chat box: the last numbered option, what you type in the options' red. */
+.game .chat { margin: 2px 0 0; text-indent: 0; }
+.game .chat .opt { display: flex; align-items: flex-end; gap: 12px; }
+.game .chat .opt .n { color: white; font: 14pt/1.3em var(--spectral); margin-left: -20px; min-width: 20px; white-space: pre; }
+.game .chat textarea { flex: 1; box-sizing: border-box; resize: none; overflow: hidden; background: transparent; border: 0; border-bottom: 1px dashed rgba(190,60,28,.45); color: #be3c1c; padding: 0 0 2px; font: 14pt/1.3em var(--spectral); outline: none; }
+.game .chat textarea::placeholder { color: #8d331a; font-style: italic; }
+.game .chat textarea:focus { color: white; border-bottom-color: #be3c1c; }
+/* Say: a small key at the end of the line, the game's red, filling on hover. */
+.game .chat .say { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-bottom: 3px; padding: 5px 10px 4px 12px; background: transparent; color: #be3c1c; border: 1px solid rgba(190,60,28,.55); font: 400 9pt var(--geologica); letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: background .18s, color .18s, border-color .18s; }
+.game .chat .say kbd { font: 400 9pt var(--geologica); letter-spacing: 0; padding: 0 4px; border: 1px solid currentColor; border-radius: 2px; opacity: .7; }
+.game .chat .say:hover:not(:disabled) { background: #be3c1c; border-color: #be3c1c; color: white; }
+.game .chat .say:disabled { opacity: .35; cursor: wait; }
+.game .column.loading .chat { opacity: .35; pointer-events: none; }
+
+/* The work behind a turn: the skills weighed, the speakers lit in their colour. */
+.game .think { color: #8b8576; font-style: italic; font-size: 14pt; margin: 1em 0; }
+/* Under the status line: each skill and thought weighed, one at a time, in its colour. */
+.game .think .weighing { display: block; margin: 4px 0 0 23px; font-size: 11.5pt; color: #6d685d; animation: weighIn .5s ease both; }
+.game .think .weighing .secs { margin-left: 10px; font: 400 8.5pt var(--geologica); letter-spacing: 1.5px; color: #4d4943; font-style: normal; }
+/* The lookups already done this turn, ticked off under the status line, in the game's own type. */
+.game .think .steps { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0 23px; font-size: 12pt; color: #6d685d; }
+.game .think .step-done { animation: weighIn .4s ease both; }
+.game .think .step-done i { font-style: normal; color: #6cc6ce; margin-right: 4px; }
+@keyframes weighIn { from { opacity: 0; transform: translateY(3px); } }
+.game .think .row { display: flex; align-items: center; gap: 10px; text-indent: 0; }
+.game .think .stage { display: block; animation: lifeWrite .6s cubic-bezier(.2,.7,.2,1) both; }
+.game .think .spin { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #3a352f; border-top-color: #c5c9b5; border-right-color: #8b8576; animation: thinkSpin .9s linear infinite; }
+.game .think.writing .spin { border-top-color: #be3c1c; }
+.game .think.voicing .spin { animation-duration: .5s; }
+@keyframes thinkSpin { to { transform: rotate(360deg); } }
+
+
+/* The speaker's portrait, overlapping the column's left edge. */
+.game .portrait { position: fixed; z-index: 2; pointer-events: none; top: 124px; right: calc(4vw + 575px); width: 150px; }
+.game .portrait .frame { width: 150px; display: block; }
+.game .portrait .photo { position: absolute; top: 16px; left: 12px; width: 125px; display: block; }
+.game .portrait .photo.thought { height: 174px; object-fit: cover; }
+
+/* The check card, beside the column. */
+.game .odds { position: fixed; z-index: 4; width: 226px; box-sizing: border-box; padding: 14px 0 6px; background: linear-gradient(rgba(20,16,13,.88), rgba(14,11,9,.94)), url("/assets/images/backgroundtrans.png") center / 400% auto, #120f0d; border-left: 4px solid #8c9aa3; border-right: 4px solid #8c9aa3; box-shadow: 0 12px 44px rgba(0,0,0,.7); color: #c5c9b5; pointer-events: none; animation: oddsIn .15s ease both; }
+@keyframes oddsIn { from { opacity: 0; transform: translateX(-10px); } }
+.game .odds.red { border-color: #b04a2e; }
+.game .odds .head { margin: 0 -10px; padding: 7px 14px 6px; background: var(--c); clip-path: polygon(0 8%, 6% 0, 31% 5%, 58% 0, 83% 6%, 100% 2%, 99% 54%, 100% 93%, 72% 100%, 44% 95%, 18% 100%, 1% 94%, 2% 50%); text-align: center; }
+.game .odds .head span { font: 600 17pt/1.1 var(--geologica); letter-spacing: .5px; text-transform: uppercase; color: white; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.game .odds .word { text-align: center; font: 22pt/1 var(--spectral); text-transform: uppercase; margin-top: 14px; }
+.game .odds .pct { text-align: center; font: 34pt/1.15 var(--spectral); color: white; }
+.game .odds .rule { margin: 12px 18px 0; padding-top: 10px; border-top: 1px solid #4a453e; font-size: 11pt; line-height: 1.5; color: #8b8576; text-align: center; }
+.game .odds .always { display: flex; justify-content: space-between; margin: 12px 14px 0; font: 8pt var(--geologica); letter-spacing: 1px; text-transform: uppercase; color: #8b8576; text-align: center; }
+.game .odds .pair { display: flex; gap: 4px; justify-content: center; margin-bottom: 3px; }
+.game .odds .die { width: 26px; height: 26px; border: 2px solid #8b8576; border-radius: 4px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 3px; box-sizing: border-box; }
+.game .odds .die i { width: 4px; height: 4px; margin: auto; border-radius: 50%; background: #8b8576; visibility: hidden; }
+.game .odds .die i.on { visibility: visible; }
+.game .odds .math { padding: 8px 12px 2px; font: 8pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #5d584f; text-align: center; }
+
+/* The roll: outlined dice and the banner over the painting. */
+.game .roll { position: fixed; z-index: 4; left: 0; right: calc(4vw + 620px); bottom: 16vh; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.game .roll .glow { position: absolute; width: 520px; height: 260px; bottom: -60px; border-radius: 50%; filter: blur(40px); opacity: 0; animation: rollGlow 2.6s ease-out forwards; }
+.game .roll .dice { display: flex; gap: 14px; }
+.game .roll .die { width: 54px; height: 54px; background: rgba(10,8,7,.55); border: 3px solid #f2efe8; border-radius: 8px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 6px; box-sizing: border-box; box-shadow: 0 6px 18px rgba(0,0,0,.6); animation: rollDie .12s .1s ease-out both; }
+.game .roll .die i { width: 9px; height: 9px; margin: auto; border-radius: 50%; background: #f2efe8; visibility: hidden; }
+.game .roll .die i.on { visibility: visible; }
+.game .roll .banner { padding: 2px 30px; border-radius: 3px; font: 400 13pt var(--geologica); letter-spacing: 3px; text-transform: uppercase; color: white; transform: scaleX(0); animation: rollBanner .32s cubic-bezier(.2,.9,.25,1.15) forwards; }
+.game .roll.win .banner { background: #3fbf8a; }
+.game .roll.win .die { border-color: #c4f5e4; box-shadow: 0 0 14px rgba(98,242,199,.45), 0 6px 18px rgba(0,0,0,.6); }
+.game .roll.win .die i { background: #c4f5e4; }
+.game .roll.lose .banner { background: #be3c1c; }
+.game .roll.out { animation: rollOut .6s ease-in forwards; }
+@keyframes rollDie { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes rollBanner { from { transform: scaleX(0); opacity: .4; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes rollGlow { 0% { opacity: 0; transform: scale(.6); } 25% { opacity: .55; } 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes rollOut { to { opacity: 0; transform: translateY(10px); } }
+
+/* The menu, bottom left: out of the way until the mouse finds it. */
+.game .menu { position: fixed; left: 18px; bottom: 16px; z-index: 3; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 10px; background: rgba(14,12,11,.82); border-left: 3px solid #be3c1c; font: 10pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #8b8576; opacity: 0; transform: translateY(6px); transition: opacity .35s ease .4s, transform .35s ease .4s; }
+.game .menu:hover, .game .menu:focus-within, .game .menu.open { opacity: 1; transform: none; transition-delay: 0s; }
+/* OVERVIEW / INFO: choices split by slashes, the chosen one white with black text. */
+.game .pick { display: inline-flex; flex-wrap: wrap; align-items: center; row-gap: 6px; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #8b8576; }
+.game .pick > span { display: inline-flex; align-items: center; }
+.game .pick i { font-style: normal; margin: 0 9px; color: #5d584f; }
+.game .pick b { font-weight: 400; background: #e9e7e1; color: #111; padding: 1px 6px 0; cursor: pointer; }
+.game .pick button { background: none; border: 0; padding: 1px 0 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; transition: color .15s; }
+.game .pick button:hover { color: white; }
+.game .menu .threads { list-style: none; margin: 0 0 2px; padding: 0; max-height: 46vh; max-width: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; animation: threadsIn .3s cubic-bezier(.2,.8,.2,1); }
+@keyframes threadsIn { from { opacity: 0; transform: translateY(6px); } }
+.game .menu .threads button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; padding: 6px 8px; cursor: pointer; color: #c9c2b2; text-transform: none; letter-spacing: 0; font: 10.5pt var(--geologica); transition: background .2s, border-color .2s, color .2s; }
+.game .menu .threads button b { display: block; font-weight: 500; line-height: 1.25; }
+.game .menu .threads button span { display: block; margin-top: 2px; font-size: 8.5pt; letter-spacing: 1.5px; text-transform: uppercase; color: #8b8576; }
+.game .menu .threads button:hover { background: rgba(190,60,28,.14); border-color: #be3c1c; color: white; }
+.game .menu .threads button.open { border-color: #be3c1c; color: white; }
+.game .menu .threads button.new { color: #be3c1c; font: 400 9.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
+.game .menu .threads button.new:hover { color: white; }
+
+/* Settings: one column, the heading white on black like the character panel's labels. */
+.game .settings-screen { background: radial-gradient(ellipse at 30% 20%, #221d19, #0e0c0b 70%); }
+.game .settings { max-width: 760px; margin: 0 auto; padding: 72px 40px 80px; color: #e9e7e1; }
+.game .settings h2 { display: inline-block; margin: 0 0 34px; background: #e9e7e1; color: #111; font: 600 22pt var(--geologica); letter-spacing: .5px; text-transform: uppercase; padding: 6px 20px 4px; animation: setIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.game .settings section { margin-bottom: 38px; animation: setIn .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 70ms + 80ms); }
+.game .settings h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px solid #3a352f; font: 400 11pt var(--geologica); letter-spacing: 3px; text-transform: uppercase; color: #be3c1c; }
+.game .settings label, .game .settings .row { display: grid; grid-template-columns: 1fr minmax(160px, 280px) 44px; align-items: center; gap: 22px; padding: 16px 0; border-bottom: 1px solid #221e1b; cursor: pointer; transition: opacity .25s; }
+.game .settings .row { grid-template-columns: 1fr auto; cursor: default; }
+.game .settings label.muted { opacity: .4; }
+.game .settings .name { font: 400 13pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
+.game .settings .name small { display: block; margin-top: 4px; font: italic 300 12pt var(--font-spectral), serif; letter-spacing: 0; text-transform: none; color: #8b8576; }
+.game .settings .value { font: 400 12pt var(--geologica); text-align: right; color: #c9c2b2; font-variant-numeric: tabular-nums; }
+.game .settings input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 3px; background: linear-gradient(to right, #be3c1c calc(var(--v) * 100%), #3a352f 0); cursor: pointer; }
+.game .settings input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: #e9e7e1; transform: rotate(45deg); border: 0; transition: background .15s, transform .15s; }
+.game .settings input[type=range]:hover::-webkit-slider-thumb { background: white; transform: rotate(45deg) scale(1.2); }
+.game .settings input[type=range]::-moz-range-thumb { width: 12px; height: 12px; background: #e9e7e1; border: 0; border-radius: 0; transform: rotate(45deg); }
+.game .settings .act { background: none; border: 1px solid #be3c1c; color: #e9e7e1; padding: 8px 20px 7px; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: background .15s; }
+.game .settings .act:hover { background: #be3c1c; color: white; }
+@keyframes setIn { from { opacity: 0; transform: translateY(12px); } }
+
+/* Loading: the shape of the conversation, shimmering, pinned over the column. */
+.game .skeleton { position: fixed; z-index: 2; box-sizing: border-box; padding: 0 70px calc(8vh + 70px); display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; top: 0; height: 100vh; right: 4vw; width: 620px; max-width: 100vw; }
+.game .skel { margin: 0 0 22px; }
+.game .skel i { display: block; height: 13px; margin: 9px 0; background: linear-gradient(90deg, rgba(197,201,181,.07) 0%, rgba(197,201,181,.16) 50%, rgba(197,201,181,.07) 100%); background-size: 200% 100%; animation: lifeShimmer 1.6s linear infinite; }
+.game .skel i.name { width: 34%; height: 15px; }
+.game .skel.opts i { height: 26px; margin: 8px 0; }
+.game .skeleton.out i { animation: lifeWipe .35s ease-in both; animation-delay: var(--d, 0ms); }
+@keyframes lifeShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes lifeWipe { to { clip-path: inset(0 0 0 100%); opacity: 0; } }
+
+/* The header across every screen: hidden so each has the whole frame, it slides down when
+   the mouse reaches the top edge (a thin zone at the top catches it). */
+.game .topbar-zone { position: fixed; top: 0; left: 0; right: 0; height: 14px; z-index: 20; }
+.game .topbar-zone:hover, .game .topbar-zone:focus-within { height: auto; }
+.game .topbar { display: flex; align-items: stretch; gap: 2px; padding: 0 0 0 18px; background: rgba(11,10,9,.94); border-bottom: 2px solid #3a352f; box-shadow: 0 8px 30px rgba(0,0,0,.6); transform: translateY(-100%); transition: transform .25s ease .15s; }
+.game .topbar-zone:hover .topbar, .game .topbar-zone:focus-within .topbar { transform: none; transition-delay: 0s; }
+.game .topbar button { background: none; border: 0; padding: 12px 18px 10px; color: #8b8576; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: color .15s, background .15s; }
+.game .topbar button:hover { color: white; }
+.game .topbar button.on { color: #111; background: #e9e7e1; }
+.game .topbar kbd { font: 8.5pt var(--geologica); border: 1px solid currentColor; border-radius: 2px; padding: 0 4px; opacity: .6; }
+.game .topbar button.x { margin-left: auto; padding: 8px 22px; font-size: 16pt; color: #e9e7e1; background: #be3c1c; }
+.game .topbar button.x:hover { background: #d8431c; color: white; }
+
+/* A screen open over the game, the whole frame, with an ✕ in its corner. */
+.game .panel-screen { position: fixed; inset: 0; z-index: 6; overflow-y: auto; animation: panelIn .4s cubic-bezier(.2,.8,.2,1) both; }
+.game .panel-screen.leaving { animation: panelOut .4s ease-in both; }
+@keyframes panelIn { from { opacity: 0; transform: translateY(18px); } }
+@keyframes panelOut { to { opacity: 0; transform: translateY(18px); } }
+/* While a panel is up, the game behind it recedes, and comes back when it closes. */
+.game > .prism, .game > .portrait, .game > .column, .game > .menu, .game > .odds { transition: opacity .45s ease, filter .45s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.game.panel-open > .prism, .game.panel-open > .portrait, .game.panel-open > .column, .game.panel-open > .menu, .game.panel-open > .odds { opacity: 0; filter: blur(6px); transform: scale(.97); }
+.game .panel-x, .game .cabinet-screen .panel-x { position: fixed; top: 22px; right: 22px; z-index: 12; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1px solid #5d584f; border-radius: 2px; background: rgba(11,10,9,.8); color: #e9e7e1; font: 400 16pt/1 var(--geologica); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.game .panel-x:hover, .game .cabinet-screen .panel-x:hover { background: #be3c1c; border-color: #be3c1c; color: white; }
+@keyframes cabIn { from { opacity: 0; } }
+
+/* Your skill points, top left of the character panel. */
+.game .char-points { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 26px 48px 6px; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #c5c9b5; }
+.game .char-points .label { background: #e9e7e1; color: #111; font: 600 18pt var(--geologica); letter-spacing: .5px; padding: 6px 18px 4px; }
+.game .char-points .saved { text-transform: none; letter-spacing: 0; color: #6d685d; }
+
+
+
+
+/* Who speaks: a slider per skill under the character's cards, and one in a thought's panel. */
+.game .who-speaks { max-width: 1180px; margin: 0 auto; padding: 8px 48px 64px; font-family: var(--geologica); color: #c9c2b2; }
+.game .who-speaks header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #3a352f; }
+.game .who-speaks h3 { margin: 0; background: #e9e7e1; color: #111; font: 600 18pt var(--geologica); letter-spacing: .5px; text-transform: uppercase; padding: 6px 18px 4px; }
+.game .who-speaks header p { flex: 1; margin: 0; font: italic 300 12pt var(--font-spectral), serif; color: #8b8576; }
+.game .who-speaks header button { background: none; border: 1px solid #be3c1c; color: #e9e7e1; padding: 5px 14px 4px; font: 400 9pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+.game .who-speaks header button:hover { background: #be3c1c; }
+.game .who-speaks .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px 34px; }
+.game .who-speaks h4 { margin: 0 0 4px; font: 400 9.5pt var(--geologica); letter-spacing: 2.5px; text-transform: uppercase; }
+.game .who-speaks .weight { display: grid; grid-template-columns: 1fr 110px 74px; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid #1d1a17; cursor: pointer; }
+.game .who-speaks .weight .who { font: 400 10pt var(--geologica); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.game .who-speaks .weight.muted .who { color: #5d584f; text-decoration: line-through; }
+.game .who-speaks .weight .x { font: 400 8.5pt var(--geologica); letter-spacing: 1px; text-transform: uppercase; color: #8b8576; text-align: right; }
+.game .who-speaks input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 3px; background: linear-gradient(to right, var(--c) calc(var(--v) * 100%), #3a352f 0); cursor: pointer; }
+.game .who-speaks input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; background: #e9e7e1; transform: rotate(45deg); border: 0; }
+.game .who-speaks input[type=range]::-moz-range-thumb { width: 9px; height: 9px; background: #e9e7e1; border: 0; border-radius: 0; transform: rotate(45deg); }
+.game .who-speaks.one { max-width: none; margin: 14px 0; padding: 0; }
+.game .who-speaks.one h4 { color: #7fd0b8; }
+
+
+/* What the writer looked up before a turn: a quiet fold in the thread, each lookup in plain
+   words, opening to the command it ran and what came back. The game's fonts throughout. */
+.game details.context { margin: .6em 0 .9em; font: 400 10pt var(--geologica); color: #6d685d; }
+.game details.context, .game details.context * { text-indent: 0; }
+.game details.context > summary { cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; font-size: 8.5pt; list-style: none; }
+.game details.context > summary::before { content: '▸ '; }
+.game details.context[open] > summary::before { content: '▾ '; }
+.game details.context > summary:hover { color: #c9c2b2; }
+.game details.context .call { margin: 6px 0 0 14px; }
+.game details.context .call > summary { cursor: pointer; list-style: none; font: italic 400 12pt var(--font-spectral), serif; color: #8b8576; text-transform: none; letter-spacing: 0; }
+.game details.context .call > summary::before { content: '✓ '; font-style: normal; color: #6cc6ce; }
+.game details.context .call > summary:hover { color: #c9c2b2; }
+.game details.context .cmd { margin: 4px 0 0 18px; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; word-break: break-word; }
+.game details.context .out { max-height: 180px; overflow: auto; margin: 4px 0 0 18px; padding: 8px 10px; background: rgba(0,0,0,.35); border-left: 2px solid #3a352f; white-space: pre-wrap; font: 400 9pt/1.45 var(--geologica); color: #6d685d; }
+
+/* Under the chat box: how full the context sent to SubQ is, and how far from compaction. */
+/* Under the input: a full-width hairline that fills towards compaction, the numbers on it. */
+.game .chat .ctx { margin-top: 16px; cursor: default; }
+.game .chat .ctx .bar { display: block; height: 2px; background: #221e1b; overflow: hidden; }
+.game .chat .ctx .bar i { display: block; height: 100%; background: linear-gradient(90deg, #3e7d82, #6cc6ce); transition: width .6s ease; }
+.game .chat .ctx .bar i.near { background: linear-gradient(90deg, #8d331a, #be3c1c); }
+.game .chat .ctx .nums { display: flex; justify-content: space-between; margin-top: 6px; font: 400 8pt var(--geologica); letter-spacing: 1.5px; text-transform: uppercase; color: #4d4943; }
+.game .chat .ctx b { font-weight: 400; color: #8b8576; letter-spacing: .5px; }
+
+/* Where a turn's time went: a quiet fold at its end, each step with its seconds. */
+.game details.timing { margin: .4em 0 1em; font: 400 8.5pt var(--geologica); letter-spacing: 1.5px; text-transform: uppercase; color: #4d4943; }
+.game details.timing summary { cursor: pointer; list-style: none; }
+.game details.timing summary::before { content: '◷ '; }
+.game details.timing summary:hover { color: #8b8576; }
+.game details.timing .step { margin: 4px 0 0 14px; text-transform: none; letter-spacing: .3px; font-size: 9.5pt; color: #6d685d; }
+.game details.timing .step b { display: inline-block; min-width: 46px; font-weight: 400; color: #8b8576; font-variant-numeric: tabular-nums; }
+
+/* The browser is holding the sound back until a click. */
+.game .sound-blocked { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 30; padding: 9px 18px 8px; background: rgba(14,12,11,.92); border: 1px solid #be3c1c; color: #e9e7e1; font: 400 9.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; animation: weighIn .4s ease both; }
+
+/* The thinking behind a turn, as a trace: folders inside folders, joined by lines, in the
+   game's own greys and type (labels like the timing fold, leaves like the lines). */
+.game details.ptree { margin: .5em 0 1em; padding: 0; text-indent: 0; font: 400 8.5pt var(--geologica); color: #6d685d; }
+.game details.ptree * { text-indent: 0; }
+.game details.ptree summary { display: flex; align-items: baseline; gap: 6px; cursor: pointer; list-style: none; letter-spacing: 1.5px; text-transform: uppercase; color: #4d4943; transition: color .2s; }
+.game details.ptree summary::-webkit-details-marker { display: none; }
+.game details.ptree summary:hover { color: #8b8576; }
+.game details.ptree[open] > summary { color: #8b8576; }
+.game details.ptree .tw { flex: none; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transform: translateY(-1px); transition: transform .2s; }
+.game details.ptree details[open] > summary > .tw, .game details.ptree[open] > summary > .tw { transform: translateY(-1px) rotate(90deg); }
+.game details.ptree .count { margin-left: 2px; color: #4d4943; letter-spacing: 0; }
+.game details.ptree ul { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.game details.ptree li { position: relative; padding: 5px 0 0 18px; }
+/* the trace lines: a trunk down the side of each branch, a tick out to each node */
+.game details.ptree li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid #3a3733; }
+.game details.ptree li:last-child::before { bottom: auto; height: calc(5px + .75em); }
+.game details.ptree li::after { content: ''; position: absolute; left: 0; top: calc(5px + .75em); width: 12px; border-top: 1px solid #3a3733; }
+.game details.ptree li > details > summary { color: #6d685d; }
+.game details.ptree li > details[open] > summary { color: #a39d8e; }
+.game details.ptree li > details > ul { padding-bottom: 4px; }
+.game details.ptree .leaf span { display: block; text-transform: none; letter-spacing: .2px; font: 400 11pt/1.4 var(--spectral); color: #9a9484; }
+.game details.ptree details.answer > summary { color: #b08a55; }
+.game details.ptree details.answer .leaf span { color: #d3ccb8; }
+.game details.ptree .leaf.who { display: flex; gap: 9px; align-items: flex-start; }
+.game details.ptree .leaf.who img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
+.game details.ptree .leaf.who b { font: 500 8.5pt var(--geologica); letter-spacing: 1.3px; margin-right: 3px; }
+
+/* Links in the lines: the red of a red check. People: their picture inline, before the name. */
+.game a.link { color: #d8431c; text-decoration: underline; text-decoration-color: #d8431c66; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color .2s, text-decoration-color .2s; word-break: break-word; }
+.game a.link:hover { color: #ff6a3d; text-decoration-color: #ff6a3d; }
+.game .person { white-space: nowrap; color: #d8431c; }
+.game .person img { display: inline-block; width: 1.15em; height: 1.15em; margin: 0 .28em 0 .05em; vertical-align: -.2em; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px #ffffff26, 0 1px 4px #000a; }
+
+/* The timing trace: same tree as the plan; each step a time, a label, a bar for its share. */
+.game details.ttree .leaf.step .row { display: block; font: 400 9.5pt/1.4 var(--geologica); letter-spacing: .3px; color: #8b8576; text-transform: none; }
+.game details.ttree .leaf.step .row b { display: inline-block; min-width: 46px; font-weight: 400; color: #b5ad9b; font-variant-numeric: tabular-nums; }
+.game details.ttree .leaf.step .bar { display: block; height: 2px; margin: 3px 0 2px 46px; max-width: calc(100% - 46px); background: linear-gradient(90deg, #b5762f, #b5762f55); border-radius: 1px; }
+.game details.ttree .leaf.step .detail { display: block; margin-left: 46px; font: 400 8.5pt/1.4 var(--geologica); letter-spacing: .2px; text-transform: none; color: #5d584f; }
+.game details.ttree summary .count { margin-left: 4px; letter-spacing: .8px; }
+.game details.ttree > summary { display: block; }
+.game details.ttree > summary .tw { display: inline-block; margin-right: 6px; }
+
+/* Who did each step: a voice's portrait (name in its attribute colour), SubQ's mark. */
+.game details.ttree .row .face { display: inline-block; width: 18px; height: 24px; margin: 0 7px 0 0; vertical-align: -6px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff1f; box-shadow: 0 1px 4px #000a; }
+.game details.ttree .row .mark { display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 0 7px 0 0; vertical-align: -4px; border-radius: 4px; font: 600 7.5pt var(--geologica); letter-spacing: 0; }
+/* SubQ's mark (its five squares), cut out of the red of a red check. */
+.game details.ttree .row .mark.subq { width: 15px; height: 15px; margin: 0 8px 0 1px; vertical-align: -2px; border-radius: 0; background: #d8431c; -webkit-mask: url(/brand/subq.svg) center / contain no-repeat; mask: url(/brand/subq.svg) center / contain no-repeat; }
+.game details.ttree .row svg.mark.local { width: 16px; height: 16px; margin: 0 7px 0 0; vertical-align: -3px; fill: #6cc6ce1f; stroke: #6cc6ce; stroke-width: 1.4; stroke-linejoin: round; }
+.game details.ttree .row svg.mark.local polyline { fill: none; }
+.game details.ttree .row svg.mark.local .faint { stroke-opacity: .45; }
+.game details.ttree .row .mark.subq.logo { background: none; }
+.game details.ttree .row .mark.subq.logo img { width: 18px; height: 18px; object-fit: contain; }
+.game details.ttree .row b.nm { display: inline; min-width: 0; font: 500 8.5pt var(--geologica); letter-spacing: 1.2px; }

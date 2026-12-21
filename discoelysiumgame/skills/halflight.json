@@ -1,0 +1,10 @@
+{
+  "id": "halflight",
+  "name": "Half Light",
+  "attribute": "Physique",
+  "tagline": "Let the body take control. Threaten people.",
+  "coolFor": "High-Strung Investigators, Shoot-Now-Ask-Questions-Later Cops, Surprise Haters",
+  "description": "Half Light is your fight-or-flight response. It enables you to sense the way situations are about to turn. It injects palpable fear into your heart – fear that urges you act before it’s too late to act ever again; fear that makes you frighten others. It is the aggression that lets you squeeze every last drop of information out of a witness.\n\nAt high levels, Half Light makes you ultra-attuned to the world. It is perpetual fear – of your own shadow, of someone else’s name or scent. You’ll be ready, always, to pounce and physically interrogate passersby. At low levels, however, you’ll find your survival instinct is lacking. And your methods are limp-wristed. Those who respect violence will not respect you.",
+  "portrait": "halflight.png",
+  "source": "https://discoelysium.fandom.com/wiki/Half_Light"
+}

@@ -1,0 +1,326 @@
+// One turn of the game, from your pick to the next options, as it plays on screen.
+// The server streams events (lifeGame.js): the roll, the skills weighed, each voice the
+// moment it's written, its audio when spoken, thoughts, then options. They play in order
+// through a reveal queue: each line waits for its voice, then its text and voice arrive
+// together and it speaks through before the next. Click or Space moves on sooner.
+import type { PlanWho } from '~/store/gameSlice';
+import type { AppStore } from '~/store';
+import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
+import { play, speakLine, playThought } from './audio';
+import { setMood, pulse, setSkill, setHue, setThermal, showChosen } from './prism';
+import { burst, clearTint } from './checkfx';
+import { stripSpin, stripRest } from './strip';
+import { readTime } from './rules';
+
+// From the beats: the pick, a held pause with the portrait up, then the result.
+const RESULT_AFTER = 1300;
+// A line waits this long for its voice (a new skill's first can wait on Inworld's 2 clones a minute).
+const AUDIO_WAIT = 90000;
+
+type Voice = { skill: string; id: string; cls: string; check: string; text: string; portrait?: string | null };
+type Thought = { id: string; name: string; text: string; effects: string[] };
+type Event =
+  | { type: 'error'; error: string }
+  | { type: 'check'; check: Check }
+  | { type: 'thinking'; stage: 'ranked'; ranking: { id: string; name: string; cls: string; score: number }[]; speakers: { id: string; name: string; cls: string }[]; thoughts?: { id: string; thoughtId: string; name: string; cls: string; score: number; held: boolean }[] }
+  | { type: 'thinking'; stage: 'remembered'; count: number }
+  | { type: 'thinking'; stage: 'writing' }
+  | { type: 'voice'; voice: Voice }
+  | { type: 'audio'; index: number; url: string | null; error?: string }
+  | { type: 'thought'; stage: string; thought: Thought }
+  | { type: 'options'; options: Option[] }
+  | { type: 'context'; context: ContextInfo }
+  | { type: 'timing'; total: number; steps: TimingStep[] }
+  | { type: 'thinking'; stage: 'compacting' }
+  | { type: 'thinking'; stage: 'waiting'; ms: number }
+  | { type: 'thinking'; stage: 'planning' }
+  | { type: 'plan'; text: string; who?: PlanWho[] }
+  | { type: 'tool'; stage: 'call'; id: string; name: string; what: string; doing?: string }
+  | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number };
+
+// ---- the reveal queue: steps one after another, each held for a while ----
+type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean };
+const reveal: Step[] = [];
+let revealing: Promise<void> | null = null;
+let skipHold: (() => void) | null = null;
+let skipSpeech: (() => void) | null = null;
+
+function enqueue(fn: Step['fn'], ms = 0, instant = false) {
+  reveal.push({ fn, ms, instant });
+  revealing ??= pump();
+  return revealing;
+}
+async function pump() {
+  while (reveal.length) {
+    const { fn, ms } = reveal.shift()!;
+    await fn(); // a step may wait (a voice speaking its line)
+    const start = performance.now();
+    await new Promise<void>((ok) => {
+      skipHold = ok;
+      const tick = () => {
+        // Options don't wait on the last line: they appear the moment it's shown fully.
+        if (performance.now() - start >= ms || reveal[0]?.instant) return ok();
+        setTimeout(tick, 80);
+      };
+      tick();
+    });
+    skipHold = null;
+  }
+  revealing = null;
+}
+
+// Click or Space: move on now. true if there was something to skip.
+export function skip(): boolean {
+  const any = !!(skipHold || skipSpeech);
+  skipHold?.();
+  skipSpeech?.();
+  return any;
+}
+export const speaking = () => !!skipSpeech;
+
+// ---- the turn ----
+// What a tool call is doing, in plain words, from the tool and what it ran.
+export function toolLabel(name: string, what: string) {
+  if (name === 'web_search') return 'searching the web';
+  if (name === 'web_read') return 'reading a page';
+  if (name === 'read') return 'reading a file';
+  if (name === 'write' || name === 'edit') return 'making a note';
+  if (/\blog search\b/.test(what)) return 'searching your messages';
+  if (/\bsqlite3\b/.test(what)) return 'reading a database';
+  if (/\bgh\b/.test(what)) return 'checking GitHub';
+  if (/\bgit\b/.test(what)) return 'reading the history';
+  if (/\b(cat|head|tail|sed|awk)\b/.test(what)) return 'reading your files';
+  return 'looking through your files';
+}
+const named = (list: { name: string; cls: string }[]): Segment[] =>
+  list.flatMap((x, i) => [...(i === 0 ? [] : [{ text: i === list.length - 1 ? ' and ' : ', ' }]), { text: x.name, cls: x.cls }]);
+
+export function showSpeaker(store: AppStore, id: string | undefined, cls: string) {
+  if (!id) return; // a thought shows its own picture, from the Thought Cabinet
+  store.dispatch(game.setPortrait({ id, cls }));
+  setSkill(id, cls);
+}
+
+function showRoll(store: AppStore, c: Check) {
+  stripRest();
+  play('lamp');
+  // The shader haze over the whole screen; a CSS glow only without WebGL.
+  const hazed = burst(c.success);
+  store.dispatch(game.showRoll({ check: c, glow: !hazed }));
+  // The banner expands in, holds, then it all fades out.
+  setTimeout(() => store.dispatch(game.rollOut()), 2600);
+  setTimeout(() => store.dispatch(game.showRoll(null)), 3300);
+}
+
+export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean }, { resume = false } = {}) {
+  const { dispatch } = store;
+  if (store.getState().game.busy) return;
+  const o = body.option;
+  clearTint(); // the last result's tint fades as you pick again
+  const pickedAt = performance.now();
+  if (o?.skill && o.id) showSpeaker(store, o.id, o.cls ?? ''); // the beats: portrait up 0.1 s after the pick
+  if (o?.skill) stripSpin();
+  dispatch(game.turnStarted());
+  setThermal(true); // the painting goes thermal for the turn, and back once it's over
+  if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
+  setMood('thinking');
+
+  // While they write: keys strike now and then, quieter than your own typing.
+  let keys: ReturnType<typeof setTimeout> | null = null;
+  const keysOff = () => { if (keys) clearTimeout(keys); keys = null; };
+  const keysOn = () => {
+    keysOff();
+    const strike = () => { play('type', { volume: 0.35 }); keys = setTimeout(strike, 180 + Math.random() * 650); };
+    keys = setTimeout(strike, 400);
+  };
+  const stage = (segs: Segment[], sound: 'line' | null = 'line') => {
+    dispatch(game.thinkStage(segs));
+    if (sound) play(sound, { volume: 0.5 });
+  };
+
+  // Each voice's audio may come before or after its turn to show.
+  const audio: (string | null | undefined)[] = [];
+  const arrived: ((u: string | null) => void)[] = [];
+  const lineKeys: number[] = [];
+  const ready = (i: number) =>
+    audio[i] !== undefined
+      ? Promise.resolve(audio[i] ?? null)
+      : new Promise<string | null>((ok) => {
+          arrived[i] = ok;
+          setTimeout(() => ok(null), AUDIO_WAIT);
+        });
+  let voices = 0;
+  let noCredits = false;
+  let speakers: { id: string; name: string; cls: string }[] = [];
+
+  const handle = (ev: Event) => {
+    if (ev.type === 'error') {
+      dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${ev.error}` } }));
+      return;
+    }
+    if (ev.type === 'thinking') {
+      if (ev.stage === 'ranked') {
+        speakers = ev.speakers;
+        showChosen(ev.speakers); // the chosen ones come into the painting now, not one by one later
+        const on = new Set(ev.speakers.map((x) => x.id));
+        dispatch(game.thinkFaces(ev.ranking.map((r) => ({ ...r, on: on.has(r.id) }))));
+        dispatch(game.thinkThoughts((ev.thoughts ?? []).map((r) => ({ ...r, on: on.has(r.id) }))));
+        dispatch(game.thinkPhase(`Matched what you said against ${ev.ranking.length} skills and ${(ev.thoughts ?? []).length} thoughts`));
+        // A beat while they're weighed; then the speakers step forward.
+        setTimeout(() => {
+          dispatch(game.thinkLight());
+          play('voice', { volume: 0.6 });
+          pulse(0.45, ev.speakers[0]?.cls);
+          stage([...named(ev.speakers), { text: ev.speakers.length > 1 ? ' step forward. The others listen.' : ' steps forward. The others listen.' }], null);
+        }, 900);
+      }
+      if (ev.stage === 'compacting') {
+        stage([{ text: 'Folding the older turns into a summary, to keep the context small…' }]);
+        dispatch(game.thinkPhase('Compacting the thread'));
+      }
+      if (ev.stage === 'planning') {
+        dispatch(game.thinkPhase('Thinking it through, plainly'));
+        stage([{ text: 'Working out what is true before anyone speaks…' }]);
+      }
+      if (ev.stage === 'waiting') dispatch(game.thinkPhase(`SubQ's per-minute limit: waiting ${Math.ceil(ev.ms / 1000)}s`));
+      if (ev.stage === 'remembered') dispatch(game.thinkPhase(ev.count ? `Found ${ev.count} of your messages about it` : 'No messages of yours matched it'));
+      if (ev.stage === 'remembered') stage([{ text: ev.count ? `Turning over ${ev.count} of your messages about this…` : 'Nothing in your messages about this. Going on instinct…' }]);
+      if (ev.stage === 'writing') {
+        dispatch(game.thinkPhase('SubQ is writing the lines'));
+        setMood('writing');
+        dispatch(game.thinkWriting());
+        stage([...named(speakers), { text: speakers.length > 1 ? ' are finding the words…' : ' is finding the words…' }]);
+        keysOn();
+      }
+      return;
+    }
+    // A tool call: said in the thinking line as it goes out, its answer kept for the turn.
+    if (ev.type === 'tool') {
+      if (ev.stage === 'call') {
+        // Never a blank step: the server's words, else worked out here from the call.
+        const raw = ev.what as unknown;
+        const what = typeof raw === 'string' ? raw : String((raw as { what?: string })?.what ?? '');
+        const doing = (ev.doing || (raw as { doing?: string })?.doing || toolLabel(ev.name, what)).replace(/^./, (c) => c.toUpperCase());
+        dispatch(game.thinkToolCall({ id: ev.id, name: ev.name, what, doing }));
+        const n = (store.getState().game.think?.tools ?? []).length;
+        dispatch(game.thinkPhase(`Looking it up (${n} ${n === 1 ? 'lookup' : 'lookups'} so far)`));
+        stage([{ text: `${doing}…` }]); // what's actually happening, plainly
+      } else {
+        dispatch(game.thinkToolResult({ id: ev.id, result: ev.result, size: ev.size }));
+        const n = (store.getState().game.think?.tools ?? []).length;
+        dispatch(game.thinkPhase(`Looked up ${n} ${n === 1 ? 'thing' : 'things'} · SubQ is reading what came back`));
+      }
+      return;
+    }
+    if (ev.type === 'context') return void dispatch(game.setContext(ev.context));
+    // Where the time went: folded at the very end of the turn, after its last line.
+    if (ev.type === 'plan') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'plan', text: ev.text, who: ev.who ?? [] } })); }, 0);
+    if (ev.type === 'timing') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'timing', total: ev.total, steps: ev.steps } })); }, 0);
+    if (ev.type === 'check') {
+      const c = ev.check;
+      const hold = Math.max(0, pickedAt + RESULT_AFTER - performance.now());
+      enqueue(() => {
+        play('roll');
+        setMood('check');
+        setTimeout(() => {
+          showRoll(store, c);
+          play(c.success ? 'success' : 'failure');
+          pulse(1, c.success ? '#3fbf8a' : '#e0612a');
+          setTimeout(() => setMood('thinking'), 1800);
+        }, hold);
+      }, hold + 2600);
+      return;
+    }
+    if (ev.type === 'voice') {
+      const v = ev.voice;
+      const i = voices++;
+      // What was looked up goes into the turn once, just before its first line.
+      const looked = store.getState().game.think?.tools ?? [];
+      if (i === 0 && looked.length) dispatch(game.addLine({ line: { kind: 'context', calls: looked.map((c) => ({ ...c })) } }));
+      enqueue(async () => {
+        keysOff();
+        const cut = new Promise<'cut'>((ok) => (skipSpeech = () => ok('cut')));
+        // Until its voice is ready the line waits, and the block says who's about to speak.
+        let url: string | null | 'cut' | undefined = audio[i];
+        if (url === undefined) {
+          dispatch(game.thinkVoicing(v.id));
+          stage([{ text: v.skill, cls: v.cls }, { text: ' clears its throat…' }], null);
+          url = await Promise.race([ready(i), cut]);
+          dispatch(game.thinkVoicing(null));
+        }
+        // Then the line and its voice together, and the painting answers it.
+        setMood('speaking');
+        setHue(v.cls); // the thermogram takes their colour, thoughts included
+        pulse(0.7, v.cls);
+        showSpeaker(store, v.id, v.cls);
+        const rolled = v.id === o?.id && !!o?.skill; // a check you rolled already had its sound
+        dispatch(game.thinkSpoke());
+        dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url && url !== 'cut' ? url : null } }));
+        lineKeys[i] = store.getState().game.lines.at(-1)!.key;
+        play('voice');
+        play('line', { delay: 0.12 });
+        // Its passive check, heard like the game's: an accent if it passes, a tsk if not.
+        if (!rolled && /: Success/.test(v.check)) play('passivePass', { delay: 0.05 });
+        if (!rolled && /: Failure/.test(v.check)) play('passiveFail', { delay: 0.05 });
+        if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
+        else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
+        skipSpeech = null;
+      }, 500); // a breath after it's spoken
+      return;
+    }
+    if (ev.type === 'audio') {
+      // Inworld out of credits: said once, and the lines carry on without a voice.
+      if (!ev.url && /402|credits/i.test(ev.error ?? '') && !noCredits) {
+        noCredits = true;
+        dispatch(game.addLine({ line: { kind: 'note', text: 'Inworld is out of credits, so these lines come without a voice until credits are added.' } }));
+      }
+      audio[ev.index] = ev.url;
+      if (ev.url && lineKeys[ev.index]) dispatch(game.setLineAudio({ key: lineKeys[ev.index], audio: ev.url }));
+      arrived[ev.index]?.(ev.url);
+      return;
+    }
+    if (ev.type === 'thought') {
+      const t = ev.thought;
+      enqueue(() => {
+        dispatch(game.addLine({ line: { kind: 'thought', stage: ev.stage, name: t.name, text: t.text ?? '', effects: t.effects ?? [] } }));
+        playThought(t.id);
+        pulse(0.8, '#cfe8e2');
+      }, 2600);
+      return;
+    }
+    if (ev.type === 'options') {
+      const options = ev.options ?? [];
+      enqueue(() => {
+        dispatch(game.turnEnded());
+        dispatch(game.setOptions(options));
+      }, 0, true);
+    }
+  };
+
+  try {
+    // A turn picked up after a reload replays from its start, then carries on live.
+    const res = resume ? await fetch('/api/turn', { cache: 'no-store' }) : await fetch('/api/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const raw = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (raw) handle(JSON.parse(raw));
+      }
+    }
+    await enqueue(() => { keysOff(); dispatch(game.turnEnded()); }, 0, true);
+  } catch (e) {
+    dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${(e as Error).message}` } }));
+  } finally {
+    dispatch(game.turnEnded());
+    stripRest(); // never left spinning if no result came
+    keysOff();
+    setMood('idle');
+    setThermal(false);
+  }
+}

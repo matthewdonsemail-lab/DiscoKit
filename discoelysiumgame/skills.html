@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Skills — bound to log.db</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,600;1,400&family=Geologica:wght@300;400;500;600;700&display=swap');
+    :root { --int: #6cc6ce; --psy: #705cbb; --phy: #c6496b; --mot: #e4b934; --text: #c5c9b5; --dim: #8b8576; --red: #be3c1c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b0a09; color: var(--text); font-family: 'Quattrocento', serif; }
+    header { padding: 24px 32px 8px; display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+    header h1 { margin: 0; color: white; letter-spacing: 2px; text-transform: uppercase; font-size: 22px; }
+    header a { color: var(--dim); font-family: 'Open Sans', sans-serif; font-size: 13px; }
+    main { display: grid; grid-template-columns: minmax(380px, 46%) 1fr; gap: 24px; padding: 8px 32px 32px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .attr h2 { margin: 18px 0 8px; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .skill { background: none; border: 2px solid transparent; padding: 0; cursor: pointer; position: relative; aspect-ratio: 3 / 4; overflow: hidden; }
+    .skill img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.35) brightness(.85); transition: filter .15s; }
+    .skill:hover img, .skill.on img { filter: none; }
+    .skill.on { border-color: currentColor; }
+    .skill span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 2px; font-size: 9px; letter-spacing: .5px; text-transform: uppercase; color: white; background: linear-gradient(transparent, #000c); }
+    .Intellect { color: var(--int); } .Psyche { color: var(--psy); } .Physique { color: var(--phy); } .Motorics { color: var(--mot); }
+    form { display: flex; gap: 8px; margin-top: 22px; }
+    input { flex: 1; background: #1a1816; border: 1px solid #3a352f; color: white; padding: 10px 12px; font: inherit; }
+    button.go { background: var(--red); color: white; border: 0; padding: 10px 16px; font-family: 'Open Sans', sans-serif; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+    #panel { min-height: 60vh; }
+    .who { display: flex; gap: 16px; align-items: flex-start; }
+    .who img { width: 120px; border: 2px solid currentColor; }
+    .who h3 { margin: 0 0 4px; font-size: 26px; text-transform: uppercase; letter-spacing: 2px; }
+    .tag { color: white; margin: 6px 0; }
+    .desc { color: var(--dim); font-size: 14px; line-height: 1.5; white-space: pre-line; }
+    .q { font-family: 'Open Sans', sans-serif; font-size: 11px; color: #5d584f; margin: 12px 0; }
+    .hit { border-left: 2px solid #3a352f; padding: 6px 0 6px 14px; margin: 14px 0; }
+    .hit .meta { font-family: 'Open Sans', sans-serif; font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+    .hit p { margin: 4px 0; line-height: 1.45; }
+    .hit b { color: white; text-transform: uppercase; font-size: 13px; letter-spacing: 1px; }
+    .hit .me b { color: var(--red); }
+    .wait { color: var(--dim); font-style: italic; }
+    .src { font-family: 'Open Sans', sans-serif; font-size: 11px; }
+    .src a { color: var(--dim); }
+    /* Your levels, from how you talk. */
+    .skill .lv { position: absolute; top: 3px; right: 4px; font: 600 15px/1 'Spectral', serif; color: white; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+    .attr h2 .av { margin-left: 6px; color: white; letter-spacing: 0; font-size: 15px; }
+    .sheet { margin: 14px 0 6px; padding: 10px 12px; border-left: 3px solid currentColor; background: rgba(255,255,255,.03); }
+    .sheet .lvrow { display: flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #8b8576; }
+    .sheet .lvrow b { font: 600 26px/1 'Spectral', serif; color: white; letter-spacing: 0; }
+    .sheet .pips { display: flex; gap: 4px; }
+    .sheet .pips i { width: 16px; height: 8px; border: 1px solid currentColor; opacity: .35; }
+    .sheet .pips i.on { background: currentColor; opacity: 1; }
+    .sheet .lvnote { margin: 6px 0 8px; font-size: 12px; color: #8b8576; }
+    .sheet h4, h4.bound { margin: 10px 0 4px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #8b8576; }
+    .sheet p.me { margin: 4px 0; }
+    .sheet .when { color: #5d584f; font-size: 11px; }
+    .cabinet .thought { margin: 8px 0; padding: 8px 10px; border-left: 2px solid #cfe8e2; background: rgba(207,232,226,.05); }
+    .cabinet .thought b { color: #cfe8e2; text-transform: uppercase; letter-spacing: 1px; font-weight: normal; }
+    .cabinet .thought span { margin-left: 8px; font-size: 11px; color: #8b8576; letter-spacing: 1px; }
+    .cabinet .thought p { margin: 4px 0; font-size: 13px; color: #a9ad9c; max-height: 4.2em; overflow: hidden; }
+    .cabinet .thought i { font-style: normal; font-size: 11px; color: #8b8576; margin-right: 8px; }
+    .cabinet .thought.internalizing { opacity: .85; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Skills — bound to log.db</h1>
+    <a href="/">← back to the game</a>
+    <a href="pairs.html">skills × your messages</a>
+  </header>
+  <main>
+    <section>
+      <div id="attrs"></div>
+      <form id="search">
+        <input id="q" placeholder="Search everything in log.db…" autocomplete="off">
+        <button class="go">Search</button>
+      </form>
+    </section>
+    <section id="panel"><p class="wait">Pick a skill. Each one searches your messages with its own words from the wiki.</p></section>
+  </main>
+  <script type="module" src="src/pages/skills.ts"></script>
+</body>
+</html>

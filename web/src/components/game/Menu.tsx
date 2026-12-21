@@ -1,0 +1,87 @@
+'use client';
+
+// The menu, bottom left, out of the way until the mouse finds it: your threads (back to an
+// old one, or a new one), the Thought Cabinet, your character and settings, picked the way
+// the character panel picks OVERVIEW / INFO. The sound lives in settings.
+import { useState } from 'react';
+import { useAppDispatch, useAppSelector } from '~/store/hooks';
+import { game, type Panel } from '~/store/gameSlice';
+import { play } from '~/lib/audio';
+
+type Thread = { id: number; startedAt: string; lastAt: string; lines: number; title: string; last: string; open: boolean };
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+
+const PANELS: [Exclude<Panel, null>, string, string][] = [
+  ['cabinet', 'Thought Cabinet', 'Your thoughts (T)'],
+  ['character', 'Character', 'Your skill levels, from your messages (C)'],
+  ['settings', 'Settings', 'Sound, and the thread you are in'],
+];
+
+export default function Menu() {
+  const panel = useAppSelector((s) => s.game.panel);
+  const dispatch = useAppDispatch();
+  const [threads, setThreads] = useState<Thread[] | null>(null);
+  const toggleThreads = async () => {
+    play('hover');
+    if (threads) return setThreads(null);
+    setThreads(await fetch('/api/threads').then((r) => r.json()).catch(() => []));
+  };
+  const newThread = async () => {
+    play('restart');
+    await fetch('/api/threads', { method: 'POST' });
+    location.reload();
+  };
+  const openThread = async (t: Thread) => {
+    if (t.open) return setThreads(null);
+    play('restart');
+    await fetch('/api/threads/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) });
+    location.reload();
+  };
+  const item = (on: boolean, label: string, title: string, onClick: () => void) =>
+    on ? (
+      <b title={title} onClick={onClick}>
+        {label}
+      </b>
+    ) : (
+      <button title={title} onClick={onClick}>
+        {label}
+      </button>
+    );
+  return (
+    <div className={`menu${threads ? ' open' : ''}`}>
+      {threads && (
+        <ol className='threads'>
+          {threads.map((t) => (
+            <li key={t.id}>
+              <button className={t.open ? 'open' : ''} onClick={() => openThread(t)} title={t.open ? 'The thread you are in' : 'Go back to this thread'}>
+                <b>{clip(t.title, 70)}</b>
+                <span>
+                  {when(t.lastAt)} · {t.lines} lines{t.open ? ' · here now' : ''}
+                </span>
+              </button>
+            </li>
+          ))}
+          <li>
+            <button className='new' onClick={newThread} title='Start a new thread; this one is kept to come back to'>
+              + New thread
+            </button>
+          </li>
+        </ol>
+      )}
+      <nav className='pick'>
+        {item(!!threads, 'Threads', 'Your threads: go back to one, or start a new one', toggleThreads)}
+        {PANELS.map(([p, label, title]) => (
+          <span key={p}>
+            <i>/</i>
+            {item(panel === p, label, title, () => {
+              play('hover');
+              dispatch(game.openPanel(panel === p ? null : p));
+            })}
+          </span>
+        ))}
+      </nav>
+    </div>
+  );
+}

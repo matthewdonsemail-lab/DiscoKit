@@ -1,0 +1,10 @@
+{
+  "id": "authority",
+  "name": "Authority",
+  "attribute": "Psyche",
+  "tagline": "Intimidate the public. Assert yourself.",
+  "coolFor": "Leaders, Experts of Psychological Warfare, Respect-Junkies",
+  "description": "Authority urges you to assert and reassert your dominance over those around you. It enables you to understand the power dynamics of groups of thugs, know how far you can push a perpetrator, and how to establish control of situations.\n\nAt high levels, Authority demands respect; even a perceived slight could send you into knee-breaking mode. With low Authority, however, you’re forever in awkward situations – like when you suffer psychological breakdowns after you yell at teenagers and they laugh at you.",
+  "portrait": "authority.png",
+  "source": "https://discoelysium.fandom.com/wiki/Authority"
+}

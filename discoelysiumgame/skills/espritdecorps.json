@@ -1,0 +1,10 @@
+{
+  "id": "espritdecorps",
+  "name": "Esprit de Corps",
+  "attribute": "Psyche",
+  "tagline": "Connect to Station 41. Understand cop culture.",
+  "coolFor": "Cops, Cop-Aficionados, Pretend-Cops",
+  "description": "Esprit de Corps is the very spirit of policing: the cop-geist. It enables you to understand your blue-souled sisters and brothers – not only by picking up subtle signals from your partner, but by witnessing flash-sideways scenes as they play out in your precinct.\n\nAt high levels, you’ll be the very heart of the police force: not only willing and able but obliged to take a bullet for your partner. However, without Esprit de Corps you’ll be flying blind, unable to understand discreet remarks colleagues make in high-stakes situations; remarks that might just save your life.",
+  "portrait": "espritdecorps.png",
+  "source": "https://discoelysium.fandom.com/wiki/Esprit_de_Corps"
+}

@@ -1,0 +1,84 @@
+'use client';
+
+// Settings, over the game: the sound (volume, ambience, effects, on or off) and the thread
+// you're in. Each choice is picked the way the character panel picks OVERVIEW / INFO.
+import { useAppDispatch, useAppSelector } from '~/store/hooks';
+import { settings } from '~/store/settingsSlice';
+import { play } from '~/lib/audio';
+import type { Volumes } from '~/lib/audio';
+
+const SLIDERS: [keyof Volumes, string, string][] = [
+  ['master', 'Volume', 'Everything you hear'],
+  ['ambience', 'Ambience', 'The room around you'],
+  ['effects', 'Effects', 'Checks, picks and the interface'],
+];
+
+// Two or more choices, the chosen one white on black: OVERVIEW / INFO.
+export function Pick<T extends string>({ value, options, onPick }: { value: T; options: [T, string][]; onPick: (v: T) => void }) {
+  return (
+    <span className='pick'>
+      {options.map(([v, label], i) => (
+        <span key={v}>
+          {i > 0 && <i>/</i>}
+          {v === value ? <b>{label}</b> : <button onClick={() => onPick(v)}>{label}</button>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export default function SettingsPanel({ onClose, leaving = false }: { onClose: () => void; leaving?: boolean }) {
+  const { volumes, muted } = useAppSelector((s) => s.settings);
+  const dispatch = useAppDispatch();
+  const restart = async () => {
+    if (!confirm('Restart from scratch? This thread is kept in life.db but closed.')) return;
+    play('restart');
+    await fetch('/api/session/new', { method: 'POST' });
+    location.reload();
+  };
+  return (
+    <div className={`panel-screen settings-screen${leaving ? ' leaving' : ''}`}>
+      <button className='panel-x' onClick={onClose} title='Close (Esc)' aria-label='Close'>
+        ✕
+      </button>
+      <div className='settings'>
+        <h2>Settings</h2>
+        <section style={{ '--i': 0 } as React.CSSProperties}>
+          <h3>
+            Sound
+            <Pick
+              value={muted ? 'off' : 'on'}
+              options={[['on', 'On'], ['off', 'Off']]}
+              onPick={(v) => {
+                if ((v === 'off') !== muted) dispatch(settings.toggleMute());
+                if (v === 'on') play('hover');
+              }}
+            />
+          </h3>
+          {SLIDERS.map(([k, label, note], i) => (
+            <label key={k} className={muted ? 'muted' : ''} style={{ '--i': i + 1, '--v': volumes[k] } as React.CSSProperties}>
+              <span className='name'>
+                {label}
+                <small>{note}</small>
+              </span>
+              <input type='range' min={0} max={1} step={0.01} value={volumes[k]} onChange={(e) => dispatch(settings.setVolume({ which: k, value: Number(e.target.value) }))} onPointerUp={() => k !== 'ambience' && play('hover')} />
+              <span className='value'>{Math.round(volumes[k] * 100)}</span>
+            </label>
+          ))}
+        </section>
+        <section style={{ '--i': 4 } as React.CSSProperties}>
+          <h3>Thread</h3>
+          <div className='row'>
+            <span className='name'>
+              Restart
+              <small>Close this thread and start again from scratch. It stays in life.db.</small>
+            </span>
+            <button className='act' onClick={restart}>
+              Restart
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

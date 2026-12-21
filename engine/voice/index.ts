@@ -1,0 +1,72 @@
+// Each skill's new line, spoken in the game's own voice.
+//
+// The game's recorded lines (clips.ts) give each skill its voice: the clips of that skill's
+// lines closest to what it's saying are cloned, by one of two engines:
+//   - Kyutai Pocket TTS (the default, LIFE_TTS=pocket): local, on the CPU, no credits
+//     (pocket.ts, pocketClone.ts, pocketServer.ts, mastering.ts)
+//   - Inworld (inworld.ts, inworldVoices.ts): cloned voices in a small pool under the free plan
+// Clips and spoken lines are cached under data/voice/ (lines.ts); problems go to
+// data/voice/voice.log (log.ts).
+import { mkdirSync } from 'node:fs';
+import { createClips } from './clips.ts';
+import { createInworld } from './inworld.ts';
+import { createInworldVoices } from './inworldVoices.ts';
+import { createLines } from './lines.ts';
+import { createVoiceLog } from './log.ts';
+import { createMastering } from './mastering.ts';
+import { voicePaths } from './paths.ts';
+import { createPocket } from './pocket.ts';
+import { createPocketClone } from './pocketClone.ts';
+import { createPocketServer } from './pocketServer.ts';
+import { engineOf, pocketUrl } from './settings.ts';
+import { messageOf } from './helpers.ts';
+import type { LifeVoice, VoiceRef } from './types.ts';
+
+export type { LifeVoice, LineTimes, VoiceRef } from './types.ts';
+
+export function createLifeVoice(repo: string): LifeVoice {
+  const paths = voicePaths(repo);
+  for (const d of [paths.dir, paths.clipsDir, paths.linesDir]) mkdirSync(d, { recursive: true });
+  const log = createVoiceLog(paths.logFile);
+  const engine = () => engineOf(repo);
+
+  const clips = createClips(repo, paths, log);
+  const inworldVoices = createInworldVoices(paths, createInworld(repo, log), clips, log);
+
+  const url = pocketUrl(repo);
+  const server = createPocketServer(repo, url);
+  const clone = createPocketClone(repo, paths, clips, log);
+  const pocket = createPocket(url, paths, server, clone, createMastering(paths.irDir), log);
+  const lines = createLines(paths.linesDir);
+
+  // Speak a new line. refs: the skill's closest original lines that have clips, best first.
+  // Returns the URL the page plays it from.
+  // how: a delivery for a voice that isn't one of the 24 skills (a thought).
+  async function speak(skill: string, text: string, refs: VoiceRef[], how: string | null = null): Promise<string> {
+    if (engine() === 'pocket') return pocket.speak(skill, text, refs, !!how); // a thought comes with its own delivery
+    return inworldVoices.speak(skill, text, refs, how);
+  }
+
+  // A voice already cloned, to lend: the first of these skills that has one, else the one
+  // used last. A thought speaks in a borrowed voice, so it never costs a clone or pushes a
+  // skill's voice out of the pool.
+  // only: the voices that may be lent (the skills'), so one thought never borrows another's.
+  function lend(prefer: string[] = [], only: string[] | null = null): string | null {
+    if (engine() === 'pocket') return prefer[0] ?? only?.[0] ?? null; // no pool to fill: every voice is free
+    return inworldVoices.lend(prefer, only);
+  }
+
+  // Pocket TTS is the default: start it now, with the game, so the first line doesn't wait for it.
+  if (engine() === 'pocket') server.up().catch((e: unknown) => log(`pocket: ${messageOf(e)}`));
+
+  return {
+    clipFor: clips.clipFor,
+    speak,
+    serve: lines.serve,
+    fileOf: lines.fileOf,
+    log,
+    lend,
+    warm: (skill, refs) => clone.clonedVoice(skill, refs),
+    timesOf: pocket.timesOf,
+  };
+}

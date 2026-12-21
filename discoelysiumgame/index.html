@@ -1,0 +1,38 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+
+    <title>Disco Elysium — your life</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+
+    <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+    <div class="outerContainer">
+        <h3 class="written-in-ink"><a href="https://www.inklestudios.com/ink">WRITTEN IN INK</a> · <a href="skills.html">SKILLS</a> · <a href="voices.html">VOICES</a></h3>
+        <!-- The template's demo story stays hidden from the first paint; src/pages/life is the game. -->
+        <div id="story" class="container" style="display: none">
+            <div class="header">
+                <h1>Disco Elysium</h1>
+                <h2 class="byline"></h2>
+            </div>
+        </div>
+    </div>
+    <div class="photoContainer">
+        <div class="charframe">
+            <img src="images/portraitframe.png" alt="Background frame of portrait.">
+        </div>
+        <div class="charphoto" >
+        </div>
+    </div>
+
+    <script type="module" src="src/pages/story.ts"></script>
+    <script type="module" src="src/pages/life/index.ts"></script>
+</body>
+</html>

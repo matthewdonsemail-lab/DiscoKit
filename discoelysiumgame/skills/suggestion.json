@@ -1,0 +1,10 @@
+{
+  "id": "suggestion",
+  "name": "Suggestion",
+  "attribute": "Psyche",
+  "tagline": "Charm men and women. Play the puppet-master.",
+  "coolFor": "Diplomats, Charmers, Sociopaths",
+  "description": "Suggestion urges a soft-power approach. If people think they want what you want, you’ve already won. This skill enables you to implant ideas into the minds of others. You can make the citizens like you more. You can make gangsters turn on each other, too; many crime-rings have been broken by just a little doubt, after all.\n\nAt high levels, Suggestion makes you affable to everyone and more resistant to their charms in turn. But all that schmoozing and oozing charm will make you slimy. And you’ll know it, even if no one else does. With low levels of Suggestion, though, you’ll have difficulty getting any kind of rapport with others. You’ll be alone, both during the day and at night.",
+  "portrait": "suggestion.png",
+  "source": "https://discoelysium.fandom.com/wiki/Suggestion"
+}

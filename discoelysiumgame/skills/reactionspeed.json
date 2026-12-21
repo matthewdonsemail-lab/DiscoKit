@@ -1,0 +1,10 @@
+{
+  "id": "reactionspeed",
+  "name": "Reaction Speed",
+  "attribute": "Motorics",
+  "tagline": "The quickest to react. An untouchable man.",
+  "coolFor": "Shot-Dodgers, Thinkers on their Feet, Pinball-Heads",
+  "description": "Reaction Speed is the agility of your body and mind. It is instinct. It enables you to dodge punches, knives, bullets. Also suckers punches of the verbal kind. You’ll be more streetwise, never lost for words or lacking a witty comeback. Your mental alacrity lets you connect little details on the fly, working in tandem with your Intellect skills.\n\nAt high levels, Reaction Speed makes your twitch-reflex freakishly good. However, when your body acts before your mind, innocent situations can turn bad fast. You’re high strung, overly alert. At low levels, though, you won’t be the one shooting first – which probably means you won’t be shooting at all.",
+  "portrait": "reactionspeed.png",
+  "source": "https://discoelysium.fandom.com/wiki/Reaction_Speed"
+}

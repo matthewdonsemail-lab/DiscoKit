@@ -1,0 +1,68 @@
+// Your conversations, from log.db: gathered for the prefix, the latest, and formatted.
+import { DatabaseSync } from 'node:sqlite';
+import { EXCLUDE } from '../constants/patterns.ts';
+import { LIFE_TOKENS } from '../constants/context.ts';
+import { LOG_DB, ME, OWNER, PLAYER } from '../constants/owner.ts';
+import { rows } from '../utils/sqlite.ts';
+import { day } from '../utils/text.ts';
+import type { Cast } from '../types/index.ts';
+
+interface Chunk {
+  id?: number;
+  platform: string;
+  at: string | null;
+  withWho: string;
+  text: string;
+}
+
+const mine = (r: Chunk) => OWNER.some((h) => r.text.includes(`@${h}:`)) && !EXCLUDE.test(r.text);
+
+// One conversation as a line: [date platform with who] <player>: ... / them: ...
+export function formatChunk(r: Chunk): string {
+  let who: string[] = [];
+  try {
+    who = JSON.parse(r.withWho) as string[];
+  } catch {}
+  const text = r.text
+    .split('\n')
+    .filter((l) => !/^\(\d+ more line/.test(l))
+    .map((l) => l.replace(/^@([^:]+):/, (_, h: string) => (ME.has(h) ? `${PLAYER}:` : `${h}:`)))
+    .join(' / ');
+  return `[${day(r.at)} ${r.platform}${who.length ? ` with ${who.slice(0, 3).join(', ')}` : ''}] ${text}`;
+}
+
+// Your life for the prefix: each skill's best-matching conversations, taken in turn
+// across all 24 so every skill's themes are there, until the budget is used.
+export function gatherLife(cast: Cast): string[] {
+  const log = new DatabaseSync(LOG_DB, { readOnly: true });
+  const q = log.prepare(
+    `select c.rowId as id, c.platform, c.at, c.withWho, c.text from searchChunksText join searchChunks c on c.rowId = searchChunksText.rowid
+     where searchChunksText match ? order by bm25(searchChunksText) limit 6000`,
+  );
+  const lists = [...cast.values()].map((c) => rows<Chunk>(q, c.distinct.map((w) => `"${w}"`).join(' OR ')).filter(mine));
+  log.close();
+  const budget = LIFE_TOKENS * 4;
+  const seen = new Set<number | undefined>();
+  const picked: [string, string][] = [];
+  let used = 0;
+  for (let i = 0; used < budget && lists.some((l) => i < l.length); i++) {
+    for (const l of lists) {
+      const r = l[i];
+      if (!r || seen.has(r.id)) continue;
+      const entry = formatChunk(r);
+      if (used + entry.length > budget) break;
+      seen.add(r.id);
+      used += entry.length;
+      picked.push([r.at ?? '', entry]);
+    }
+  }
+  return picked.sort((a, b) => a[0].localeCompare(b[0])).map(([, e]) => e);
+}
+
+// Your latest conversations anywhere, newest first.
+export function latest(n = 25): string[] {
+  const log = new DatabaseSync(LOG_DB, { readOnly: true });
+  const found = rows<Chunk>(log.prepare('select platform, at, withWho, text from searchChunks order by at desc limit 400'));
+  log.close();
+  return found.filter(mine).slice(0, n).map(formatChunk);
+}

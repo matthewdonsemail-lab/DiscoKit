@@ -1,0 +1,33 @@
+import type { NextConfig } from 'next';
+import { resolve } from 'node:path';
+
+// The game, built the way the skill editor is: Next.js, React, Redux, Tailwind.
+// The engine (../engine/) and the skill editor's own source
+// (../skill-editor, a submodule) live outside web/, so Turbopack's root is the repo.
+const nextConfig: NextConfig = {
+  // The local models (transformers.js, onnxruntime) and the MCP client run as plain Node
+  // packages on the server, not bundled.
+  serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk'],
+  // Every route here reads live data (your messages, the thread), nothing to prerender.
+  cacheComponents: false,
+  turbopack: {
+    root: resolve(import.meta.dirname, '..'),
+    // The skill editor's files sit outside web/: their imports must find this app's
+    // packages, not some other copy up the folder tree (two Reacts break hooks).
+    resolveAlias: Object.fromEntries(['react', 'react-dom', 'react-redux', '@reduxjs/toolkit', 'redux', 'next'].map((m) => [m, `./node_modules/${m}`])),
+    rules: {
+      '*.css': [
+        // The skill editor's own styles, scoped to the character panel (.editor) as they load.
+        {
+          condition: { path: /skill-editor[\\/]src[\\/]styles[\\/]/ },
+          loaders: [resolve(import.meta.dirname, 'loaders/scope-editor-css.cts')],
+          as: '*.js',
+        },
+        { loaders: ['@tailwindcss/turbopack'], as: '*.css' },
+      ],
+    },
+  },
+  images: { unoptimized: true },
+};
+
+export default nextConfig;

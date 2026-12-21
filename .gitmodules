@@ -1,0 +1,6 @@
+[submodule "data/disco-api"]
+	path = data/disco-api
+	url = https://github.com/msyavuz/disco-api
+[submodule "skill-editor"]
+	path = skill-editor
+	url = https://github.com/quilliepie/disco-elysium-skill-editor

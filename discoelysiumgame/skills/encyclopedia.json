@@ -1,0 +1,10 @@
+{
+  "id": "encyclopedia",
+  "name": "Encyclopedia",
+  "attribute": "Intellect",
+  "tagline": "Call upon all your knowledge. Produce fascinating trivia.",
+  "coolFor": "Thinkers, Historians, Trivia Freaks",
+  "description": "Encyclopedia makes you a know-it-all, turning your mind into a database of facts. It enables you to draw on these facts innately, offering a wealth of background knowledge to all things related and unrelated to your case. Who knows when the history of cigarette brands will provide the breakthrough you need to arrest a murderer – or when knowledge of pre-Revolutionary guns might save a life?\n\nAt high levels, Encyclopedia shares this wealth of knowledge to an almost overwhelming degree – while it may give you crucial breakthroughs, it more often will clutter your mind with useless tidbits. With low levels of Encyclopedia, though, you’ll be forced to work with only the clues in front of you. Without any background knowledge, copping is going to be tough stuff.",
+  "portrait": "encyclopedia.png",
+  "source": "https://discoelysium.fandom.com/wiki/Encyclopedia"
+}

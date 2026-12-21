@@ -1,0 +1,49 @@
+node_modules/
+dist/
+
+# Your own messages and conversations: never committed
+data/sessions/
+discoelysiumgame/data/
+PAIRS.md
+data/life.db
+data/life.db-*
+data/life.backup-*.db
+
+# Your sound effects: kept local, never committed or pushed
+sfx/
+
+# The character page, built from skill-editor/ + patches/ (npm run build:character)
+.build/
+discoelysiumgame/character/
+
+# Your own data, read from your messages: never committed
+data/stats.json
+data/character.json
+data/weights.json
+data/voice/
+data/replies/
+data/thoughts/
+
+# Thoughts found in your messages (scripts/pairThoughts.py): they quote you, never committed
+data/thoughts-discovered.json
+data/thought-pairs-raw.json
+data/pairThoughts.log
+
+# Frames, clips and audio taken from the game for reference: kept local
+references/
+
+# Local tooling and build leftovers
+.claude/
+*.js.map
+web/tsconfig.tsbuildinfo
+web/next-env.d.ts
+
+# Your API keys: never committed (copy .env.example to .env.local)
+.env.local
+.env*.local
+
+# The writer's own workspace (notes it keeps about you between turns): never committed
+data/agent/
+
+# Line embeddings from the local MiniLM model (lifeEmbed.js): rebuilt automatically
+data/embeddings/

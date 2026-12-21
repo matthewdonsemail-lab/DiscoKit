@@ -1,0 +1,28 @@
+// Each skill's themes in a life: what you say that shows it (stats/compute.ts reads them).
+
+export const THEMES: Record<string, string> = {
+  logic: 'why|because|therefore|logic|logical|makes? sense|figure out|reason|deduc|conclu|prove|proof|evidence|if then|so basically|which means|the math|calculat|analy',
+  encyclopedia: 'fact|history|histor|actually|did you know|wikipedia|century|ancient|origin|invented|technically|apparently|research|according to|documentary|trivia',
+  rhetoric: 'argue|argument|debate|politic|convince|point is|counterpoint|wrong about|actually no|debunk|ideolog|capitalis|communis|leftist|right wing|govern|policy',
+  drama: 'lol jk|lying|lie|pretend|act like|fake|bullshit|bs|joking|kidding|dramatic|drama|acting|role|bluff|honestly|trust me|swear',
+  conceptualization: 'idea|creative|design|art|artist|draw|music|song|write|writing|story|aesthetic|vibe|concept|imagine|vision|brand|logo|film|video edit',
+  visualcalculus: 'distance|angle|map|route|measure|metre|meter|km|blueprint|layout|geometry|diagram|grid|pixel|coordinate|3d|render|model',
+  volition: 'keep going|don.?t give up|discipline|resist|willpower|stay strong|no more|quit|quitting|stopped|motivation|grind|push through|i will|i.?m going to|tomorrow i',
+  inlandempire: 'feel like|weird|strange|dream|dreamt|universe|spirit|soul|haunted|cursed|a sign|manifest|gut feeling|intuition|ghosts?\\b(?!_)|magic|astrology|meant to be|destiny|fate',
+  empathy: 'how are you|you ok|are you okay|sorry to hear|feel for|that sucks|proud of you|love you|miss you|care|hug|support|understand you|hope you',
+  authority: 'listen|do it|you need to|you must|now\\b|respect|boss|in charge|lead|command|my rules|don.?t tell me|shut up|deal with it|i decide|orders',
+  espritdecorps: 'team|crew|the boys|lads|bro|brother|squad|together|partner|we.?re|our guys|community|server|group chat|homie|mate',
+  suggestion: 'deal|offer|pitch|sell|sales|client|customer|lead|convince them|persuade|favour|favor|would you|could you|dm me|collab|affiliate|retweet',
+  endurance: 'tired|exhausted|no sleep|slept|sick|ill|ill\\b|hungry|starving|ate|eat|food|health|hours straight|all night|survive|keep going|endure',
+  painthreshold: 'pain|hurt|hurts|injur|bleed|bruise|tattoo|cold shower|suffer|ache|toothache|headache|broke my|cut myself|sore',
+  physicalinstrument: 'gym|lift|lifting|bench press|squat|deadlift|workout|muscle|protein|strong|fight|punch|boxing|mma|went for a run|sprint|push.?ups|gains|beat (?:him|them) up',
+  electrochemistry: 'smoke|smoking|cig|vape|weed|joint|drink|drinking|drunk|beer|vodka|whisk|wine|pint|coffee|caffeine|party|high|stoned|pill|coke|sex|horny|sugar|energy drink|hangover',
+  shivers: 'city|street|weather|rain|raining|freezing|wind|at night|the sea|beach|walk|walking|outside|town|traffic|motorbike|neighbo|sky|river|sunset|sunrise',
+  halflight: 'scared|afraid|fear|panic|anxious|anxiety|paranoi|threat|danger|angry|rage|furious|kill|attack|enemy|hate|fight me|watch out|nervous',
+  handeyecoordination: 'aim|shot|shoot|game|gaming|play|fps|ranked|clutch|throw|catch|skate|drive|driving|typing|type fast|reflex',
+  perception: 'notice|noticed|saw|seen|look at|did you see|smell|heard|hear|spot|detail|watch|looked|appear|screenshot',
+  reactionspeed: 'quick|fast|instant|immediately|asap|right away|now now|rush|hurry|reply|replied|respond|first|beat you',
+  savoirfaire: 'style|cool|swag|drip|outfit|fit|clothes|fashion|smooth|flex|vibe check|stylish|look good|haircut|shoes|trick',
+  interfacing: 'code|coding|build|built|bug|fix|fixed|api|deploy|script|tool|app|computer|laptop|install|hack|repo|github|mcp|cli|terminal|database|automat',
+  composure: 'calm|chill|relax|cool it|fine|i.?m good|no worries|whatever|keep it together|composed|unbothered|don.?t care|poker face|breathe|stress',
+};
