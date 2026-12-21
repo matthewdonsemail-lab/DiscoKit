@@ -1,0 +1,33 @@
+# The DiscoKit page (site/) on Cloudflare Pages (project discokit, discokit.pages.dev):
+# deployed whenever site/ changes on main, the way log's site deploys. Needs the repo secret
+# CLOUDFLARE_API_KEY (a Cloudflare API token that can edit Pages) and the repo variable
+# CLOUDFLARE_ACCOUNT_ID.
+name: Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/cloudflare.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Upload to Cloudflare Pages (discokit, discokit.pages.dev)
+        run: npx --yes wrangler@4 pages deploy site --project-name discokit --branch main --commit-hash "${{ github.sha }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
