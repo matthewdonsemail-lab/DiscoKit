@@ -31,7 +31,8 @@ export type LifeGame = {
   saveCharacter(body: unknown): unknown;
   skill(id: string): unknown;
   around(id: string): unknown;
-  voiceFile(name: string): string | null;
+  voiceFile(name: string): Promise<string | null>;
+  voiceLive(name: string): ReadableStream<Uint8Array> | null;
   progress(): unknown;
   heard(steps: unknown): void;
   journal(): unknown;

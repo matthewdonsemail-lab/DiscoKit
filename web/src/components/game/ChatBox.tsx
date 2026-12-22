@@ -50,6 +50,9 @@ export default function ChatBox() {
   // was typed before; click the mic again to stop, and the text stays to edit or send.
   const [mic, setMic] = useState<DictationState | null>(null);
   const [micWhy, setMicWhy] = useState('');
+  // A browser only lends the microphone to this computer's own page; a phone's keyboard has one.
+  const [canHear, setCanHear] = useState(false);
+  useEffect(() => setCanHear(!!navigator.mediaDevices?.getUserMedia), []);
   const dictating = useRef<Dictation | null>(null);
   const before = useRef('');
   const stopMic = async () => {
@@ -128,7 +131,7 @@ export default function ChatBox() {
             }
           }}
         />
-        {!STATIC_SITE && (
+        {!STATIC_SITE && canHear && (
           <button
             type='button'
             className={`mic${mic ? ` ${mic}` : ''}`}

@@ -165,7 +165,9 @@ export function createLifeGame(opts: GameOptions) {
       return s && hasLocalDb() ? skillAround(LOG_DB, id, s.name) : null;
     },
     // A spoken line's mp3 on disk, or null.
-    voiceFile: (name: string) => ctx.voice.fileOf(name),
+    voiceFile: (name: string) => ctx.voice.settled(name).then(() => ctx.voice.fileOf(name)),
+    // One being spoken now: its sound as it's made, or null.
+    voiceLive: (name: string) => ctx.voice.liveOf(name),
     progress: () => me.progress(),
     // What the page measured of the last turn (how long he waited, what he heard), kept with it.
     heard(raw: unknown) {

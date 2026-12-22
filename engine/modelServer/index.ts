@@ -15,9 +15,15 @@ export type ModelServer = {
   up(): Promise<boolean>;
   // A request, answered in full. If the server stops before it has answered, it's started again.
   send(path: string, init: RequestInit): Promise<ModelReply>;
+  // The same, handing the answer over as it arrives. If it breaks off part way, read is
+  // called again with a new one, from its start.
+  ask<T>(path: string, init: RequestInit, read: (r: Response) => Promise<T>): Promise<T>;
 };
 
 const TRIES = 4;
+
+// Thrown while reading an answer: a fault that asking again wouldn't mend.
+export class Final extends Error {}
 
 // Minutes a model stays loaded with nothing to do (MODEL_IDLE_MINUTES in .env.local).
 export function idleMinutes(repo: string): number {
@@ -62,7 +68,10 @@ export function createModelServer(o: { name: string; url: string; launch: () => 
     return starting;
   }
 
-  async function send(path: string, init: RequestInit): Promise<ModelReply> {
+  const send = (path: string, init: RequestInit): Promise<ModelReply> =>
+    ask(path, init, async (r) => ({ ok: r.ok, status: r.status, body: Buffer.from(await r.arrayBuffer()) }));
+
+  async function ask<T>(path: string, init: RequestInit, read: (r: Response) => Promise<T>): Promise<T> {
     let why = "it didn't start";
     for (let i = 0; i < TRIES; i++) {
       // One that's going down can still say it's ready for a moment: give it time to be gone.
@@ -70,15 +79,16 @@ export function createModelServer(o: { name: string; url: string; launch: () => 
       if (!(await up())) break;
       try {
         const r = await fetch(`${url}${path}`, init);
-        const body = Buffer.from(await r.arrayBuffer());
-        if (r.status !== 503) return { ok: r.ok, status: r.status, body };
+        if (r.status !== 503) return await read(r);
+        await r.body?.cancel();
         why = 'it was stopping';
       } catch (e) {
+        if (e instanceof Final) throw e;
         why = e instanceof Error ? e.message : String(e);
       }
     }
     throw new Error(`${name} isn't running at ${url} (${why})`);
   }
 
-  return { ready, up, send };
+  return { ready, up, send, ask };
 }

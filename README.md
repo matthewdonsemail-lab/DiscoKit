@@ -108,6 +108,10 @@ Settings also shows how the game reads your life (log on this computer, or signe
 
 ---
 
+### On your phone
+
+It all runs on your computer; the phone is only a screen. Put both on the same Wi-Fi, open Settings, Your phone, **Show the code**, and scan it. The code works once, for ten minutes, and signs that phone in. Without it, nobody else on the Wi-Fi can see anything, and the connection is encrypted. The game itself (port 3000) answers only this computer. Your keys can't be read or changed from a phone ([web/src/server/phone.ts](web/src/server/phone.ts)).
+
 ## Running it
 
 You need:

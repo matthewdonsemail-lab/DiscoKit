@@ -148,6 +148,25 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     };
   }, [dispatch, store, openWhenReady]);
 
+  // Back to this page after playing on your phone (or the computer): the thread moved on
+  // there, so it's read again.
+  useEffect(() => {
+    const back = async () => {
+      const now = store.getState().game;
+      if (document.hidden || now.busy || now.loading) return;
+      const [saved, turn] = await Promise.all([
+        fetch('/api/session?open=0').then((r) => r.json()).catch(() => null) as Promise<{ turns?: SavedTurn[] } | null>,
+        fetch('/api/turn?peek=1', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      ]);
+      if (document.hidden || store.getState().game.busy) return;
+      const last = saved?.turns?.findLast((t) => t.who !== 'Thought');
+      const here = new Set(store.getState().game.lines.map((l) => ('text' in l ? l.text : '')));
+      if (turn || (last && !here.has(last.text))) location.reload();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [store]);
+
   // Keys, like the game: a number picks that option; Space or Enter moves on; left and right step
   // through the spoken lines.
   useEffect(() => {
@@ -234,7 +253,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       {shown === 'character' && <CharacterPanel leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {shown === 'journal' && <Journal leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {shown === 'settings' && <SettingsPanel leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
-      {soundBlocked && <div className='sound-blocked'>Click anywhere to turn the sound on</div>}
+      {soundBlocked && <div className='sound-blocked'>{matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} anywhere to turn the sound on</div>}
       <Keys />
       <Onboarding onDone={openWhenReady} />
       <DemoBadge />

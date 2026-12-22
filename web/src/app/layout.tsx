@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Spectral, Geologica } from 'next/font/google';
 import StoreProvider from './StoreProvider';
 import './globals.css';
@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: 'DiscoKit',
   description: 'Talk to the 24 skills and the Thought Cabinet of Disco Elysium about your own life.',
 };
+
+// On a phone: the whole screen, under the notch and the home bar too, and the keyboard
+// takes its room from the page rather than covering the box you're typing in.
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content', themeColor: '#0e0c0b' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

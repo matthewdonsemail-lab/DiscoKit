@@ -45,18 +45,21 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passi
   let voiceNo = 0;
   const voiced = (who: string, url: string, id: string | null = null, cls: SpeakerClass | null = null) => {
     const t = voice.timesOf(url);
-    timing.push({ ...(id ? { who: { id, name: who, cls: cls ?? undefined } } : {}), label: `Voice ${++voiceNo}: ${who}`, ms: Date.now() - wroteAt, detail: t ? `waited ${(t.waited / 1000).toFixed(1)}s behind the lines before it, ${t.load > 500 ? `${(t.load / 1000).toFixed(1)}s for the voice model to load, ` : ''}Pocket ${(t.speak / 1000).toFixed(1)}s, converting ${(t.convert / 1000).toFixed(1)}s` : 'already made (cached)', voice: true });
+    timing.push({ ...(id ? { who: { id, name: who, cls: cls ?? undefined } } : {}), label: `Voice ${++voiceNo}: ${who}`, ms: Date.now() - wroteAt, detail: t ? `waited ${(t.waited / 1000).toFixed(1)}s behind the lines before it, ${t.load > 500 ? `${(t.load / 1000).toFixed(1)}s for the voice model to load, ` : ''}first sound after ${(t.first / 1000).toFixed(1)}s, all of it spoken in ${(t.speak / 1000).toFixed(1)}s, finished off in ${(t.convert / 1000).toFixed(1)}s` : 'already made (cached)', voice: true });
   };
   // Speaks a line, then sends its audio and keeps it with the line, to play again.
   const speak = (name: string, who: string, tagged: string, refs: VoiceRef[], how: string | null, row: number, id: string, cls: SpeakerClass) => {
     const index = voices.length - 1;
     if (!streamed) return;
+    // The page has it as soon as there's something to play, and the rest as it's made.
+    let sent = false;
+    const send = (url: string) => { if (!sent) emit({ type: 'audio', index, url }); sent = true; };
     spoken.push(
       voice
-        .speak(who, tagged, refs, how)
+        .speak(who, tagged, refs, how, send)
         .then((url) => {
           voiced(name, url, id, cls);
-          emit({ type: 'audio', index, url });
+          send(url);
           try {
             db.prepare('update turns set audio = ? where id = ?').run(url, row);
           } catch (e) {
@@ -65,7 +68,7 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passi
         })
         .catch((e: unknown) => {
           voice.log(`${name}: ${message(e)}`);
-          emit({ type: 'audio', index, url: null, error: message(e) });
+          if (!sent) emit({ type: 'audio', index, url: null, error: message(e) });
         }),
     );
   };

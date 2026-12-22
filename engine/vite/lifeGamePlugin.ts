@@ -23,7 +23,7 @@ export function lifeGamePlugin(opts: GameOptions): Plugin {
         try {
           const mp3 = /^\/api\/voice\/([0-9a-f]{16}\.mp3)$/.exec(url);
           if (mp3) {
-            const file = game.voiceFile(mp3[1]);
+            const file = await game.voiceFile(mp3[1]);
             if (!file) return next();
             res.setHeader('Content-Type', 'audio/mpeg');
             res.setHeader('Cache-Control', 'max-age=31536000, immutable');

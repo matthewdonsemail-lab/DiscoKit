@@ -11,6 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { createClips } from './clips.ts';
 import { createInworld } from './inworld.ts';
 import { createInworldVoices } from './inworldVoices.ts';
+import { createLiveLines } from './live.ts';
 import { createLines } from './lines.ts';
 import { createVoiceLog } from './log.ts';
 import { createMastering } from './mastering.ts';
@@ -35,14 +36,15 @@ export function createLifeVoice(repo: string): LifeVoice {
 
   const server = createPocketServer(repo, pocketUrl(repo));
   const clone = createPocketClone(repo, paths, clips, log);
-  const pocket = createPocket(paths, server, clone, createMastering(paths.irDir), log);
+  const live = createLiveLines();
+  const pocket = createPocket(paths, server, clone, createMastering(paths.irDir), live, log);
   const lines = createLines(paths.linesDir);
 
   // Speak a new line. refs: the skill's closest original lines that have clips, best first.
   // Returns the URL the page plays it from.
   // how: a delivery for a voice that isn't one of the 24 skills (a thought).
-  async function speak(skill: string, text: string, refs: VoiceRef[], how: string | null = null): Promise<string> {
-    if (engine() === 'pocket') return pocket.speak(skill, text, refs, !!how); // a thought comes with its own delivery
+  async function speak(skill: string, text: string, refs: VoiceRef[], how: string | null = null, started?: (url: string) => void): Promise<string> {
+    if (engine() === 'pocket') return pocket.speak(skill, text, refs, !!how, started); // a thought comes with its own delivery
     return inworldVoices.speak(skill, text, refs, how);
   }
 
@@ -66,8 +68,10 @@ export function createLifeVoice(repo: string): LifeVoice {
     clipFor: clips.clipFor,
     speak,
     prepare,
-    serve: lines.serve,
+    serve: (req, res, next) => void live.settled((req.url ?? '').split('?')[0]!.split('/').at(-1)!).then(() => lines.serve(req, res, next)),
     fileOf: lines.fileOf,
+    liveOf: live.stream,
+    settled: live.settled,
     log,
     lend,
     warm: (skill, refs) => clone.clonedVoice(skill, refs),

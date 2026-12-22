@@ -148,3 +148,19 @@
 .cabinet-screen .slots button:hover:not(:disabled) { background: #cf3718; }
 .cabinet-screen .slots button:disabled { background: #3a352f; color: #a39b88; cursor: default; }
 .cabinet-screen .slots em { display: block; font-style: normal; color: #ff8a63; }
+
+/* On a phone: the board and the list on top, the thought you've picked under them. */
+@media (max-width: 699px) {
+  .game .cabinet-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46% 54%; }
+  .game .cabinet-screen .cross { display: none; }
+  .game .cabinet-screen .lattice-scroll { left: 0; width: 54%; padding: 20px 0 30px; }
+  .game .cabinet-screen .slot-name { font-size: 6.5pt; padding: 3px 3px 2px; }
+  .game .cabinet-screen .list { right: 8px; top: 58px; bottom: 8px; width: 45%; }
+  .game .cabinet-screen .sort { margin-bottom: 8px; }
+  .game .cabinet-screen .list li { padding: 7px 6px 7px 30px; font-size: 9pt; }
+  .game .cabinet-screen .list li .mark { width: 28px; }
+  .game .cabinet-screen .info { padding: 20px 22px; border-left: 0; border-top: 2px solid #3a352f; }
+  .game .cabinet-screen .art { top: -20px; margin: -20px -22px -100vh; }
+  .game .cabinet-screen .info-body > .art + * { margin-top: 90px; }
+  .game .cabinet-screen .tname { margin: 90px -22px 14px; padding-right: 22px; font-size: 22pt; }
+}

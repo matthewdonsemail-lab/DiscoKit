@@ -3,6 +3,8 @@
 // Three buses into the master: ambience, interaction effects, and spoken lines.
 // Volumes and mute live in the store (settingsSlice); AudioSync applies them here.
 
+import { STATIC_SITE } from './demo/flag';
+
 type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
   | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead' | 'remember' | 'rememberInk'
@@ -109,14 +111,21 @@ type Engine = {
 let engine: Engine | null = null;
 let volumes: Volumes = { master: 0.5, ambience: 0.35, effects: 0.6 };
 let muted = false;
-let speaking: AudioBufferSourceNode | null = null;
+let speaking: { stop(): void } | null = null;
 let ambienceOn = false;
+
+const LIVE_RATE = 44100;
 
 // The engine, made on first use in the browser.
 function e(): Engine | null {
   if (typeof window === 'undefined') return null;
   if (engine) return engine;
-  const ctx = new AudioContext();
+  // The rate the voices are made at: a line played as it arrives comes in many pieces, and
+  // resampling each on its own would click where they meet.
+  const ctx = new AudioContext({ sampleRate: LIVE_RATE });
+  // On an iPhone, heard with the ring switch on silent too, as a video would be.
+  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = 'playback';
   const out = ctx.createGain();
   out.connect(ctx.destination);
   const fx = ctx.createGain();
@@ -288,15 +297,75 @@ export function stopLine() {
 }
 
 // A line's voice, fetched and decoded ahead, so its sound starts with its text.
-const voicesReady = new Map<string, Promise<AudioBuffer | null>>();
-export function loadLine(url: string): Promise<AudioBuffer | null> {
+// One still being made comes as a LiveLine, ready once there's enough of it to start on.
+type LiveLine = { pieces: AudioBuffer[]; done: boolean; more: () => Promise<void> };
+const voicesReady = new Map<string, Promise<AudioBuffer | LiveLine | null>>();
+const HEAD_START = 0.7; // seconds in hand before it starts
+
+// Reads a line's sound as it arrives (16 bit stereo) into pieces to play one after another.
+function liveLine(en: Engine, url: string, body: ReadableStream<Uint8Array>): Promise<LiveLine | null> {
+  let tell: (() => void)[] = [];
+  const told = () => { const t = tell; tell = []; t.forEach((f) => f()); };
+  const l: LiveLine = { pieces: [], done: false, more: () => (l.done ? Promise.resolve() : new Promise((ok) => tell.push(ok))) };
+  const piece = (pcm: Int16Array) => {
+    const b = en.ctx.createBuffer(2, pcm.length / 2, LIVE_RATE);
+    for (const ch of [0, 1]) {
+      const to = b.getChannelData(ch);
+      for (let i = 0; i < to.length; i++) to[i] = pcm[i * 2 + ch] / 32768;
+    }
+    l.pieces.push(b);
+    told();
+  };
+  const seconds = () => l.pieces.reduce((n, b) => n + b.duration, 0);
+  void (async () => {
+    const reader = body.getReader();
+    const block = LIVE_RATE * 4 * 0.1; // a tenth of a second at a time
+    let held = new Uint8Array(0);
+    const cut = (n: number) => { piece(new Int16Array(held.slice(0, n).buffer)); held = held.slice(n); };
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const both = new Uint8Array(held.length + value.length);
+        both.set(held);
+        both.set(value, held.length);
+        held = both;
+        while (held.length >= block) cut(block);
+      }
+      if (held.length >= 4) cut(held.length - (held.length % 4));
+      // Kept whole, to hear again.
+      if (l.pieces.length) {
+        const whole = en.ctx.createBuffer(2, l.pieces.reduce((n, b) => n + b.length, 0), LIVE_RATE);
+        let at = 0;
+        for (const b of l.pieces) {
+          for (const ch of [0, 1]) whole.copyToChannel(b.getChannelData(ch), ch, at);
+          at += b.length;
+        }
+        if (voicesReady.has(url)) voicesReady.set(url, Promise.resolve(whole));
+      }
+    } catch {
+      voicesReady.delete(url); // broken off: what came is played, and the next ask gets the file
+    }
+    l.done = true;
+    told();
+  })();
+  return (async () => {
+    while (!l.done && seconds() < HEAD_START) await l.more();
+    return l.pieces.length ? l : null;
+  })();
+}
+
+export function loadLine(url: string): Promise<AudioBuffer | LiveLine | null> {
   const en = e();
   if (!en) return Promise.resolve(null);
   const had = voicesReady.get(url);
   if (had) return had;
-  const made = fetch(url)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((b) => (b ? en.ctx.decodeAudioData(b) : null))
+  const made = fetch(!STATIC_SITE && url.startsWith('/api/voice/') ? `${url}?live` : url)
+    .then((r): Promise<AudioBuffer | LiveLine | null> | null => {
+      if (!r.ok) return null;
+      if (r.headers.get('content-type')?.startsWith('audio/L16')) return liveLine(en, url, r.body!);
+      return r.arrayBuffer().then((b) => en.ctx.decodeAudioData(b));
+    })
     .catch(() => null);
   voicesReady.set(url, made);
   void made.then((b) => { if (!b) voicesReady.delete(url); }); // failed: the next ask tries again
@@ -319,8 +388,6 @@ export async function speakLine(url: string): Promise<boolean> {
   if (mine !== call) return true;
   coming = false;
   if (!buf) return false;
-  const src = en.ctx.createBufferSource();
-  src.buffer = buf;
   // Softened: it fades in over a quarter second, and a gentle shelf takes the hard top off.
   const fade = en.ctx.createGain();
   fade.gain.setValueAtTime(0.0001, en.ctx.currentTime);
@@ -329,15 +396,35 @@ export async function speakLine(url: string): Promise<boolean> {
   shelf.type = 'highshelf';
   shelf.frequency.value = 4200;
   shelf.gain.value = -5;
-  src.connect(shelf).connect(fade).connect(en.voiceTap);
-  src.start();
-  speaking = src;
-  await new Promise<void>((done) => {
-    src.onended = () => {
-      if (speaking === src) speaking = null;
-      done();
-    };
-  });
+  shelf.connect(fade).connect(en.voiceTap);
+  // Piece after piece, each starting exactly where the last ends. A whole line is one piece.
+  const line: LiveLine = 'pieces' in buf ? buf : { pieces: [buf], done: true, more: () => Promise.resolve() };
+  const playing = new Set<AudioBufferSourceNode>();
+  let stopped = false;
+  let stopNow = () => {};
+  const stop = new Promise<void>((ok) => (stopNow = ok));
+  const me = { stop: () => { stopped = true; for (const p of playing) p.stop(); stopNow(); } };
+  speaking = me;
+  let at = en.ctx.currentTime;
+  let last: Promise<void> = Promise.resolve();
+  for (let i = 0; !stopped; ) {
+    if (i >= line.pieces.length) {
+      if (line.done) break;
+      await Promise.race([line.more(), stop]);
+      continue;
+    }
+    // It ran dry waiting for more: a breath, then on.
+    if (at < en.ctx.currentTime) at = en.ctx.currentTime + (i ? 0.2 : 0);
+    const src = en.ctx.createBufferSource();
+    src.buffer = line.pieces[i++];
+    src.connect(shelf);
+    last = new Promise((ok) => { src.onended = () => { playing.delete(src); ok(); }; });
+    playing.add(src);
+    src.start(at);
+    at += src.buffer.duration;
+  }
+  await Promise.race([last, stop]);
+  if (speaking === me) speaking = null;
   return true;
 }
 

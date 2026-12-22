@@ -20,6 +20,8 @@ data/character.json
 data/weights.json
 # Your "Sign in with log" tokens: never committed
 data/logAuth.json
+# The phones let in (Settings, Your phone): never committed
+data/phone.json
 data/voice/
 data/replies/
 data/thoughts/

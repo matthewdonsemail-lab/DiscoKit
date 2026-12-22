@@ -7,6 +7,8 @@ import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { onboarding } from '~/store/onboardingSlice';
 import { refreshLog, signInWithLog, signOutOfLog } from '~/lib/log';
 import EnvSettings from './EnvSettings';
+import PhoneSettings from './PhoneSettings';
+import { STATIC_SITE } from '~/lib/demo/flag';
 import { settings } from '~/store/settingsSlice';
 import { play } from '~/lib/audio';
 import type { Volumes } from '~/lib/audio';
@@ -119,7 +121,8 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
             </button>
           </div>
         </section>
-        <section style={{ '--i': 5 } as React.CSSProperties}>
+        {!STATIC_SITE && <PhoneSettings />}
+        <section className='env-section' style={{ '--i': 5 } as React.CSSProperties}>
           <h3>Environment</h3>
           <EnvSettings />
         </section>
