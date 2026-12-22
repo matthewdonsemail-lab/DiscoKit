@@ -10,7 +10,7 @@ export default function DemoBadge() {
   if (!DEMO && !(WEB && !signedIn)) return null;
   return (
     <a className='ob-slab ob-slab-black ob-demo' href={REPO_URL} target='_blank' rel='noreferrer' title='A made-up player’s life. Get DiscoKit to play your own.'>
-      Demo · a made-up life · Get DiscoKit →
+      Demo · <span>a made-up life · </span>Get DiscoKit →
     </a>
   );
 }

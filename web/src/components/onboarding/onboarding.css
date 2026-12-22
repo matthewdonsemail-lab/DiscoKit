@@ -90,6 +90,8 @@
 
 /* The demo build's corner slab. */
 .ob-slab.ob-demo { position: fixed; z-index: 70; right: 18px; bottom: 16px; padding: 8px 20px 7px; font-size: 8.5pt; letter-spacing: 2px; color: #e9e4d8; }
+/* On a phone: up beside THREADS, off the bar, and under any card. */
+@media (max-width: 699px) { .ob-slab.ob-demo { z-index: 5; top: calc(env(safe-area-inset-top) + 9px); right: 12px; bottom: auto; padding: 8px 14px 7px; letter-spacing: 1px; } .ob-demo span { display: none; } }
 
 /* The web version's setup on the ready card: your SubQ key and your name. */
 .ob-setup { display: grid; gap: 14px; }

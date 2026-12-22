@@ -21,7 +21,7 @@ function Picture({ file, on, first }: { file: string; on: boolean; first: boolea
   const phone = getImageProps({ src: `/onboarding/phone/${file}.jpg`, alt: '', width: 780, height: 1688, sizes: '90vw' }).props;
   return (
     <picture className={on ? 'on' : ''}>
-      <source media={PHONE} srcSet={phone.srcSet} sizes={phone.sizes} />
+      <source media={PHONE} srcSet={phone.srcSet ?? phone.src} sizes={phone.sizes} />
       {/* eslint-disable-next-line jsx-a11y/alt-text */}
       <img {...wide} />
     </picture>

@@ -67,6 +67,9 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   mkdirSync(join(site, 'assets/data'), { recursive: true });
   writeFileSync(join(site, 'assets/data/cast.json'), JSON.stringify(lines));
   writeFileSync(join(site, 'assets/data/beats.json'), JSON.stringify(loadBeats(gameDb, skillsList)));
+  // The game's script: whole scenes, exchanges and every conversation. site/ is in a public
+  // repo, so it's left out unless asked for (DISCOKIT_SCRIPT=1); turns go on without it.
+  if (process.env.DISCOKIT_SCRIPT === '1') {
   // The exchanges each turn shape was read from (engine/constants/shapes.ts).
   const { loadBits } = await import('../engine/cast/bits.ts');
   writeFileSync(join(site, 'assets/data/bits.json'), JSON.stringify(loadBits(gameDb)));
@@ -90,6 +93,7 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   gdb.close();
   mkdirSync(join(site, 'assets/data/conversations'), { recursive: true });
   for (const conv of allConvs) writeFileSync(join(site, `assets/data/conversations/${conv}.txt`), conversationText(gameDb, conv));
+  }
   cpSync(resolve(repo, 'data/skillCards.json'), join(site, 'assets/data/skillCards.json'));
 }
 
