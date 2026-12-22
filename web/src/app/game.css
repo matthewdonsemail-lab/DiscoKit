@@ -637,7 +637,7 @@
 @media (max-width: 699px) {
   .game { --hud: 54px; --foot: env(safe-area-inset-bottom, 0px); }
   .game .prism, .game .checkfx { height: 100dvh; }
-  .game .column { width: 100%; height: 100dvh; margin: 0; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 3em) 24px calc(var(--hud) + var(--foot) + 28px) 40px; background: linear-gradient(rgba(14,12,11,.86), rgba(14,12,11,.86)), url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") repeat-y center top / 130% auto local, #0e0c0b; overscroll-behavior: contain; }
+  .game .column { width: 100%; height: 100dvh; margin: 0; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 3em) 24px calc(var(--hud) + var(--foot) + 28px) 40px; background: #0e0c0b; overscroll-behavior: contain; }
   .game .column .header { padding: 2em 0; }
   .game .hud:not(.wide) .ctx { display: none; }
   .game .hud, .game .hud:not(.wide) { height: calc(var(--hud) + var(--foot)); padding-bottom: var(--foot); box-sizing: border-box; background: #14171b; }
@@ -665,3 +665,39 @@
   .game .settings input[type=range] { height: 5px; }
   .game .panel-x { top: calc(env(safe-area-inset-top) + 8px); }
 }
+
+/* CONTINUE is one size whatever it says, so nothing under it moves. */
+.game .options.continue .label { display: flex; height: 28px; line-height: 28px; }
+.game .options.continue .on-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game .options.continue .native-tap { display: none; }
+
+/* Pressed with a finger: it gives, at once, and springs back. */
+@media (hover: none) {
+  .game { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .game button, .game p.choice a, .game .options.continue p.choice a { transition: transform .22s cubic-bezier(.2,1.6,.4,1), background .18s, color .18s, opacity .18s; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .game button:active:not(:disabled) { transform: scale(.94); transition-duration: .04s; opacity: .8; }
+  .game p.choice a { display: block; }
+  .game p.choice a:active { transform: scale(.985); transition-duration: .04s; color: #fff; }
+  .game p.choice.white:active, .game p.choice.red:active { filter: brightness(.8); }
+  .game p[data-audio]:active { color: #fff; }
+  .game .options.continue p.choice a:hover { background: #a8361a; } /* a finger doesn't hover */
+  .game .options.continue.waiting p.choice a:hover { background: #3a2a24; }
+  .game .options.continue:not(.waiting) p.choice a:active, .game .options.continue:not(.waiting) p.choice a.pressed { transform: scale(.965); transition-duration: .04s; background: #6f210e; box-shadow: inset 0 3px 10px rgba(0,0,0,.55); }
+  /* Unseen over it: flipping a switch is what buzzes on an iPhone (lib/touch.ts). */
+  .game .options.continue .native-tap { display: block; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+}
+
+@media (max-width: 699px) {
+  /* Lines come up softly; the blurred wipe is too much for a phone. */
+  .game .write-in { animation: lineUp .32s ease-out backwards; animation-delay: var(--d, 0ms); }
+  /* The status under a turn keeps its height as it changes, so the page holds still. */
+  .game .think .stage { animation: weighIn .3s ease both; }
+  .game .think .row { min-height: 2.6em; line-height: 1.3; align-items: flex-start; }
+  .game .think .spin { margin-top: .25em; }
+  .game .think .step-done { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game .think .step-done:nth-last-child(n+3) { display: none; }
+  /* Waiting: a light goes across it, so it's plainly at work. */
+  .game .options.continue.waiting p.choice a::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(243,236,228,.09) 50%, transparent 65%); animation: contSheen 1.7s linear infinite; pointer-events: none; }
+}
+@keyframes contSheen { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes lineUp { from { opacity: 0; transform: translateY(6px); } to { opacity: var(--o, 1); transform: none; } }

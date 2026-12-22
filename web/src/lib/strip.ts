@@ -2,6 +2,7 @@
 // each frame mark like the video's clicks (0.1 s apart, getting louder), then slows and
 // rests on the result. The column registers itself (setStripElement).
 import { play } from './audio';
+import { onPhone } from './touch';
 
 const STRIP_SPEED = 5200; // px/s, fast like the game's; with a 520 px step, 10 clicks a second
 const STRIP_STEP = 520;
@@ -24,7 +25,7 @@ export function stripSpin() {
       s.next += STRIP_STEP;
       if (s.target) play('tick', { volume: Math.min(1, 0.35 + (now - s.started) / 1600) });
     }
-    if (el) el.style.backgroundPosition = `0 0, center ${s.off.toFixed(1)}px`;
+    if (el && !onPhone()) el.style.backgroundPosition = `0 0, center ${s.off.toFixed(1)}px`;
     if (s.target || s.v > 4) requestAnimationFrame(frame);
     else strip = null; // at rest where it stopped
   };

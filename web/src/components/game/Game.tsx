@@ -12,6 +12,7 @@ import { initAudio, applySettings, play } from '~/lib/audio';
 import { skip, runTurn, stepLine, playTurn, stopReplay } from '~/lib/turn';
 import { showSpeaker } from '~/lib/turn';
 import { setCabinetOpen, setGameCovered } from '~/lib/prism';
+import { feelTaps, PHONE } from '~/lib/touch';
 import Prism from './Prism';
 import CheckFx from './CheckFx';
 import Portrait from './Portrait';
@@ -92,7 +93,17 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   }, [panel, shown]);
   // The painting rests while a panel (once it's fully in) or the sign-in covers the screen.
   const signingIn = useAppSelector((s) => s.onboarding.step === 'signin');
-  useEffect(() => setGameCovered((!!shown && shown !== 'cabinet' && !leaving) || signingIn), [shown, leaving, signingIn]);
+  // On a phone the text covers it all the time; only the cabinet, drawn over it, shows it.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = matchMedia(PHONE);
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  useEffect(() => feelTaps(), []);
+  useEffect(() => setGameCovered((!!shown && shown !== 'cabinet' && !leaving) || (phone && shown !== 'cabinet') || signingIn), [shown, leaving, signingIn, phone]);
   useEffect(() => setCabinetOpen(panel === 'cabinet'), [panel]); // it's drawn over the painting
   useEffect(() => {
     if (initialPanel) dispatch(game.openPanel(initialPanel));

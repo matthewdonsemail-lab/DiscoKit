@@ -1,6 +1,8 @@
 // Where the column is while lines are heard. The line being spoken sits in the middle of the
 // window, live or replayed. Scroll up to read and it stays where you are, whatever comes in;
 // reach the foot again, move the turn on or answer, and it keeps up again.
+import { onPhone } from './touch';
+
 const NEAR = 90; // this close to the foot is at the foot
 const EDGE = 40; // room kept above a line too tall to centre
 const ROOM = 0.5; // of the window, kept free under the thread so its last line can be centred too
@@ -8,6 +10,7 @@ const ROOM = 0.5; // of the window, kept free under the thread so its last line 
 let following = true;
 let last = 0;
 let frame: ReturnType<typeof setTimeout> | 0 = 0; // the glide under way, or 0
+let paint = 0; // the same, where it moves with the screen
 let roomy: HTMLElement | null = null; // the column, while it has that room
 
 export const isFollowing = () => following;
@@ -25,6 +28,7 @@ export function toFoot(c: HTMLElement) {
 
 const halt = () => {
   clearTimeout(frame);
+  cancelAnimationFrame(paint);
   frame = 0;
 };
 
@@ -59,10 +63,13 @@ export function showLine(key: number, back = true) {
   c.addEventListener('wheel', halt, { once: true, passive: true });
   c.addEventListener('touchstart', halt, { once: true, passive: true });
   // On a timer, by the clock: animation frames can be slow or stop altogether behind the
-  // painting. However few steps it gets, it's there within a second.
+  // painting. However few steps it gets, it's there within a second. A phone has no painting
+  // running, so there it moves with the screen, smoothly.
   const start = performance.now();
   let before = start;
+  const phone = onPhone();
   const step = () => {
+    clearTimeout(frame);
     const now = performance.now();
     const by = left();
     if (Math.abs(by) < 1.5 || now - start > 900) {
@@ -71,7 +78,12 @@ export function showLine(key: number, back = true) {
     }
     c.scrollTop += Math.sign(by) * Math.max(1, Math.abs(by) * (1 - Math.exp(-(now - before) / 150)));
     before = now;
-    frame = setTimeout(step, 16);
+    next();
   };
-  frame = setTimeout(step, 16);
+  const next = () => {
+    if (!phone) return void (frame = setTimeout(step, 16));
+    paint = requestAnimationFrame(step);
+    frame = setTimeout(() => { cancelAnimationFrame(paint); step(); }, 120); // the screen went off
+  };
+  next();
 }

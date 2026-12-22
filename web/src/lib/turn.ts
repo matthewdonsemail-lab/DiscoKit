@@ -367,6 +367,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   // Each voice's audio may come before or after its turn to show.
   const audio: (string | null | undefined)[] = [];
   const arrived: ((u: string | null) => void)[] = [];
+  const playable: boolean[] = []; // there's enough of it here to start on
   const lineKeys: number[] = [];
   const ready = (i: number) =>
     audio[i] !== undefined
@@ -549,7 +550,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (!said) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
         speaking += performance.now() - spokeFrom;
         skipSpeech = null;
-      }, 500, false, true, () => audio[i] !== undefined || performance.now() - writtenAt[i] > VOICE_GRACE, { name: v.skill, id: v.id }); // a breath after it's spoken, or CONTINUE; ready once its voice is
+      }, 500, false, true, () => audio[i] === null || playable[i] || performance.now() - writtenAt[i] > VOICE_GRACE, { name: v.skill, id: v.id }); // a breath after it's spoken, or CONTINUE; ready once its voice can play
       return;
     }
     if (ev.type === 'audio') {
@@ -559,7 +560,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.addLine({ line: { kind: 'note', text: 'Inworld is out of credits, so these lines come without a voice until credits are added.' } }));
       }
       audio[ev.index] = ev.url;
-      if (ev.url) void loadLine(ev.url);
+      if (ev.url) void loadLine(ev.url).finally(() => { playable[ev.index] = true; });
       if (ev.url && lineKeys[ev.index]) dispatch(game.setLineAudio({ key: lineKeys[ev.index], audio: ev.url }));
       arrived[ev.index]?.(ev.url);
       // A voice that came after its line was already up: if that's still the newest line and

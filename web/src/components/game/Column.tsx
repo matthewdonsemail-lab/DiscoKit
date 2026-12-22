@@ -5,12 +5,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { setStripElement } from '~/lib/strip';
-import { skip, clickLine, AUTO_AFTER } from '~/lib/turn';
+import { skip, clickLine } from '~/lib/turn';
 import { isFollowing, scrolled, showLine, toFoot } from '~/lib/follow';
 import { LineView } from './Lines';
-import { portrait } from '~/lib/rules';
-import { thoughtPicture } from '~/lib/thoughts';
 import ThinkBlock from './ThinkBlock';
+import Continue from './Continue';
 import Options from './Options';
 import ChatBox from './ChatBox';
 
@@ -18,8 +17,6 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   const { lines, loading, arrived, live } = useAppSelector((s) => s.game);
   const think = useAppSelector((s) => s.game.think);
   const cont = useAppSelector((s) => s.game.continue);
-  const contWait = useAppSelector((s) => s.game.continueWait);
-  const autoAt = useAppSelector((s) => s.game.autoAt);
   const optionCount = useAppSelector((s) => s.game.options.length);
   const firstFresh = useRef<number | null>(null);
   const store = useAppStore();
@@ -73,26 +70,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
         <LineView key={l.key} line={l} d={writeIn(i)} />
       ))}
       <ThinkBlock />
-      {cont && (
-        <div className={`options continue${contWait ? ' waiting' : ''}`}>
-          <p className='choice'>
-            {/* Greyed, saying what it waits on; then that fades out and CONTINUE fades in. */}
-            <a onClick={(e) => { e.stopPropagation(); skip(true); }} aria-disabled={!!contWait}>
-              {!contWait && autoAt != null && <span key={autoAt} className='countdown' style={{ animationDuration: `${AUTO_AFTER}ms` }} />}
-              <span key={contWait ? 'wait' : 'go'} className='label'>
-                {contWait ? (
-                  <>
-                    {contWait.id && <img className='who' src={contWait.id.startsWith('thought:') ? thoughtPicture(contWait.id.slice(8)) : portrait(contWait.id)} alt='' />}
-                    <span>{contWait.text}</span>
-                  </>
-                ) : (
-                  'Continue'
-                )}
-              </span>
-            </a>
-          </p>
-        </div>
-      )}
+      {cont && <Continue />}
       <Options columnRef={columnRef} />
       <ChatBox />
     </div>
