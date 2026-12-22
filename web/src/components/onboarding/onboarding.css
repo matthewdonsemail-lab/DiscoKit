@@ -1,46 +1,40 @@
 /* The way in: cards over the game in its own style. Geologica spaced capitals for labels,
-   Spectral for what's said, the red of a red check for the way forward. */
+   Spectral for what's said. The cards are the game's (components/game/card.css). */
 .ob { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; font-family: var(--font-spectral), serif; }
 .ob-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(20,17,15,.72), rgba(6,5,5,.94) 75%); backdrop-filter: blur(3px); animation: obFade .4s ease both; }
-.ob-card { position: relative; box-sizing: border-box; background: linear-gradient(180deg, #1b1815, #100e0c); border: 1px solid #3a342e; box-shadow: 0 30px 80px rgba(0,0,0,.65); color: #e9e4d8; animation: obIn .5s cubic-bezier(.2,.8,.2,1) both; }
-.ob-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #d8431c; }
-
-.ob-signin, .ob-ready { width: min(560px, calc(100vw - 32px)); padding: 34px 44px 36px; text-align: left; }
-.ob-logo { display: block; width: min(360px, 80%); margin: -6px 0 18px -10px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
-.ob-label { margin: 0 0 8px; font: 600 10.5pt var(--font-geologica), sans-serif; letter-spacing: 3.5px; text-transform: uppercase; color: #d8431c; }
-.ob h2 { margin: 0 0 12px; font: 600 25pt/1.15 var(--font-spectral), serif; text-transform: uppercase; letter-spacing: .3px; color: #f3eee3; }
-.ob h3 { margin: 0 0 8px; font: 600 17pt/1.2 var(--font-spectral), serif; text-transform: uppercase; color: #f3eee3; }
-.ob-body { margin: 0 0 22px; font: italic 400 14pt/1.45 var(--font-spectral), serif; color: #b9b1a2; }
-.ob-error { margin: -8px 0 18px; padding: 10px 12px; border-left: 3px solid #d8431c; background: rgba(216,67,28,.1); font: 400 12pt var(--font-spectral), serif; color: #f0c4b4; }
+.ob > .card-film { z-index: 1; }
+.ob-ready { width: min(500px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); }
+.ob-logo { flex: none; display: block; width: min(330px, 84%); height: auto; margin: 0 auto 14px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.6)); }
 .ob-hint { margin: 16px 0 0; font: italic 400 12pt var(--font-spectral), serif; color: #8b8576; }
 .ob-hint a { color: #d8431c; }
 
-.ob-primary { display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px 11px; border: 0; background: #d8431c; color: #1f1d1a; font: 600 11.5pt var(--font-geologica), sans-serif; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; transition: background .18s, transform .18s; }
-.ob-primary:hover, .ob-primary:focus-visible { background: #ef5a2f; transform: translateX(2px); outline: none; }
-.ob-secondary { display: block; margin-top: 14px; padding: 10px 0 2px; border: 0; background: none; color: #e9e4d8; font: 500 10.5pt var(--font-geologica), sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; border-bottom: 1px solid #4a433c; }
-.ob-secondary:hover { color: #fff; border-bottom-color: #d8431c; }
-.ob-quiet { margin-top: 18px; padding: 0; border: 0; background: none; color: #8b8576; font: 400 9.5pt var(--font-geologica), sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
-.ob-quiet:hover { color: #e9e4d8; }
 
 /* The three shots. */
-.ob-shots { width: min(1100px, calc(100vw - 48px)); padding: 0; }
-.ob-shot { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
-.ob-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.02); transition: opacity .5s ease, transform .8s ease; }
-.ob-shot img.on { opacity: 1; transform: none; }
-.ob-shots-bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px 16px 28px; }
-.ob-dots { display: flex; gap: 10px; }
-.ob-dots button { width: 11px; height: 11px; padding: 0; border: 1px solid #8b8576; background: transparent; transform: rotate(45deg); cursor: pointer; }
-.ob-dots button.on { background: #e9e4d8; border-color: #e9e4d8; }
+.ob-shots { width: min(900px, calc(100vw - 48px)); max-height: calc(100dvh - 28px); }
+.ob-shot { position: relative; flex: 0 1 auto; aspect-ratio: 16 / 10; overflow: hidden; margin: 0 0 16px; background: #000; border: 1px solid #4a433c; }
+.ob-shot picture { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; }
+.ob-shot picture.on { opacity: 1; }
+.ob-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+@media (max-width: 699px) { .ob-shot picture:not(:last-child) img { object-position: bottom; } } /* the replies are at the bottom of a phone */
+.ob-shots .card-text { flex: none; margin-bottom: 16px; }
+.ob-dots { flex: none; display: flex; justify-content: center; gap: 4px; margin: 10px 0 -8px; }
+.ob-dots button { width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ob-dots button::before { content: ''; display: block; width: 9px; height: 9px; margin: auto; border: 1px solid #a39b88; transform: rotate(45deg); }
+.ob-dots button.on::before { background: #e9e4d8; border-color: #e9e4d8; }
 
 /* The tour: everything dimmed but a lit cut-out around the part it's on. */
 .ob-tour { position: fixed; inset: 0; z-index: 60; }
-.ob-hole { position: fixed; box-shadow: 0 0 0 200vmax rgba(6,5,5,.8); border: 1px solid #d8431c; transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; pointer-events: none; }
-.ob-tip { position: fixed; width: 380px; padding: 20px 24px 18px 28px; }
-.ob-tip .ob-body { margin-bottom: 14px; font-size: 12.5pt; }
-.ob-row { display: flex; align-items: center; justify-content: space-between; }
-.ob-row .ob-quiet { margin: 0; }
-.ob-tip .ob-primary { padding: 9px 16px 8px; font-size: 10pt; }
+.ob-hole { position: fixed; box-shadow: 0 0 0 200vmax rgba(6,5,5,.8); outline: 2px solid #cbc5b7; transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; pointer-events: none; }
+.ob-tip { position: fixed; width: min(400px, calc(100vw - 28px)); padding-bottom: 16px; }
+.ob-tip .card-head { margin-bottom: 14px; }
+.ob-tip .card-text { margin-bottom: 16px; font-size: 13.5pt; }
+@media (max-width: 699px) {
+  .ob-shots { width: calc(100vw - 28px); }
+  .ob-shot { aspect-ratio: auto; flex: 0 1 52dvh; height: 52dvh; }
+}
 
+.ob-setup { flex: none; }
+.ob-setup .card-go:disabled { opacity: .4; cursor: default; }
 @keyframes obFade { from { opacity: 0; } }
 @keyframes obIn { from { opacity: 0; transform: translateY(14px); } }
 
@@ -58,14 +52,7 @@
 .ob-drift-shade { position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: radial-gradient(ellipse 42% 55% at 50% 50%, rgba(14,12,11,.72), rgba(14,12,11,.25) 70%, rgba(14,12,11,.6) 100%); }
 
-/* Short windows: the cards scroll inside rather than run off the screen, and shrink a little. */
-.ob-signin, .ob-ready { max-height: calc(100vh - 24px); overflow-y: auto; }
-@media (max-height: 640px) {
-  .ob-signin, .ob-ready { padding: 20px 30px 22px; }
-  .ob-logo { width: min(240px, 60%); margin-bottom: 10px; }
-  .ob h2 { font-size: 19pt; }
-  .ob-body { font-size: 12pt; margin-bottom: 14px; }
-}
+@media (max-height: 640px) { .ob-logo { width: min(220px, 60%); margin-bottom: 8px; } }
 
 /* The sign-in with no box: the logo big in the middle, the way in as slabs cut like the ones
    inside the logo (its torn black brush slab, and the orange-to-red one under its tagline),
@@ -111,5 +98,3 @@
 .ob-setup input { background: #14110f; border: 1px solid #3a352f; color: #e9e7e1; padding: 10px 12px; font: 400 12pt var(--font-geologica), sans-serif; outline: none; }
 .ob-setup input:focus { border-color: #d8431c; }
 .ob-setup .ob-hint { margin: 0; }
-.ob-setup .ob-primary { justify-self: start; }
-.ob-setup .ob-primary:disabled { opacity: .4; cursor: default; transform: none; }

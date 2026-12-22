@@ -12,7 +12,7 @@ It's built on top of **[log](https://log.listeningkit.com)** (log.listeningkit),
 
 ![DiscoKit: the painting on the left, the voices on the right](docs/screenshots/explained/game.jpg)
 
-> Every screenshot here uses **demo content**: a made-up player and a made-up conversation (`scripts/demo.ts`). `scripts/screenshots.ts` and `scripts/onboardingScreenshots.ts` put it on the page and take the shots, so nobody's real messages end up in the repo; `scripts/explainScreenshots.ts` adds the logo and the captions.
+> Every screenshot here uses **demo content**: a made-up player and a made-up conversation (`scripts/demo.ts`). `scripts/screenshots.ts`, `scripts/onboardingScreenshots.ts` and `scripts/phoneScreenshots.ts` put it on the page and take the shots, so nobody's real messages end up in the repo; `scripts/explainScreenshots.ts` adds the logo and the captions.
 
 ---
 
@@ -20,11 +20,11 @@ It's built on top of **[log](https://log.listeningkit.com)** (log.listeningkit),
 
 The first time you open it, DiscoKit asks how it can read your life. **Sign in with log** goes through log's own sign-in (Google, GitHub or an email code) and its screen to approve DiscoKit, then comes back signed in. With log installed on your computer, you can play with that instead. Behind it, the skills' cards slide past in three tilted rows, the edges bent and iridescent, with the game's painting burned into them.
 
-Then three shots of what it does, a short tour of the screen (the chat box, your options, the painting, your threads, everything up top), and you're ready.
+Then three shots of what it does, a short tour of the screen (the chat box, your options, the painting, your threads, everything else along the bottom), and you're ready.
 
-![Three shots of what DiscoKit does, one at a time](docs/screenshots/onboarding/shots.png)
+![Three shots of what DiscoKit does, one at a time](docs/screenshots/onboarding/shots.jpg)
 
-![The tour: the chat box lit, a card beside it](docs/screenshots/onboarding/tour.png)
+![The tour: the chat box lit, a card over it](docs/screenshots/onboarding/tour.jpg)
 
 With log installed, everything reads from it on your computer. Signed in instead, each turn searches your messages through hosted log (while your log workspace is online). If you send a message with neither, the sign-in opens and nothing is sent.
 
@@ -109,6 +109,17 @@ Settings also shows how the game reads your life (log on this computer, or signe
 ---
 
 ### On your phone
+
+<p>
+<img src="docs/screenshots/phone/game.jpg" width="24%" alt="The voices and your options on a phone">
+<img src="docs/screenshots/phone/odds.jpg" width="24%" alt="A check's card: the skill, the odds, the rule">
+<img src="docs/screenshots/phone/character.jpg" width="24%" alt="The character sheet">
+<img src="docs/screenshots/phone/cabinet.jpg" width="24%" alt="The Thought Cabinet">
+<img src="docs/screenshots/phone/journal.jpg" width="24%" alt="The journal">
+<img src="docs/screenshots/phone/threads.jpg" width="24%" alt="Your threads">
+<img src="docs/screenshots/phone/settings.jpg" width="24%" alt="Settings">
+<img src="docs/screenshots/phone/tour.jpg" width="24%" alt="The tour">
+</p>
 
 It all runs on your computer; the phone is only a screen. Put both on the same Wi-Fi, open Settings, Your phone, **Show the code**, and scan it. The code works once, for ten minutes, and signs that phone in. Without it, nobody else on the Wi-Fi can see anything, and the connection is encrypted. The game itself (port 3000) answers only this computer. Your keys can't be read or changed from a phone ([web/src/server/phone.ts](web/src/server/phone.ts)).
 

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '~/store/hooks';
 import { game, type Panel } from '~/store/gameSlice';
 import { play } from '~/lib/audio';
+import Card from './Card';
 
 type Thread = { id: number; startedAt: string; lastAt: string; lines: number; title: string; last: string; open: boolean };
 
@@ -51,12 +52,13 @@ export default function Menu() {
       </button>
     );
   return (
-    <div className={`menu${threads ? ' open' : ''}`}>
-      {threads && (
+    <>
+    {threads && (
+      <Card title='Threads' className='threads-card' onClose={() => setThreads(null)}>
         <ol className='threads'>
           {threads.map((t) => (
             <li key={t.id}>
-              <button className={t.open ? 'open' : ''} onClick={() => openThread(t)} title={t.open ? 'The thread you are in' : 'Go back to this thread'}>
+              <button className={t.open ? 'open' : ''} data-first={t.open || undefined} onClick={() => openThread(t)} title={t.open ? 'The thread you are in' : 'Go back to this thread'}>
                 <b>{clip(t.title, 70)}</b>
                 <span>
                   {when(t.lastAt)} · {t.lines} lines{t.open ? ' · here now' : ''}
@@ -64,13 +66,13 @@ export default function Menu() {
               </button>
             </li>
           ))}
-          <li>
-            <button className='new' onClick={newThread} title='Start a new thread; this one is kept to come back to'>
-              + New thread
-            </button>
-          </li>
         </ol>
-      )}
+        <button className='card-go' onClick={newThread} title='Start a new thread; this one is kept to come back to'>
+          New thread
+        </button>
+      </Card>
+    )}
+    <div className='menu'>
       <nav className='pick'>
         {item(!!threads, 'Threads', 'Your threads: go back to one, or start a new one', toggleThreads)}
         {PANELS.map(([p, label, title]) => (
@@ -84,5 +86,6 @@ export default function Menu() {
         ))}
       </nav>
     </div>
+    </>
   );
 }

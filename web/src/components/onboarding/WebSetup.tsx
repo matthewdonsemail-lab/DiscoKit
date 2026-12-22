@@ -23,14 +23,14 @@ export default function WebSetup({ onSaved }: { onSaved: () => void }) {
       </label>
       <p className='ob-hint'>Both stay in this browser. Your key only goes to SubQ, with each turn; every turn is on your SubQ account.</p>
       <button
-        className='ob-primary'
+        className='card-go'
         disabled={!ready}
         onClick={() => {
           webSaveSetup(key.trim(), name.trim());
           onSaved();
         }}
       >
-        Play <span aria-hidden>→</span>
+        Play
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Screenshots of the way in (the sign-in home, the three shots, the tour, ready) and of
+// Screenshots of the way in (the sign-in home; the cards after it: phoneScreenshots.ts) and of
 // Settings › Environment, with the demo conversation behind them (scripts/demo.ts) and demo
 // names in the settings, so nobody's real messages, names or handles end up in the repo.
 // Also the Open Graph image (1200×630) from the sign-in home, for the web app and the site.
@@ -99,18 +99,7 @@ rmSync(ogPng);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.waitForTimeout(1500);
 
-// 3. The three shots (the first), the tour (its first stop), ready.
-await dispatch({ type: 'onboarding/show', payload: { step: 'shots' } });
-await page.waitForTimeout(1800);
-await shot('shots');
-await dispatch({ type: 'onboarding/show', payload: { step: 'tour' } });
-await page.waitForTimeout(1500);
-await shot('tour');
-await dispatch({ type: 'onboarding/show', payload: { step: 'ready' } });
-await page.waitForTimeout(1500);
-await shot('ready');
-
-// 4. Settings › Environment, with demo names in place of yours (secrets only ever show as dots).
+// 3. Settings › Environment, with demo names in place of yours (secrets only ever show as dots).
 await dispatch({ type: 'onboarding/close' });
 await dispatch({ type: 'game/openPanel', payload: 'settings' });
 await page.waitForTimeout(2500);

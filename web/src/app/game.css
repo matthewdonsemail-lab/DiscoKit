@@ -112,6 +112,11 @@
 .game p.choice.white .fys, .game p.choice.red .fys { color: #8c1238; }
 .game p.choice.white .mot, .game p.choice.red .mot { color: #6b4a00; }
 .game p.choice.white:hover a, .game p.choice.white:hover .n, .game p.choice.white:hover span,
+/* On the red, darker: the skill's colour still has to read. */
+.game p.choice.red .psy { color: #1d0f4d; }
+.game p.choice.red .int { color: #062b30; }
+.game p.choice.red .fys { color: #3d0418; }
+.game p.choice.red .mot { color: #2e1f00; }
 .game p.choice.red:hover a, .game p.choice.red:hover .n, .game p.choice.red:hover span { color: white; }
 
 /* The chat box: the last numbered option, what you type in the options' red. */
@@ -209,20 +214,12 @@
 .game .pick b { font-weight: 400; background: #e9e7e1; color: #111; padding: 1px 6px 0; cursor: pointer; }
 .game .pick button { background: none; border: 0; padding: 1px 0 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; transition: color .15s; }
 .game .pick button:hover { color: white; }
-.game .menu .threads { list-style: none; margin: 0 0 2px; padding: 0; max-height: 46vh; max-width: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; animation: threadsIn .3s cubic-bezier(.2,.8,.2,1); }
-@keyframes threadsIn { from { opacity: 0; transform: translateY(6px); } }
-.game .menu .threads button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; padding: 6px 8px; cursor: pointer; color: #c9c2b2; text-transform: none; letter-spacing: 0; font: 10.5pt var(--geologica); transition: background .2s, border-color .2s, color .2s; }
-.game .menu .threads button b { display: block; font-weight: 500; line-height: 1.25; }
-.game .menu .threads button span { display: block; margin-top: 2px; font-size: 8.5pt; letter-spacing: 1.5px; text-transform: uppercase; color: #8b8576; }
-.game .menu .threads button:hover { background: rgba(190,60,28,.14); border-color: #be3c1c; color: white; }
-.game .menu .threads button.open { border-color: #be3c1c; color: white; }
-.game .menu .threads button.new { color: #be3c1c; font: 400 9.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
-.game .menu .threads button.new:hover { color: white; }
 
 /* Settings: one column, the heading white on black like the character panel's labels. */
-.game .settings-screen { background: radial-gradient(ellipse at 30% 20%, #221d19, #0e0c0b 70%); }
+.game .settings-screen { background: linear-gradient(rgba(30,18,15,.78), rgba(12,10,9,.94)), url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") center top / max(100%, 900px) auto, #0e0c0b; }
 .game .settings { max-width: 760px; margin: 0 auto; padding: 72px 40px 80px; color: #e9e7e1; }
 .game .settings h2 { display: inline-block; margin: 0 0 34px; background: #e9e7e1; color: #111; font: 600 22pt var(--geologica); letter-spacing: .5px; text-transform: uppercase; padding: 6px 20px 4px; animation: setIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.game .settings h2 { padding: 9px 30px 7px 24px; clip-path: polygon(0 8%, 9% 0, 34% 5%, 61% 1%, 90% 5%, 100% 0, 98.6% 34%, 99.8% 63%, 98% 96%, 71% 100%, 43% 95%, 17% 100%, 1% 94%, .6% 52%); }
 .game .settings section { margin-bottom: 38px; animation: setIn .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 70ms + 80ms); }
 .game .settings h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; padding-bottom: 10px; border-bottom: 1px solid #3a352f; font: 400 11pt var(--geologica); letter-spacing: 3px; text-transform: uppercase; color: #be3c1c; }
 .game .settings label, .game .settings .row { display: grid; grid-template-columns: 1fr minmax(160px, 280px) 44px; align-items: center; gap: 22px; padding: 16px 0; border-bottom: 1px solid #221e1b; cursor: pointer; transition: opacity .25s; }
@@ -437,24 +434,22 @@
 .game .roll.lose .effect { color: #ff9a78; }
 
 /* Ctrl+K: the keyboard controls. */
-.game .keys-screen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: start center; padding: 11vh 20px 20px; background: rgba(6,5,4,.66); animation: keysFade .16s ease-out both; }
-@keyframes keysFade { from { opacity: 0; } }
-.game .keys { display: flex; flex-direction: column; width: min(660px, 100%); max-height: 76vh; background: #12100e; border: 1px solid #3a352f; border-top: 3px solid #be3c1c; box-shadow: 0 30px 80px #000; color: #c9c2b2; animation: spIn .2s ease-out both; }
-.game .keys header { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid #2b2723; }
-.game .keys h2 { margin: 0; background: #e9e7e1; color: #111; padding: 4px 13px 2px; font: 600 15pt var(--geologica); text-transform: uppercase; }
-.game .keys input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: 15pt var(--spectral); }
-.game .keys input::placeholder { color: #8b8576; font-style: italic; }
-.game .keys .list { overflow-y: auto; padding: 4px 8px 12px; }
-.game .keys h3 { margin: 14px 12px 4px; color: #d8653f; font: 400 9.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
-.game .keys .list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; padding: 6px 12px; background: none; border: 0; border-left: 3px solid transparent; color: #c9c2b2; font: 14pt/1.3 var(--spectral); text-align: left; cursor: pointer; }
-.game .keys .list button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game .keys .list button.on { background: #26201c; border-color: #be3c1c; color: #fff; }
-.game .keys .list button:disabled { color: #8b8576; cursor: default; }
-.game .keys .combo { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.game .keys .combo i { font-style: normal; color: #8b8576; }
-.game .keys kbd, .game .keys-hint kbd { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 3px 7px 2px; border: 1px solid #5d584f; border-bottom-width: 2px; border-radius: 3px; background: #1d1916; color: #e9e7e1; font: 400 9.5pt/1.2 var(--geologica); text-align: center; }
-.game .keys .none { margin: 18px 12px; font: italic 13pt var(--spectral); color: #8b8576; }
-.game .keys footer { display: flex; gap: 20px; padding: 9px 20px; border-top: 1px solid #2b2723; color: #8b8576; font: 400 9.5pt var(--geologica); }
+/* Inside the game's card (components/game/Card.tsx). */
+.keys.card-film { width: min(620px, 100%); }
+.keys input { flex: none; margin: 0 0 10px; padding: 2px 0 9px; background: none; border: 0; border-bottom: 1px solid #55504a; border-radius: 0; outline: 0; color: #fff; font: 15pt var(--spectral); text-align: center; }
+.keys input::placeholder { color: #a39b88; font-style: italic; }
+.keys .list { overflow-y: auto; margin: 0 -14px; padding: 0 0 8px; scrollbar-width: none; }
+.keys h3 { margin: 16px 14px 5px; color: #d8653f; font: 500 10pt var(--geologica); text-transform: uppercase; }
+.keys .list button { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 6px 14px; background: none; border: 0; color: #d8d3c4; font: 14pt/1.3 var(--spectral); text-align: left; cursor: pointer; }
+.keys .list button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keys .list button.on { background: #cbc5b7; color: #14110f; }
+.keys .list button:disabled { color: #8f897b; cursor: default; }
+.keys .combo { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.keys .combo i { font-style: normal; color: #8b8576; }
+.keys kbd, .game .keys-hint kbd { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 3px 7px 2px; border: 1px solid #6d675c; border-radius: 2px; background: rgba(10,9,8,.7); color: #e9e7e1; font: 400 9.5pt/1.2 var(--geologica); text-align: center; }
+.keys .none { margin: 18px 12px; font: italic 13pt var(--spectral); color: #8b8576; text-align: center; }
+.keys footer { flex: none; display: flex; justify-content: center; gap: 22px; padding-top: 14px; border-top: 1px solid #55504a; color: #a39b88; font: 400 9.5pt var(--geologica); }
+@media (hover: none) { .keys .combo, .keys footer { display: none; } }
 .game .keys-hint { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; padding: 0; background: none; border: 0; color: #8b8576; font: 400 9pt var(--geologica); letter-spacing: 1px; cursor: pointer; }
 .game .keys-hint:hover { color: #fff; }
 .game .keys-hint kbd { min-width: 0; padding: 2px 5px 1px; font-size: 8pt; }
@@ -625,10 +620,10 @@
 /* With no mouse: the menu can't be found by pointing, so your threads are up in the corner
    (the rest of it is on the bar). */
 @media (hover: none) and (max-width: 899px) {
-  .game .menu { top: calc(env(safe-area-inset-top) + 6px); left: 6px; bottom: auto; flex-direction: column-reverse; padding: 9px 12px; opacity: 1; transform: none; background: rgba(14,12,11,.94); border-left-width: 2px; }
+  .game .menu { inset: 0 0 auto; padding: calc(env(safe-area-inset-top) + 10px) 18px 22px; border: 0; background: linear-gradient(#0e0c0b 62%, transparent); opacity: 1; transform: none; pointer-events: none; } /* the text goes under it */
+  .game .menu .pick { pointer-events: auto; font-size: 11pt; }
+  .game .menu .pick button { padding: 6px 12px 6px 0; }
   .game .menu .pick > span { display: none; }
-  .game .menu .threads { max-height: 60dvh; max-width: calc(100vw - 40px); }
-  .game .menu .threads button { padding: 10px 8px; }
   .game .chat .say kbd { display: none; }
   .game .odds::after { content: 'Tap it again to try'; display: block; padding: 6px 0 4px; font: italic 11pt var(--spectral); color: #c5c9b5; text-align: center; }
 }
@@ -650,7 +645,7 @@
   .game .options.continue p.choice a { padding: 14px 0 13px; }
   .game .chat .opt { flex-wrap: wrap; row-gap: 12px; justify-content: flex-end; }
   .game .chat textarea { flex: 1 1 calc(100% - 60px); padding: 6px 0; }
-  .game .editor.sheet .card .name { font-size: 8px; letter-spacing: 0; }
+  .game .editor.sheet .card .name { font-size: min(7.6px, 1.95vw); letter-spacing: -.2px; white-space: nowrap; }
   .game .chat .say { padding: 11px 16px 10px; }
   .game .chat .mic { width: 40px; height: 38px; }
   .game .portrait { display: none; }

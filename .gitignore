@@ -56,3 +56,6 @@ web/out/
 
 # Saves put aside when the game was started over.
 data/backup-*/
+
+# Cloudflare's local leftovers
+.wrangler/

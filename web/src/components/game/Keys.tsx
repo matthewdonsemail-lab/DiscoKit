@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '~/store/hooks';
 import { game } from '~/store/gameSlice';
 import { play } from '~/lib/audio';
+import Card from './Card';
 
 type Item = { group: string; keys: string[]; label: string; run?: () => void };
 const press = (key: string) => () => void window.dispatchEvent(new KeyboardEvent('keydown', { key }));
@@ -60,9 +61,6 @@ function Sheet() {
     setTimeout(x.run, 0); // once this is gone, so the key lands on the game
   };
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') return; // the game closes it
-    e.stopPropagation();
-    if (e.key === 'Escape') return void close();
     if (e.key === 'Tab') return e.preventDefault();
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -77,12 +75,8 @@ function Sheet() {
   };
 
   return (
-    <div className='keys-screen' onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={onKeyDown}>
-      <div className='keys' role='dialog' aria-modal='true' aria-label='Keyboard controls'>
-        <header>
-          <h2>Controls</h2>
-          <input autoFocus value={q} placeholder='What do you want to do?' aria-label='Find a control' onChange={(e) => { setQ(e.target.value); setAt(0); }} />
-        </header>
+    <Card title='Controls' className='keys' onClose={close} onKeyDown={onKeyDown}>
+        <input autoFocus value={q} placeholder='What do you want to do?' aria-label='Find a control' onChange={(e) => { setQ(e.target.value); setAt(0); }} />
         <div className='list' ref={list}>
           {[...new Set(shown.map((x) => x.group))].map((g) => (
             <section key={g}>
@@ -102,7 +96,6 @@ function Sheet() {
           <span><kbd>↵</kbd> do it</span>
           <span><kbd>Esc</kbd> close</span>
         </footer>
-      </div>
-    </div>
+    </Card>
   );
 }

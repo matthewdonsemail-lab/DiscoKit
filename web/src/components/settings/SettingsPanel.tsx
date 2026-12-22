@@ -2,10 +2,11 @@
 
 // Settings, over the game: the sound (volume, ambience, effects, on or off) and the thread
 // you're in. Each choice is picked the way the character panel picks OVERVIEW / INFO.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { onboarding } from '~/store/onboardingSlice';
 import { refreshLog, signInWithLog, signOutOfLog } from '~/lib/log';
+import { Ask } from '~/components/game/Card';
 import EnvSettings from './EnvSettings';
 import PhoneSettings from './PhoneSettings';
 import { STATIC_SITE } from '~/lib/demo/flag';
@@ -39,13 +40,15 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
   const store = useAppStore();
   const log = useAppSelector((s) => s.onboarding.log);
   useEffect(() => void refreshLog(store), [store]);
+  const [asking, setAsking] = useState(false);
   const restart = async () => {
-    if (!confirm('Restart from scratch? This thread is kept in life.db but closed.')) return;
     play('restart');
     await fetch('/api/session/new', { method: 'POST' });
     location.reload();
   };
   return (
+    <>
+    {asking && <Ask title='Start again?' body='This thread closes and a new one opens. The old one is kept: it stays in your threads.' yes='Start again' onYes={restart} onNo={() => setAsking(false)} />}
     <div className={`panel-screen settings-screen${leaving ? ' leaving' : ''}`}>
       <button className='panel-x' onClick={onClose} title='Close (Esc)' aria-label='Close'>
         ✕
@@ -133,12 +136,13 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
               Restart
               <small>Close this thread and start again from scratch. It stays in life.db.</small>
             </span>
-            <button className='act' onClick={restart}>
+            <button className='act' onClick={() => { play('hover'); setAsking(true); }}>
               Restart
             </button>
           </div>
         </section>
       </div>
     </div>
+    </>
   );
 }
