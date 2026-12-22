@@ -31,6 +31,8 @@ export interface SavantResult {
   usage: Usage;
   finish?: string;
   message: AssistantMessage;
+  // How long the first word of the answer took, reading and reasoning included.
+  firstMs?: number;
   // With tools: the whole conversation, lookups included.
   convo?: ChatMessage[];
 }

@@ -6,6 +6,7 @@ import { LOG_DB } from '../constants/owner.ts';
 import { whois } from '../people/whois.ts';
 import { rows } from '../utils/sqlite.ts';
 import { day } from '../utils/text.ts';
+import { localStamp } from '../prompt/now.ts';
 import { hasLocalDb } from '../logAccess/status.ts';
 import type { Cast } from '../types/index.ts';
 
@@ -21,7 +22,7 @@ interface Chunk {
 const mine = (r: Chunk) => { const w = whois(); return [...r.text.matchAll(/^@([^:]+):/gm)].some((m) => w.isOwner(r.platform, m[1])) && !EXCLUDE.test(r.text); };
 
 // One conversation as a line: [date platform with who] <player>: ... / them: ...
-export function formatChunk(r: Chunk): string {
+export function formatChunk(r: Chunk, when: (at: string | null) => string = day): string {
   let who: string[] = [];
   try {
     who = JSON.parse(r.withWho) as string[];
@@ -31,7 +32,7 @@ export function formatChunk(r: Chunk): string {
     .filter((l) => !/^\(\d+ more line/.test(l))
     .map((l) => l.replace(/^@([^:]+):/, (_, h: string) => `${whois().nameOf(r.platform, h)}:`))
     .join(' / ');
-  return `[${day(r.at)} ${r.platform}${who.length ? ` with ${who.slice(0, 3).map((h) => whois().nameOf(r.platform, h.replace(/^@/, ''))).join(', ')}` : ''}] ${text}`;
+  return `[${when(r.at)} ${r.platform}${who.length ? ` with ${who.slice(0, 3).map((h) => whois().nameOf(r.platform, h.replace(/^@/, ''))).join(', ')}` : ''}] ${text}`;
 }
 
 // Your life for the prefix: each skill's best-matching conversations, taken in turn
@@ -41,9 +42,11 @@ export function formatChunk(r: Chunk): string {
 export function gatherLife(cast: Cast): string[] {
   if (!hasLocalDb()) return [];
   const log = new DatabaseSync(LOG_DB, { readOnly: true });
+  // Ranked by row first, and only as deep as the budget could use: reading 6,000 whole
+  // conversations for each of the 24 held the game up for 20 seconds after every start.
   const q = log.prepare(
-    `select c.rowId as id, c.platform, c.at, c.withWho, c.text from searchChunksText join searchChunks c on c.rowId = searchChunksText.rowid
-     where searchChunksText match ? order by bm25(searchChunksText) limit 6000`,
+    `with best as materialized (select rowid as id, rank as score from searchChunksText where searchChunksText match ? order by rank limit ${Math.min(6000, Math.ceil(LIFE_TOKENS / 50))})
+     select c.rowId as id, c.platform, c.at, c.withWho, c.text from best join searchChunks c on c.rowId = best.id order by best.score`,
   );
   const lists = [...cast.values()].map((c) => rows<Chunk>(q, c.distinct.map((w) => `"${w}"`).join(' OR ')).filter(mine));
   log.close();
@@ -71,5 +74,5 @@ export function latest(n = 25): string[] {
   const log = new DatabaseSync(LOG_DB, { readOnly: true });
   const found = rows<Chunk>(log.prepare('select platform, at, withWho, text from searchChunks order by at desc limit 400'));
   log.close();
-  return found.filter(mine).slice(0, n).map(formatChunk);
+  return found.filter(mine).slice(0, n).map((r) => formatChunk(r, localStamp)); // to the minute, on his clock
 }

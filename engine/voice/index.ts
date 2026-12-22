@@ -33,10 +33,9 @@ export function createLifeVoice(repo: string): LifeVoice {
   const clips = createClips(repo, paths, log);
   const inworldVoices = createInworldVoices(paths, createInworld(repo, log), clips, log);
 
-  const url = pocketUrl(repo);
-  const server = createPocketServer(repo, url);
+  const server = createPocketServer(repo, pocketUrl(repo));
   const clone = createPocketClone(repo, paths, clips, log);
-  const pocket = createPocket(url, paths, server, clone, createMastering(paths.irDir), log);
+  const pocket = createPocket(paths, server, clone, createMastering(paths.irDir), log);
   const lines = createLines(paths.linesDir);
 
   // Speak a new line. refs: the skill's closest original lines that have clips, best first.
@@ -56,12 +55,17 @@ export function createLifeVoice(repo: string): LifeVoice {
     return inworldVoices.lend(prefer, only);
   }
 
-  // Pocket TTS is the default: start it now, with the game, so the first line doesn't wait for it.
-  if (engine() === 'pocket') server.up().catch((e: unknown) => log(`pocket: ${messageOf(e)}`));
+  // Pocket TTS loads when a turn begins, not with the game: it holds about 2 GB. It takes
+  // about 20 s, while the turn's lines are being written. Called again while they are, so it
+  // hasn't gone to sleep by the time there's something to say.
+  function prepare(): void {
+    if (engine() === 'pocket') server.up().then((up) => (up ? server.send('/keep', { method: 'POST' }) : null)).catch((e: unknown) => log(`pocket: ${messageOf(e)}`));
+  }
 
   return {
     clipFor: clips.clipFor,
     speak,
+    prepare,
     serve: lines.serve,
     fileOf: lines.fileOf,
     log,

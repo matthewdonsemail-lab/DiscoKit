@@ -30,7 +30,7 @@ export function lifeGamePlugin(opts: GameOptions): Plugin {
             return res.end(readFileSync(file));
           }
           if (url === '/api/stats') return send(200, game.stats({ fresh: (req.url ?? '').includes('fresh=1') }));
-          if (url === '/api/character' && req.method === 'POST') return send(200, game.saveCharacter((await readBody<{ levels?: Record<string, number> }>(req)).levels));
+          if (url === '/api/character' && req.method === 'POST') return send(200, game.saveCharacter(await readBody<Parameters<typeof game.saveCharacter>[0]>(req)));
           if (url === '/api/session' && req.method === 'GET') return send(200, await game.session());
           if (url === '/api/session/new' && req.method === 'POST') return send(200, game.newSession());
           if (url === '/api/voices' && req.method === 'POST') return send(200, await game.voices((await readBody<{ message: string }>(req)).message));

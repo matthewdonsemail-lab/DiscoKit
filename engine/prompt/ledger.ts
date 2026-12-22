@@ -19,10 +19,13 @@ export interface LedgerEntry {
   beats: LedgerBeat[];
 }
 
-// The scenes the ledger brings back each turn: the ones followed most recently.
-export const LEDGER_BACK = 3;
+// The scene the ledger brings back each turn: the one followed most recently (more of them
+// drowned out what was happening now). One that has
+// given its beats is done with: following it further only repeats it.
+export const LEDGER_BACK = 1;
+export const LEDGER_BEATS = 3;
 
-export const ledgerActive = (ledger: LedgerEntry[], n = LEDGER_BACK): LedgerEntry[] => [...ledger].sort((a, b) => b.last - a.last).slice(0, n);
+export const ledgerActive = (ledger: LedgerEntry[], n = LEDGER_BACK): LedgerEntry[] => ledger.filter((e) => e.beats.length < LEDGER_BEATS).sort((a, b) => b.last - a.last).slice(0, n);
 
 // What the thinking pass is told: the reference scenes so far, and the beats hit in each.
 export function ledgerForPlan(ledger: LedgerEntry[]): string {
@@ -81,21 +84,31 @@ export function scenesShown(scenes: Scene[], full: (string | null)[], ledger: Le
 export const linkedConvs = (text: string, self: number): number[] => [...new Set([...text.matchAll(/conversation (\d+) \[/g)].map((m) => Number(m[1])))].filter((c) => c !== self);
 
 // Each scene's whole conversation and every conversation it leads to, one jump, each
-// conversation given once across all the scenes. get: a conversation's raw text.
-export async function fullScenes(scenes: Scene[], get: (conv: number) => string | null | Promise<string | null>): Promise<(string | null)[]> {
+// conversation given once across all the scenes. get: a conversation's raw text. room: the
+// characters there's room for; the scenes themselves come first, the closest one cut to fit if
+// it must be, then what they lead to while any is left.
+export async function fullScenes(scenes: Scene[], get: (conv: number) => string | null | Promise<string | null>, room = Infinity): Promise<(string | null)[]> {
   const given = new Set<number>();
-  const out: (string | null)[] = [];
+  const mains: (string | null)[] = [];
   for (const s of scenes) {
-    if (given.has(s.conv)) { out.push(null); continue; }
+    const main = given.has(s.conv) ? null : await get(s.conv);
     given.add(s.conv);
-    const main = await get(s.conv);
+    const fits = main && (main.length <= room ? main : mains.some(Boolean) ? null : main.slice(0, room));
+    if (fits) room -= fits.length;
+    mains.push(fits || null);
+  }
+  const out: (string | null)[] = [];
+  for (const [i, s] of scenes.entries()) {
+    const main = mains[i];
     if (!main) { out.push(null); continue; }
     const parts = [main];
     for (const c of linkedConvs(main, s.conv)) {
-      if (given.has(c)) continue;
+      if (given.has(c) || room <= 0) continue;
       given.add(c);
       const t = await get(c);
-      if (t) parts.push(`(LEADS ON TO)\n${t}`);
+      if (!t || t.length > room) continue;
+      room -= t.length;
+      parts.push(`(LEADS ON TO)\n${t}`);
     }
     out.push(parts.join('\n\n'));
   }

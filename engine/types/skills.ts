@@ -1,5 +1,7 @@
 // The 24 skills, as discoelysiumgame/skills/index.json and data/skillCards.json have them.
 
+import type { Sheet } from '../game/sheet.ts';
+
 export type Attribute = 'Intellect' | 'Psyche' | 'Physique' | 'Motorics';
 // The page's colour class for each attribute (and 'thought' for the Thought Cabinet).
 export type AttrClass = 'int' | 'psy' | 'fys' | 'mot';
@@ -49,7 +51,6 @@ export interface SkillStat {
   level: number;
   z: number;
   share: number;
-  lift: number;
   evidence: { text: string; at: string; platform: string }[];
 }
 
@@ -60,11 +61,11 @@ export interface Stats {
   attributes?: Record<string, number>;
 }
 
-// Your levels as set on the character page, and how many thoughts you've forgotten.
-export interface Character {
+// Your character sheet as saved (game/sheet.ts), and the skills raised since your last turn,
+// from what level: the next lines let it be heard.
+export interface Character extends Sheet {
   at?: string;
-  levels?: Record<string, number>;
-  forgotten?: number;
+  raised?: Record<string, number>;
 }
 
 // How much you want each skill and thought to speak: 1 as it comes, 0 never, up to 3.

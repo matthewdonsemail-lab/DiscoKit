@@ -1,15 +1,19 @@
 // Live dictation from the mic, with Parakeet on this computer (/api/dictate). The mic is
-// read at 16 kHz; while you talk, what's been said so far is sent again every 0.6 s and the
-// words come back into the box as they're heard. Every 12 s or so that stretch is locked in
-// and a new one starts, so each send stays small. Stop, and the last of it is heard once more.
+// read at 16 kHz; while you talk, what's been said so far is sent again each time it has grown
+// by a quarter, and the words come back into the box as they're heard. Every 6 s or so that
+// stretch is locked in and a new one starts. So Parakeet hears at most five times what was said
+// (plans/web/lib/dictate/start_dictation.md). Stop, and whatever it hasn't heard yet is sent.
 
 export type DictationState = 'starting' | 'listening' | 'finishing' | 'error';
 
 export type Dictation = { stop(): Promise<string> };
 
 const RATE = 16000;
-const EVERY = 600; // ms between sends while you talk
-const STRETCH = 12 * RATE; // samples before a stretch is locked in
+const EVERY = 600; // ms between looks at whether to send
+const STRETCH = 6 * RATE; // samples before a stretch is locked in
+
+// Send a stretch this long now, if it was `last` long when it was last sent?
+const due = (length: number, last: number) => length - last >= RATE / 4 && (length >= last * 1.25 || length >= STRETCH);
 
 const WORKLET = `registerProcessor('dk-mic', class extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; }
@@ -69,18 +73,22 @@ export async function startDictation(onText: (text: string) => void, onState: (s
     }
     return out;
   };
-  let sentTo = 0;
+  let last = 0; // how long this stretch was when it was last sent
+  let heardTo = 0; // how far the words that came back reach
   const send = async () => {
     const to = total;
-    if (to - sentTo < RATE / 4 && to - from < STRETCH) return;
-    sentTo = to;
+    if (!due(to - from, last)) return;
+    const before = last;
+    last = to - from;
     const text = await heard(slice(from, to));
-    if (text == null) return;
+    if (text == null) return void (last = before); // it wasn't heard: Parakeet is starting
     partial = text;
+    heardTo = to;
     if (to - from >= STRETCH) {
       locked = join(locked, partial);
       partial = '';
       from = to;
+      last = 0;
     }
     onText(join(locked, partial));
   };
@@ -101,9 +109,8 @@ export async function startDictation(onText: (text: string) => void, onState: (s
       source.disconnect();
       node.disconnect();
       await busy;
-      // The last of it, heard once more in full.
-      if (ready && total > from) {
-        sentTo = 0;
+      // The end of it, if it hasn't been heard yet.
+      if (ready && total > heardTo) {
         const text = await heard(slice(from, total)).catch(() => null);
         if (text != null) partial = text;
       }

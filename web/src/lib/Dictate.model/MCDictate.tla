@@ -1,0 +1,3 @@
+---- MODULE MCDictate ----
+EXTENDS DictateSpec
+====

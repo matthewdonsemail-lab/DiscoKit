@@ -2,18 +2,26 @@
 
 // The chat box: the last numbered option, what you type yourself.
 import { useEffect, useRef, useState } from 'react';
-import { game, type ContextInfo } from '~/store/gameSlice';
+import { game } from '~/store/gameSlice';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { play } from '~/lib/audio';
 import { runTurn, skip } from '~/lib/turn';
 import { startDictation, type Dictation, type DictationState } from '~/lib/dictate';
 import { STATIC_SITE } from '~/lib/demo/flag';
 
+// What's in the box is kept until it's said, so a refresh doesn't lose it.
+const DRAFT = 'discokitDraft';
+const keepDraft = (text: string) => {
+  try {
+    if (text) localStorage.setItem(DRAFT, text);
+    else localStorage.removeItem(DRAFT);
+  } catch {}
+};
+
 export default function ChatBox() {
   const n = useAppSelector((s) => s.game.options.length) + 1;
   const busy = useAppSelector((s) => s.game.busy);
   const store = useAppStore();
-  const ctx = useAppSelector((s) => s.game.context);
   // How full the context is, on load; after that each turn sends it.
   useEffect(() => {
     fetch('/api/context').then((r) => r.json()).then((c) => store.dispatch(game.setContext(c))).catch(() => {});
@@ -25,7 +33,19 @@ export default function ChatBox() {
     if (!t) return;
     t.style.height = 'auto';
     t.style.height = `${t.scrollHeight}px`;
+    keepDraft(t.value);
   };
+  useEffect(() => {
+    const t = ref.current;
+    try {
+      const kept = localStorage.getItem(DRAFT);
+      if (t && kept && !t.value) t.value = kept;
+    } catch {}
+    grow();
+  }, []);
+  // Sent while they're still talking: it waits in the box, and is said once they've finished.
+  const [waiting, setWaiting] = useState(false);
+  const sending = useRef(false);
   // Dictation (lib/dictate.ts): the words go into the box as they're heard, after whatever
   // was typed before; click the mic again to stop, and the text stays to edit or send.
   const [mic, setMic] = useState<DictationState | null>(null);
@@ -64,15 +84,29 @@ export default function ChatBox() {
     }
   };
   const submit = async () => {
-    if (dictating.current) await stopMic();
+    if (sending.current) return;
+    sending.current = true; // the mic takes a moment to stop: a second Enter doesn't send twice
+    if (dictating.current) await stopMic().catch(() => {});
+    sending.current = false;
     const t = ref.current;
     const text = t?.value.trim();
-    if (!t || !text || busy) return;
+    if (!t || !text) return;
+    play('pick');
+    if (store.getState().game.busy) return setWaiting(true);
+    setWaiting(false);
     t.value = '';
     grow();
-    play('pick');
-    runTurn(store, { say: text });
+    if (await runTurn(store, { say: text })) return;
+    // It never got an answer: back in the box, ahead of anything typed since.
+    setWaiting(false);
+    t.value = [text, t.value].filter(Boolean).join('\n');
+    grow();
   };
+  useEffect(() => {
+    if (busy || !waiting) return;
+    const t = setTimeout(submit, 60); // after a failed turn has put its own text back
+    return () => clearTimeout(t);
+  });
   return (
     <form className='chat' onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className='opt'>
@@ -81,8 +115,10 @@ export default function ChatBox() {
           ref={ref}
           rows={1}
           placeholder='Say something yourself…'
-          onInput={grow}
+          onInput={() => { grow(); setWaiting(false); }}
           onKeyDown={(e) => {
+            if (e.ctrlKey || e.metaKey) return; // a shortcut, not typing
+            if (e.key === 'Escape') return e.currentTarget.blur(); // back to the keys
             if (e.key.length === 1 || e.key === 'Backspace') play('type');
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
@@ -103,32 +139,11 @@ export default function ChatBox() {
             <svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='3' width='6' height='11' rx='3' /><path d='M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6' fill='none' /></svg>
           </button>
         )}
-        <button type='submit' className='say' disabled={busy} title='Say it (Enter)'>
+        <button type='submit' className='say' title={busy ? "Say it once they've finished (Enter)" : 'Say it (Enter)'}>
           Say <kbd>↵</kbd>
         </button>
       </div>
-      {ctx && <ContextMeter c={ctx} />}
+      {waiting && <p className='says-next'>You&apos;ll say this once they&apos;ve finished. Change it to hold it back.</p>}
     </form>
-  );
-}
-
-// Under the chat box: the tokens sent to SubQ each turn, and how far from compaction.
-const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : `${Math.round(n / 1000)}k`);
-function ContextMeter({ c }: { c: ContextInfo }) {
-  const used = Math.min(1, c.total / c.compactAt);
-  const title = `Sent to SubQ each turn: ${c.fixed.toLocaleString()} fixed (your conversations and the skills' lines)${c.summary ? ` + ${c.summary.toLocaleString()} summary of ${c.compacted} earlier turns` : ''} + ${c.turns.toLocaleString()} for this thread's last ${c.turnCount} turns.${c.lastPrompt ? ` Last turn's biggest request: ${c.lastPrompt.toLocaleString()}.` : ''} Compacts at ${c.compactAt.toLocaleString()}; the window is ${c.window.toLocaleString()}.`;
-  return (
-    <div className='ctx' title={title}>
-      <span className='bar'>
-        <i style={{ width: `${used * 100}%` }} className={used > 0.85 ? 'near' : ''} />
-      </span>
-      <span className='nums'>
-        <span>
-          Context <b>{k(c.total)}</b>
-          {c.compacted > 0 && <> · {c.compacted} turns summarised</>}
-        </span>
-        <span>{c.untilCompaction > 0 ? <><b>{k(c.untilCompaction)}</b> to compaction</> : 'Compacts next turn'}</span>
-      </span>
-    </div>
   );
 }

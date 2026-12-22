@@ -12,8 +12,9 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
   const style = d != null ? ({ '--d': `${d}ms` } as React.CSSProperties) : undefined;
   const fresh = d != null ? ' write-in' : '';
   const grey = line.greyed ? ' greyed' : '';
-  // The line picked with the arrow keys (or a click): brighter, still grey if it's an old one.
-  const picked = useAppSelector((s) => s.game.cursor) === line.key ? ' cursor' : '';
+  // The line being heard: the one you went back to, or in a turn the one being spoken now.
+  const heard = useAppSelector((s) => (s.game.cursor == null ? s.game.busy && line.kind === 'voice' && !line.greyed : s.game.cursor === line.key));
+  const picked = heard ? ' cursor' : '';
   if (line.kind === 'you') {
     return (
       <p className={`line you${grey}${fresh}`} style={style}>
@@ -147,15 +148,17 @@ function PlanTree({ text, who, calls, className, style }: { text: string; who: {
 // Where a turn's time went, as the same kind of trace as the plan: folders for each stage
 // (getting ready, thinking with its lookups under the round that asked for them, writing,
 // the voices), each step with its time and a bar for its share of the turn.
-type Step = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string } };
+type Step = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string }; page?: boolean };
 function TimingTree({ total, steps, className, style }: { total: number; steps: Step[]; className: string; style?: React.CSSProperties }) {
   const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   type Node = { step: Step; kids: Step[] };
-  const ready: Step[] = [], voices: Step[] = [], writing: Step[] = [];
+  const ready: Step[] = [], voices: Step[] = [], writing: Step[] = [], page: Step[] = [], untimed: Step[] = [];
   const rounds: Node[] = [];
   let thinkingAll: Step | null = null;
   for (const x of steps) {
-    if (x.voice || /^Voice \d/.test(x.label)) voices.push(x);
+    if (x.page) page.push(x);
+    else if (x.label === 'Unaccounted for') untimed.push(x);
+    else if (x.voice || /^Voice \d/.test(x.label)) voices.push(x);
     else if (/^(Thinking|SubQ), round \d/.test(x.label)) rounds.push({ step: x, kids: [] });
     else if (x.label.startsWith('Lookup')) (rounds.at(-1)?.kids ?? ready).push(x);
     else if (/^Thinking it through/.test(x.label)) thinkingAll = x;
@@ -208,11 +211,12 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
   return (
     <details className={className} style={style}>
       <summary>
-        <span className='tw' />Took {sec(total)}
+        <span className='tw' />{page[0] ? `First voice after ${sec(page[0].ms)}, all done in ${sec(total)}` : `Took ${sec(total)}`}
         {thinkingMs > 0 && <span className='count'>· {thinkingIsWriting ? 'SubQ' : 'thinking'} {sec(thinkingMs)}{looks ? `, ${looks} lookups` : ''}</span>}
-        {lastVoice > 0 && <span className='count'>· voices done {sec(lastVoice)} after the lines</span>}
+        {lastVoice > 0 && <span className='count'>· voices done {sec(lastVoice)} after the first line</span>}
       </summary>
       <ul>
+        {page.length > 0 && folder('What you waited', null, page.map(leaf), 'page', true)}
         {ready.length > 0 && folder('Getting ready', ready.reduce((n, x) => n + x.ms, 0), ready.map(leaf), 'ready')}
         {rounds.length > 0 &&
           folder(thinkingIsWriting ? 'SubQ, looking up and writing' : 'Thinking it through', thinkingMs, rounds.map((r, i) =>
@@ -222,6 +226,7 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
           ), 'think', true)}
         {writing.length > 0 && folder('Writing the lines', writing.reduce((n, x) => n + x.ms, 0), writing.map(leaf), 'write', true)}
         {voices.length > 0 && folder('The voices', lastVoice, voices.map(leaf), 'voices', true)}
+        {untimed.map(leaf)}
       </ul>
     </details>
   );

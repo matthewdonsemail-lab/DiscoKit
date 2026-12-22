@@ -15,7 +15,7 @@ export function rollCheck(option: Option & { skill: string }, level: number): Ch
   const total = d1 + d2 + level;
   const target = option.target as number;
   const success = d1 + d2 === 12 || (d1 + d2 !== 2 && total >= target);
-  return { skill: option.skill, id: option.id as string, cls: option.cls, difficulty: option.difficulty as Difficulty, target, red: option.red, dice: [d1, d2], level, total, success };
+  return { skill: option.skill, id: option.id as string, cls: option.cls, difficulty: option.difficulty as Difficulty, target, red: option.red, dice: [d1, d2], level, total, success, ...(option.odds?.length ? { odds: option.odds } : {}) };
 }
 
 // Passive checks, as the game rolls them (2d6 + level against a difficulty) with three rules

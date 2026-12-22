@@ -1,6 +1,7 @@
-// Your character from the server (/api/stats): levels read from your messages, any you've
-// set yourself, your thoughts' effects, and the Thought Cabinet.
+// Your character from the server (/api/stats): your sheet, your thoughts' effects, what your
+// messages suggest, and the Thought Cabinet.
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { Progress, Sheet } from '../../../engine/game/sheet';
 
 export type SkillStat = {
   name: string;
@@ -8,13 +9,12 @@ export type SkillStat = {
   level: number;
   z: number;
   share: number;
-  lift: number;
   evidence: { text: string; at: string; platform: string }[];
 };
 export type CabinetThought = {
   thoughtId: string;
   name: string;
-  state: 'internalizing' | 'internalized';
+  state: 'gained' | 'internalizing' | 'internalized';
   turnsLeft: number;
   problem: string;
   solution: string | null;
@@ -25,9 +25,11 @@ export type Stats = {
   messages: number;
   skills: Record<string, SkillStat>;
   attributes: Record<string, number>;
-  character: Record<string, number> | null; // levels you set on the character page
-  levels: Record<string, number>; // what the game rolls with: yours, plus your thoughts' effects
+  sheet?: Sheet & { bonus: Record<string, number> }; // yours, and what your thoughts add
+  levels: Record<string, number>; // what the game rolls with
+  condition?: { health: { now: number; max: number }; morale: { now: number; max: number } }; // failed checks wear them down
   cabinet: CabinetThought[];
+  progress?: Progress;
 };
 
 const characterSlice = createSlice({

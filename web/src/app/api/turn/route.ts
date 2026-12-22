@@ -3,7 +3,7 @@
 // GET picks the turn in progress up again after a reload: what's happened so far, then the rest.
 import { runLive, attach, liveTurn } from '~/server/live';
 import { logStatus } from '../../../../../engine/index.ts';
-import { repo } from '~/server/game';
+import { game, repo } from '~/server/game';
 
 const HEADERS = { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' };
 
@@ -29,6 +29,13 @@ export async function POST(request: Request) {
     },
   });
   return new Response(stream, { headers: HEADERS });
+}
+
+// What the page measured once the last line was said: kept with the turn's timing.
+export async function PATCH(request: Request) {
+  const { steps } = (await request.json().catch(() => ({}))) as { steps?: unknown };
+  game.heard(steps);
+  return new Response(null, { status: 204 });
 }
 
 export async function GET(request: Request) {

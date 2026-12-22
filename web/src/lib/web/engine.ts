@@ -4,26 +4,38 @@
 // hosted server (/api/log/call), and SubQ Savant with the player's own key (/api/subq).
 // Cloudflare only relays. Loaded after the page has set globalThis.__discokitPlayer, so the
 // prompts carry the player's own name.
-import { buildPrefix } from '../../../../engine/prompt/prefix.ts';
+import { buildPrefix, speakersLines } from '../../../../engine/prompt/prefix.ts';
 import { turnBrief } from '../../../../engine/prompt/brief.ts';
 import { planSystem, PERFORM_PLAN } from '../../../../engine/prompt/plan.ts';
 import { overused } from '../../../../engine/prompt/repetition.ts';
+import { choicesForPlan, choicesForWriter, isErrand, moveIn, movesOf, reckoning, repliesForWriter, standingOdds } from '../../../../engine/prompt/choices.ts';
+import { stepClock } from '../../../../engine/game/turn/clock.ts';
+import { nowForPrompt, raisedRest, withoutNags } from '../../../../engine/prompt/now.ts';
+import { closest, failureForWriter, situationForWriter, situationIn, situationLines, situationScenes, situationsForPlan } from '../../../../engine/prompt/situations.ts';
+import { callback, callbackForPlan, marksForPrompt, marksOf } from '../../../../engine/game/marks.ts';
+import { toOptions } from '../../../../engine/game/turn/options.ts';
+import { beliefsForPlan, beliefsIn, politics } from '../../../../engine/prompt/politics.ts';
+import { delivery, shapesForPlan, toneOf } from '../../../../engine/prompt/delivery.ts';
+import { contextInfo, foldMessages, foldTo, storySoFar, SUMMARY_TOKENS } from '../../../../engine/prompt/compact.ts';
 import { recentHistory, threadMessages } from '../../../../engine/prompt/history.ts';
 import { scenesForPrompt, sceneOutline, sceneText, type Scene } from '../../../../engine/prompt/scenes.ts';
 import { recentVoices, shortlist, castAsk, parseCast, sectionOf } from '../../../../engine/prompt/cast.ts';
 import { runsForPrompt, runText, type Run } from '../../../../engine/prompt/runs.ts';
 import { emptySettled, settledForPrompt, updateSettled, type Settled } from '../../../../engine/prompt/settled.ts';
 import { beatOf, fullScenes, ledgerForPlan, scenesShown, scenesWithLedger, updateLedger, type LedgerEntry } from '../../../../engine/prompt/ledger.ts';
-import { parseReply, type Reply } from '../../../../engine/subq/parse.ts';
+import type { ReplyLine } from '../../../../engine/subq/parse.ts';
+import { streamLines } from '../../../../engine/subq/lines.ts';
+import { chatBody, readChat, type OnText } from '../../../../engine/subq/stream.ts';
+import { conditionAfter, effectOf, poolOf, shutWhy, withRetries } from '../../../../engine/game/outcomes.ts';
 import { passiveChecks, passiveLabel, rollCheck, difficultyOf } from '../../../../engine/game/checks.ts';
 import { ASKS, CRISIS, DIRECT, LOST, ABOUT_ME, NEVER_SAY, EXCLUDE } from '../../../../engine/constants/patterns.ts';
-import { SHAPES_MANY, SHAPES_ONE, SHAPE_DIRECT } from '../../../../engine/constants/shapes.ts';
+import { dealBeliefs } from '../../../../engine/constants/beliefs.ts';
+import { SHAPES_ONE, SHAPES_PLAY, SHAPES_QUIET, dealShape } from '../../../../engine/constants/shapes.ts';
 import { ATTR_CLASS } from '../../../../engine/constants/checks.ts';
 import { PLAYER } from '../../../../engine/config/player.ts';
 import { bm25 } from '../../../../engine/utils/bm25.ts';
-import { pickOne } from '../../../../engine/utils/random.ts';
 import { unbracket, words, tokensOf } from '../../../../engine/utils/text.ts';
-import type { Cast, ChatMessage, Check, Option, Skill, SkillCards, SkillRank, Thought, ToolCall, Turn } from '../../../../engine/types/index.ts';
+import type { Cast, ChatMessage, Check, Option, Skill, SkillCards, SkillRank, SavantResult, Thought, ToolDefinition, Turn } from '../../../../engine/types/index.ts';
 
 export type Emit = (event: Record<string, unknown>) => void;
 
@@ -80,6 +92,10 @@ async function scenesFor(text: string, n = 3): Promise<Scene[]> {
     return [];
   }
 }
+
+// The game's exchanges of each turn shape (scripts/buildSite.ts); none if the file isn't there.
+let bitsData: Promise<Record<string, string[]>> | null = null;
+const bitsOf = (): Promise<Record<string, string[]>> => (bitsData ??= fetch('/assets/data/bits.json').then((r) => (r.ok ? (r.json() as Promise<Record<string, string[]>>) : {})).catch(() => { bitsData = null; return {}; }));
 
 // The game's runs of skills talking to each other (scripts/buildSite.ts), matched by words:
 // the two closest of four lines or more, and one long one, as examples for THE EXCHANGE.
@@ -142,19 +158,23 @@ export async function ownLatest(limit = 30): Promise<string[]> {
 const MODEL = 'subq-savant-1.4';
 const REPLY_TOKENS = 16000;
 
-type Usage = { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
-type SavantOut = { text: string; usage: Usage; finish?: string; message: { content?: string | null; tool_calls?: ToolCall[] } };
-
-async function savant(key: string, messages: ChatMessage[], maxTokens: number, tools: unknown[] | null = null, toolChoice: string | null = null): Promise<SavantOut> {
-  const res = await fetch('/api/subq', {
+async function savant(key: string, messages: ChatMessage[], maxTokens: number, tools: ToolDefinition[] | null = null, toolChoice: string | null = null, onText: OnText | null = null): Promise<SavantResult> {
+  const askedAt = Date.now();
+  const body = chatBody(MODEL, messages, maxTokens, tools, toolChoice);
+  const send = () => fetch('/api/subq', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-subq-key': key },
-    body: JSON.stringify({ model: MODEL, messages, max_tokens: maxTokens, ...(tools ? { tools } : {}), ...(tools && toolChoice ? { tool_choice: toolChoice } : {}) }),
+    body: JSON.stringify(body),
   });
+  let res = await send();
+  // An API that won't take one of the extras: the same call without it.
+  for (const [extra, named] of [['reasoning_effort', /reasoning/], ['stream_options', /stream_options|include_usage/]] as const) {
+    if (res.status !== 400 || !named.test(await res.clone().text())) continue;
+    delete body[extra];
+    res = await send();
+  }
   if (!res.ok) throw new Error(res.status === 401 ? 'SubQ refused your key: check it in Settings › Environment' : `SubQ ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const body = (await res.json()) as { usage?: Usage; choices?: { message?: SavantOut['message']; finish_reason?: string }[] };
-  const message = body.choices?.[0]?.message ?? {};
-  return { text: String(message.content ?? '').trim(), usage: body.usage ?? {}, finish: body.choices?.[0]?.finish_reason, message };
+  return readChat(res, onText, askedAt);
 }
 
 // The tools SubQ has on the web: the player's own log, read-only.
@@ -192,7 +212,7 @@ async function runTool(name: string, args: Record<string, unknown>): Promise<str
 type Step = { label: string; ms: number; detail?: string; voice?: boolean };
 
 // A pass that may look things up first, then answers; every lookup shown as it happens.
-async function withTools(key: string, messages: ChatMessage[], maxTokens: number, emit: Emit, mustUse: boolean, timing: Step[], final: string, label: string): Promise<SavantOut & { convo: ChatMessage[] }> {
+async function withTools(key: string, messages: ChatMessage[], maxTokens: number, emit: Emit, mustUse: boolean, timing: Step[], final: string, label: string): Promise<SavantResult & { convo: ChatMessage[] }> {
   const convo = [...messages];
   const seen = new Map<string, number>();
   let nudged = false;
@@ -210,22 +230,23 @@ async function withTools(key: string, messages: ChatMessage[], maxTokens: number
     }
     if (!calls.length || last) return { ...out, convo };
     convo.push({ role: 'assistant', content: out.message.content ?? null, tool_calls: calls });
-    for (const c of calls) {
+    // They only read, so they run side by side.
+    convo.push(...(await Promise.all(calls.map(async (c): Promise<ChatMessage> => {
       let args: Record<string, unknown> = {};
       try { args = JSON.parse(c.function?.arguments || '{}') as Record<string, unknown>; } catch {}
       const name = c.function?.name ?? '';
       const k = `${name}|${JSON.stringify({ ...args, about: undefined })}`;
       const times = (seen.get(k) ?? 0) + 1;
       seen.set(k, times);
-      if (times >= 3) { convo.push({ role: 'tool', tool_call_id: c.id, content: 'Not run: you made this exact call twice already. Write the reply now.' }); continue; }
+      if (times >= 3) return { role: 'tool', tool_call_id: c.id, content: 'Not run: you made this exact call twice already. Write the reply now.' };
       const said = describe(name, args);
       emit({ type: 'tool', stage: 'call', id: c.id, name, args, what: said.what, doing: said.doing });
       const t = Date.now();
       const result = await runTool(name, args);
       timing.push({ label: `Lookup: ${said.doing}`, ms: Date.now() - t, detail: `${name}, ${result.length.toLocaleString()} characters back` });
       emit({ type: 'tool', stage: 'result', id: c.id, name, result: result.slice(0, 1500), size: result.length });
-      convo.push({ role: 'tool', tool_call_id: c.id, content: result.slice(0, 30000) });
-    }
+      return { role: 'tool', tool_call_id: c.id, content: result.slice(0, 30000) };
+    }))));
   }
   throw new Error('SubQ kept looking things up without answering');
 }
@@ -236,11 +257,18 @@ export interface TurnInput {
   option?: Option | null;
   opening?: boolean;
   thread: Turn[];
+  // Its older lines, folded (engine/prompt/compact.ts), and the last one folded.
+  summary?: string | null;
+  summaryUpTo?: number;
   levels: Record<string, number>;
+  // Every check rolled before this turn, oldest first, across the threads.
+  rolls?: Check[];
   // His weight for each skill (0 to 3), from the character page.
   weights?: Record<string, number>;
   cabinet: { thoughtId: string; state: string; turnsLeft: number }[];
   subqKey: string;
+  // The replies he could have picked from.
+  offered?: Option[];
   // The reference scenes this thread follows, and the beats hit (engine/prompt/ledger.ts).
   ledger?: LedgerEntry[];
   // What's settled in this thread, and what's already been put to him (engine/prompt/settled.ts).
@@ -266,13 +294,19 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const { skills, cards, cast, beats, thoughts } = await gameData();
   const levelOf = (id: string) => input.levels[id] ?? 3;
   const started = Date.now();
-  const timing: Step[] = [];
+  const timing: Step[] = stepClock(started);
   let said: string | null = null;
   let check: Check | null = null;
+  let spent: 'health' | 'morale' | null = null; // this roll took the last of it
   if (input.option) {
     said = input.option.text;
     if (input.option.skill) {
+      const shut = shutWhy(input.thread, input.option, levelOf(input.option.id ?? ''));
+      if (shut) throw new Error(shut);
       check = rollCheck(input.option as Option & { skill: string }, levelOf(input.option.id ?? ''));
+      const after = conditionAfter([...(input.rolls ?? []), check], levelOf('endurance'), levelOf('volition'));
+      check.effect = effectOf(check, conditionAfter(input.rolls ?? [], levelOf('endurance'), levelOf('volition')), after);
+      if (!check.success && !after[poolOf(check)].now) spent = poolOf(check);
       emit({ type: 'check', check });
     }
   } else if (!input.opening) said = String(input.say ?? '').trim();
@@ -302,36 +336,58 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
   const volition = ranking.find((r) => r.id === 'volition')!;
   const fixed = !!input.opening || (!!said && CRISIS.test(said));
   const forced = check ? [ranking.find((r) => r.id === check!.id)!] : [];
+  // Out of morale, Volition steadies him; out of health, Endurance does.
+  const steady = spent ? ranking.find((r) => r.id === (spent === 'morale' ? 'volition' : 'endurance'))! : null;
+  if (steady && steady.id !== check?.id) forced.push(steady);
   const drawn = fixed ? [volition] : check ? [forced[0], ...draw().filter((r) => r.id !== check!.id).slice(0, 2)] : draw();
   const recent = recentVoices(input.thread);
   const tune = { level: levelOf, weight: (id: string) => { const w = Number(input.weights?.[id]); return Number.isFinite(w) ? Math.min(3, Math.max(0, w)) : 1; } };
-  const candidates = fixed ? drawn : shortlist(ranking, drawn, forced, recent, tune);
+  // The believers with a stake in this turn: their skills can speak too, unless he's turned them off.
+  const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
+  const seed = [...(input.thread[0]?.text ?? '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100003, 7);
+  const believers = fixed ? [] : dealBeliefs(seed, turnNo).filter((b) => tune.weight(b.skill.id) > 0);
+  const shortlisted = fixed ? drawn : shortlist(ranking, drawn, forced, recent, tune);
+  const candidates = [...shortlisted, ...ranking.filter((r) => believers.some((b) => b.skill.id === r.id) && !shortlisted.some((c) => c.id === r.id))];
   const cls = clsOf(skills);
 
   const memAt = Date.now();
   const memories = said && !EXCLUDE.test(said) ? await searchMessages(said, 24).catch(() => []) : [];
   timing.push({ label: 'Searching your messages (log)', ms: Date.now() - memAt, detail: `${memories.length} found` });
   emit({ type: 'thinking', stage: 'remembered', count: memories.length });
-  const asked = !!said && ASKS.test(said);
+  const asked = !!said && ASKS.test(said) && (!input.option || isErrand(said));
   const lost = !!said && LOST.test(said);
   const lastYours = input.thread.filter((t) => t.who === 'You').slice(-3).map((t) => t.text);
   const circling = lastYours.length >= 3 && lastYours.every((t) => ABOUT_ME.test(t) && !ASKS.test(t));
   const thoughtOf = (id: string) => thoughts.find((t) => t.id === id);
-  const cabinetNow = input.cabinet.map((r) => ({ r, t: thoughtOf(r.thoughtId) })).filter((x) => x.t).map(({ r, t }) => (r.state === 'internalized' ? `${t!.name} (internalized, his now): ${t!.solution ?? t!.problem}` : `${t!.name} (internalizing, ${r.turnsLeft} turns left): ${t!.problem}`));
+  const cabinetNow = input.cabinet.map((r) => ({ r, t: thoughtOf(r.thoughtId) })).filter((x) => x.t).map(({ r, t }) => (r.state === 'gained' ? `${t!.name} (come to him, not taken up: don't offer it again)` : r.state === 'internalized' ? `${t!.name} (internalized, his now): ${t!.solution ?? t!.problem}` : `${t!.name} (internalizing, ${r.turnsLeft} turns left): ${t!.problem}`));
   const you: Turn | null = said ? { who: 'You', text: said, check, at: new Date().toISOString() } : null;
 
   // Think first: what's going on, what's true, the answer. Then, from that, who speaks.
   let speakers = drawn;
   let plan: string | null = null;
+  // The shapes dealt for this turn, by the thread's first line; the plan says which it is.
+  const play = dealShape(SHAPES_PLAY, seed, turnNo);
+  const quiet = dealShape(SHAPES_QUIET, seed, turnNo);
+  // What time it is for him, what he's done here, and the kinds of moment in the game nearest
+  // to this one, by words; the plan says which it really is.
+  const now = nowForPrompt(input.thread, started);
+  const marks = marksOf(input.thread);
+  // Who his choices have been making him, and what he could have said this time.
+  const before = movesOf(input.thread, skills);
+  const offered = input.offered ?? [];
+  const bits = await bitsOf();
+  const nearScores = said ? bm25(situationLines.map((l) => words(l.text)))(words(said)) : [];
+  const near = said && !fixed && nearScores.some((x) => x > 0) ? closest(nearScores) : [];
   const runsPrompt = said && !input.opening ? runsForPrompt(await runsFor(about)) : '';
   if (said && !input.opening) {
     emit({ type: 'thinking', stage: 'planning' });
     const castText = fixed ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.` : castAsk(candidates, cards, forced, [], recent, tune);
     const think: ChatMessage[] = [
       { role: 'system', content: planSystem(WEB_TOOLS_TEXT) },
-      ...threadMessages(input.thread.slice(-40)),
+      ...storySoFar(input.summary),
+      ...threadMessages(input.thread.slice((input.summaryUpTo ?? -1) + 1)),
       { role: 'user', content: said },
-      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', settledForPrompt(input.settled), castText, ledgerForPlan(input.ledger ?? []), runsPrompt, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
+      { role: 'system', content: [memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '', cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '', settledForPrompt(input.settled), castText, ledgerForPlan(input.ledger ?? []), runsPrompt, fixed ? '' : shapesForPlan(play, quiet), beliefsForPlan(believers), fixed ? '' : situationsForPlan(near, bits), fixed ? '' : callbackForPlan(callback(marks, turnNo)), fixed ? '' : choicesForPlan(said, offered, before), now, lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '', circling ? 'This has circled for several turns. The plan must break out of it: a different subject, a voice that is sick of this one, or a close. Not another reflection, and not another task.' : '', asked ? "He asked you to look something up: call the tools now, and put what you found under WHAT'S TRUE." : ''].filter(Boolean).join('\n\n') },
     ];
     const t = await withTools(input.subqKey, think, 12000, emit, asked, timing, 'plain text under the headings', 'Thinking');
     plan = t.text || null;
@@ -343,34 +399,42 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
 
   // Scenes from the game like this moment, matched on what the plan worked out it's about.
   const reading = plan ? `${sectionOf(plan, "WHAT HE'S REALLY ASKING")} ${sectionOf(plan, 'THE ANSWER')}`.trim() : '';
-  const matched = await scenesFor(reading || about);
+  // First the scenes of the situation it named, then the closest by words.
+  const conversation = (c: number) => fetch(`/assets/data/conversations/${c}.txt`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
+  const situation = fixed ? null : situationIn(plan, near);
+  const same = await situationScenes(situation, bits, skills.map((s) => s.name), conversation);
+  const matched = [...same, ...(await scenesFor(reading || about)).filter((s) => !same.some((x) => x.conv === s.conv))].slice(0, 3);
   // With the ledger's: the reference scenes this thread has been following come back, each
   // whole and raw with every conversation it leads to (scripts/buildSite.ts writes them).
   const ledgerBefore = input.ledger ?? [];
   const scenes = scenesWithLedger(matched, ledgerBefore);
-  const conversation = (c: number) => fetch(`/assets/data/conversations/${c}.txt`).then((r) => (r.ok ? r.text() : null)).catch(() => null);
-  const fullText = await fullScenes(scenes, conversation);
+  const fullText = await fullScenes(scenes, conversation, 120_000);
   const scenesPrompt = scenesForPrompt(scenes, fullText);
-  const turnNo = input.thread.filter((t) => t.who === 'You').length + 1;
   const { settled, added } = plan ? updateSettled(input.settled, plan, turnNo) : { settled: input.settled ?? emptySettled(), added: [] as string[] };
   const ledger = updateLedger(ledgerBefore, matched, plan ? beatOf(sectionOf(plan, 'THE BEAT'), sectionOf(plan, "WHAT HE'S REALLY ASKING")) : '', turnNo);
 
+  // What this choice adds up to, now the plan has read it.
+  const moves = said && !fixed ? [...before, moveIn(plan, said, turnNo, skills)] : before;
+  const tipped = said && !fixed ? reckoning(moves) : null;
+
   const spoke = input.thread.filter((t) => t.who !== 'You' && t.who !== 'Thought');
   const { phrases, tics } = overused(spoke.slice(-40).map((t) => t.text));
-  const ownLately = names.map((n) => { const m = spoke.filter((t) => t.who === n).slice(-3).map((t) => `  · ${t.text.slice(0, 220)}`); return m.length ? `${n} lately:\n${m.join('\n')}` : ''; }).filter(Boolean);
-  const direct = !!said && (DIRECT.test(said.trim()) || asked);
-  const shape = pickOne(direct ? [SHAPE_DIRECT] : names.length > 1 ? SHAPES_MANY : SHAPES_ONE);
+  const ownLately = names.map((n) => { const m = spoke.filter((t) => t.who === n).slice(-3).map((t) => `  · ${t.text.slice(0, 100)}`); return m.length ? `${n} lately:\n${m.join('\n')}` : ''; }).filter(Boolean);
+  const direct = !!said && (DIRECT.test(said.replace(/["“”()]/g, '').trim()) || asked);
   const stakes = 0.4;
   const passives = passiveChecks(speakers, check, stakes, levelOf);
+  const tone = (fixed && !input.opening) || lost ? 'quiet' : toneOf(plan, stakes);
+  const shape = names.length < 2 ? dealShape(SHAPES_ONE, seed, turnNo) : tone === 'quiet' ? quiet : play;
   const brief = turnBrief({
-    opening: !!input.opening, names, lately, check, message: said, ranking, speakers, cards, passives, levelOf, meaning: null,
-    thinking: null, thinkingEvidence: [], stakes, lost, circling, direct, shape, ownLately, phrases, tics,
-    stats: null, skills, pairs: [], memories, cabinetNow, asked, scenes: scenesPrompt,
+    opening: !!input.opening, names, lately, check, spent, message: said, ranking, speakers, cards, passives, levelOf, meaning: null,
+    thinking: null, thinkingEvidence: [], lost, circling, direct, tone, lines: shape.lines, ownLately, phrases, tics,
+    stats: null, skills, pairs: [], memories, cabinetNow, asked, scenes: scenesPrompt, marks: marksForPrompt(marksOf([...input.thread, ...(you ? [you] : [])])),
   });
 
   const prefix = buildPrefix(cast, thoughts, beats, cards, { life: [], toolsText: WEB_TOOLS_TEXT });
-  const messages: ChatMessage[] = [{ role: 'system', content: prefix.text }, ...recentHistory(input.thread)];
+  const messages: ChatMessage[] = [{ role: 'system', content: prefix.text }, ...storySoFar(input.summary), ...recentHistory(input.thread.slice((input.summaryUpTo ?? -1) + 1))];
   if (said) messages.push({ role: 'user', content: said });
+  messages.push({ role: 'system', content: speakersLines(cast, speakers.map((s) => s.id)) });
   messages.push({ role: 'system', content: brief });
   if (plan) {
     const planWho = speakers.map((sp) => ({ id: sp.id, name: sp.name, cls: cls(sp.id) }));
@@ -381,44 +445,50 @@ export async function runWebTurn(input: TurnInput, emit: Emit): Promise<TurnOutp
     const settledText = settledForPrompt(settled);
     messages.push({ role: 'system', content: `${settledText ? `${settledText}\n\n` : ''}${runsPrompt ? `${runsPrompt}\n\n` : ''}${PERFORM_PLAN}\n\n${plan}` });
   }
+  // Last, nearest the writing: how to play it.
+  const taken = tone === 'play' ? beliefsIn(plan, believers, speakers.map((s) => s.id)) : [];
+  messages.push({ role: 'system', content: delivery({ tone, shape, bits: bits[shape.id] ?? [], politics: politics(taken, bits), situation: [situationForWriter(situation, bits), check && !check.success ? failureForWriter(bits) : ''].filter(Boolean).join('\n\n'), now, choices: said && !fixed ? choicesForWriter(moves, offered, skills, speakers.map((s) => s.id)) : '', replies: repliesForWriter({ seed, turnNo, quiet: tone === 'quiet', asked, tipped: !!tipped, bits }), spoke: spoke.slice(-40).map((t) => t.text), direct, voices: names.length }) });
 
   emit({ type: 'thinking', stage: 'writing' });
   const writeAt = Date.now();
-  let out = plan ? await savant(input.subqKey, messages, REPLY_TOKENS) : await withTools(input.subqKey, messages, REPLY_TOKENS, emit, asked, timing, 'JSON only', 'SubQ');
-  timing.push({ label: 'SubQ, writing the lines', ms: Date.now() - writeAt, detail: `${(out.usage.prompt_tokens ?? 0).toLocaleString()} tokens in (${(out.usage.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached)` });
-  let reply: Reply;
-  try {
-    reply = parseReply(out.text);
-  } catch (e) {
-    const again: ChatMessage[] = [...messages, { role: 'assistant', content: out.text || '(empty)' }, { role: 'system', content: `That reply wasn't valid JSON (${out.finish === 'length' ? 'it was cut off' : (e as Error).message}). Send the whole reply again as valid JSON only, shorter if it needs to be, with no bare double quotes inside strings.` }];
-    out = await savant(input.subqKey, again, REPLY_TOKENS);
-    reply = parseReply(out.text);
-  }
-
   const voices: Turn[] = [];
-  for (const l of reply.lines ?? []) {
+  // Each line goes to the page as soon as it's written, while SubQ writes the next.
+  // A line that sends him to bed or puts it off never reaches him, unless he raised it.
+  const restful = (fixed && !input.opening) || raisedRest(said);
+  const sayLine = (l: ReplyLine): void => {
     const skill = skills.find((s) => s.name.toLowerCase() === String(l.skill ?? '').toLowerCase());
-    const shown = unbracket(String(l.text ?? '').replace(/^["“]|["”]$/g, '').trim());
-    if (!skill || !shown || NEVER_SAY.test(shown)) continue;
+    const text = String(l.text ?? '').replace(/^["“]|["”]$/g, '').trim();
+    const shown = unbracket(restful ? text : withoutNags(text));
+    if (!skill || !shown || NEVER_SAY.test(shown)) return;
     const c = ATTR_CLASS[skill.attribute];
     const label = passives.get(skill.id)?.label ?? (check && skill.id === check.id ? `${check.difficulty}: ${check.success ? 'Success' : 'Failure'}` : `${passiveLabel(levelOf(skill.id))}: Success`);
     emit({ type: 'voice', voice: { skill: skill.name, id: skill.id, attribute: skill.attribute, cls: c, portrait: `skills/${skill.portrait}`, check: label, text: shown } });
     emit({ type: 'audio', index: voices.length, url: null });
     voices.push({ who: skill.name, id: skill.id, cls: c, check: label, text: shown, at: new Date().toISOString(), audio: null });
-  }
-  const options = (reply.options ?? [])
-    .filter((o): o is typeof o & { text: string } => !!o?.text && !NEVER_SAY.test(o.text))
-    .slice(0, 5)
-    .map((o): Option => {
-      const skill = o.skill ? skills.find((s) => s.name.toLowerCase() === String(o.skill).toLowerCase()) : undefined;
-      const [difficulty, target] = difficultyOf(o.difficulty);
-      return skill ? { text: o.text, skill: skill.name, id: skill.id, cls: ATTR_CLASS[skill.attribute], difficulty, target, level: levelOf(skill.id), red: !!o.red } : { text: o.text };
-    });
+  };
+  const { reply, out } = await streamLines({
+    messages,
+    ask: (onText) => (plan ? savant(input.subqKey, messages, REPLY_TOKENS, null, null, onText) : withTools(input.subqKey, messages, REPLY_TOKENS, emit, asked, timing, 'JSON only', 'SubQ')),
+    again: (retry, onText, first) => savant(input.subqKey, retry, REPLY_TOKENS, first.convo ? WEB_TOOLS : null, first.convo ? 'none' : null, onText),
+    onLine: sayLine,
+  });
+  timing.push({ label: 'SubQ, writing the lines', ms: Date.now() - writeAt, detail: `${(out.usage.prompt_tokens ?? 0).toLocaleString()} tokens in (${(out.usage.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached)${out.firstMs != null ? `; first word after ${(out.firstMs / 1000).toFixed(1)}s` : ''}` });
+  const fresh = toOptions(reply.options ?? [], skills, levelOf, { marks: marksOf([...input.thread, ...(you ? [you] : [])]), standing: standingOdds(moves), restful, errands: asked || tipped ? 1 : 0 });
+  const options = withRetries(fresh, you ? [...input.thread, you] : input.thread);
   emit({ type: 'options', options });
   const total = Date.now() - started;
-  emit({ type: 'context', context: { total: prefix.tokens + tokensOf(input.thread.map((t) => t.text).join('\n')), fixed: prefix.tokens, summary: 0, turns: tokensOf(input.thread.map((t) => t.text).join('\n')), turnCount: input.thread.length, compacted: 0, compactAt: 2_000_000, window: 4_000_000, untilCompaction: Math.max(0, 2_000_000 - prefix.tokens), lastPrompt: out.usage.prompt_tokens ?? null } });
+  emit({ type: 'context', context: contextInfo([...input.thread, ...(you ? [you] : []), ...voices], input.summary ?? null, input.summaryUpTo ?? -1, prefix.tokens, out.usage.prompt_tokens ?? null) });
   emit({ type: 'timing', total, steps: timing });
   if (you) you.timing = { total, steps: timing };
-  const offered = thoughtOf(String(reply.thought ?? ''));
-  return { you, voices, options, thought: offered && !input.cabinet.some((r) => r.thoughtId === offered.id) ? offered : null, ledger, settled };
+  const earned = tipped && !input.cabinet.some((r) => r.thoughtId === tipped.self.id) ? tipped.self.id : null;
+  const gained = thoughtOf(earned ?? String(reply.thought ?? ''));
+  return { you, voices, options, thought: gained && !input.cabinet.some((r) => r.thoughtId === gained.id) ? gained : null, ledger, settled };
+}
+
+// Fold a thread's older lines into its summary once there are enough of them, or null.
+export async function foldThread(key: string, turns: Turn[], summary: string | null, summaryUpTo: number): Promise<{ summary: string; summaryUpTo: number } | null> {
+  const upTo = foldTo(turns, summaryUpTo);
+  if (upTo == null) return null;
+  const out = await savant(key, foldMessages(turns, summary, summaryUpTo, upTo), SUMMARY_TOKENS);
+  return out.text?.trim() ? { summary: out.text, summaryUpTo: upTo } : null;
 }

@@ -1,22 +1,18 @@
-// The local Kyutai Pocket TTS server: is it up, and if not, start it (scripts/pocketServe.ts)
-// hidden and detached, and wait for it, once.
+// The local Kyutai Pocket TTS server, started hidden and detached (scripts/pocketServe.ts) when
+// a line needs it. How it starts, is shared and stops: engine/modelServer.
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { sleep } from '../utils/async.ts';
+import { createModelServer, idleMinutes, type ModelServer } from '../modelServer/index.ts';
 
-export type PocketServer = { up(): Promise<void> };
-
-export function createPocketServer(repo: string, url: string): PocketServer {
-  let starting: Promise<void> | null = null;
-  const healthy = () => fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok).catch(() => false);
-  async function up(): Promise<void> {
-    if (await healthy()) return;
-    starting ??= (async () => {
+export function createPocketServer(repo: string, url: string): ModelServer {
+  return createModelServer({
+    name: 'Pocket TTS',
+    url,
+    launch: () => {
       console.log('[voice] pocket: starting Pocket TTS');
-      spawn(process.execPath, [resolve(repo, 'scripts/pocketServe.ts')], { cwd: repo, detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      for (let i = 0; i < 90 && !(await healthy()); i++) await sleep(2000);
-    })().finally(() => (starting = null));
-    await starting;
-  }
-  return { up };
+      const child = spawn(process.execPath, [resolve(repo, 'scripts/pocketServe.ts')], { cwd: repo, detached: true, stdio: 'ignore', windowsHide: true, env: { ...process.env, MODEL_IDLE_MINUTES: String(idleMinutes(repo)) } });
+      child.unref();
+      return child;
+    },
+  });
 }

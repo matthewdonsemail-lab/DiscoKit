@@ -21,7 +21,7 @@ export type PoolEntry = { voiceId: string; clips: string[]; seconds: number; use
 export type VoicePool = Record<string, PoolEntry>;
 
 // How long a Pocket line waited, was spoken and was converted (ms).
-export type LineTimes = { waited: number; speak: number; convert: number };
+export type LineTimes = { waited: number; load: number; speak: number; convert: number };
 
 // A reverb space for the mastering chain.
 export type SpaceName = 'room' | 'inner';
@@ -52,6 +52,8 @@ export type LifeVoice = {
   clipFor(text: unknown, who?: string | null): string | null;
   // Speak a new line; resolves to the URL the page plays it from (/api/voice/<file>.mp3).
   speak(skill: string, text: string, refs: VoiceRef[], how?: string | null): Promise<string>;
+  // A turn has begun and will speak: get the voice ready meanwhile.
+  prepare(): void;
   // Serves the spoken lines at /api/voice/<file>.mp3.
   serve(req: ServeRequest, res: ServeResponse, next: () => void): void;
   // A spoken line's file on disk, by its name (<16 hex>.mp3), or null.

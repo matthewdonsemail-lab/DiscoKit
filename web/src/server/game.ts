@@ -9,7 +9,7 @@ const repo = resolve(process.cwd(), '..');
 
 export type ThreadSummary = { id: number; startedAt: string; lastAt: string; lines: number; title: string; last: string; open: boolean };
 
-export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; window: number; untilCompaction: number; lastPrompt: number | null };
+export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; untilCompaction: number; lastPrompt: number | null };
 
 export type Weights = {
   skills: { id: string; name: string; cls: string; weight: number }[];
@@ -28,9 +28,14 @@ export type LifeGame = {
   saveWeights(w: { skills?: Record<string, number>; thoughts?: Record<string, number> }): unknown;
   voices(message: string): Promise<unknown>;
   stats(opts?: { fresh?: boolean }): unknown;
-  saveCharacter(levels: Record<string, number>): unknown;
+  saveCharacter(body: unknown): unknown;
+  skill(id: string): unknown;
+  around(id: string): unknown;
   voiceFile(name: string): string | null;
   progress(): unknown;
+  heard(steps: unknown): void;
+  journal(): unknown;
+  markTask(key: string, done: boolean): unknown;
   cabinetView(): unknown;
   forgetThought(id: string): unknown;
   researchThought(id: string): unknown;

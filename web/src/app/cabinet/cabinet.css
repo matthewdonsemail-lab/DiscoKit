@@ -1,18 +1,14 @@
 /* The Thought Cabinet, as the game lays it out: stats left, cabinet middle, thought right. */
-.game.cabinet-screen, .game .cabinet-screen { display: grid; grid-template-columns: 1fr minmax(320px, 32vw); /* the stats column is hidden for now */ z-index: 6; background: #0b0a09; }
-.game .cabinet-screen { position: fixed; inset: 0; background: #1e0804; z-index: 6; animation: cabIris .6s cubic-bezier(.2,.8,.2,1) both; }
-/* The thermogram opens as an iris from the lattice, and closes back into it. */
-@keyframes cabIris { from { clip-path: circle(0% at 32% 52%); } to { clip-path: circle(95% at 32% 52%); } }
-.game .cabinet-screen.leaving { animation: cabIrisOut .42s cubic-bezier(.4,0,.2,1) both; }
-@keyframes cabIrisOut { from { clip-path: circle(95% at 32% 52%); } to { clip-path: circle(0% at 32% 52%); } }
+.game .cabinet-screen { position: fixed; inset: 0; z-index: 6; display: grid; grid-template-columns: 1fr minmax(320px, 32vw); /* the stats column is hidden for now */ animation: panelIn .4s cubic-bezier(.2,.8,.2,1) both; }
+.game .cabinet-screen.leaving { animation: panelOut .4s ease-in both; }
+/* It comes and goes like every other screen, over the game's own painting, which stays up. */
+.game.in-cabinet > .prism { opacity: 1; filter: none; transform: none; }
 
-/* Opening: no fade over the game. The screen is there at once, the thermogram warms up out
-   of the cold (prism.ts uWarm), the thought slides in from the right. */
 /* Picking another thought: its art and words come up in turn. */
 .cabinet-screen .info-body { display: contents; }
-.cabinet-screen .info-body > .art { animation: artIn .6s ease both; }
-.cabinet-screen .info-body > :not(.art) { animation: bodyIn .45s ease both; animation-delay: .12s; }
-@keyframes artIn { from { transform: scale(1.05); filter: brightness(1.7) saturate(.3); } }
+.cabinet-screen .info-body > .art { animation: artIn .3s ease both; }
+.cabinet-screen .info-body > :not(.art) { animation: bodyIn .3s ease both; }
+@keyframes artIn { from { opacity: 0; } }
 @keyframes bodyIn { from { opacity: 0; transform: translateY(8px); } }
 /* No scrollbars: the panels still scroll, the bars just aren't drawn. */
 .cabinet-screen .info, .cabinet-screen .list ul, .cabinet-screen .stats { scrollbar-width: none; }
@@ -44,9 +40,7 @@
 .cabinet-screen .back { display: block; margin: 24px 0 0 58px; color: #8b8576; font: 10pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
 
 /* Middle: the cabinet over the painting, graded as a thermogram (the Prism's LUT pass). */
-.cabinet-screen .tree { position: relative; overflow: hidden; background: #14110e; }
-.cabinet-screen .tree .prism { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; transition: none; }
-.cabinet-screen .tree { background: #1e0804; }
+.cabinet-screen .tree { position: relative; overflow: hidden; }
 .cabinet-screen .cross { position: absolute; top: 40px; width: 40px; height: 40px; z-index: 1; }
 .cabinet-screen .cross::before, .cabinet-screen .cross::after { content: ''; position: absolute; background: rgba(255,236,200,.7); }
 .cabinet-screen .cross::before { left: 19px; top: 0; width: 2px; height: 40px; }
@@ -62,8 +56,7 @@
 .cabinet-screen .sort button { background: none; border: 0; color: #ece6da; font: inherit; text-transform: uppercase; cursor: pointer; padding: 1px 6px; margin-left: 2px; }
 .cabinet-screen .sort button.on { background: #f2efe8; color: #111; }
 .cabinet-screen .list ul { list-style: none; margin: 0; padding: 0 0 0 0; overflow-y: auto; }
-.cabinet-screen .list li { position: relative; padding: 3px 8px 3px 40px; white-space: normal; font: 400 10pt/1.3 var(--geologica); text-transform: uppercase; color: rgba(246,240,228,.82); cursor: pointer; transition: background .18s, color .18s; animation: rowIn .4s ease-out both; animation-delay: calc(var(--i) * 25ms + 250ms); }
-@keyframes rowIn { from { opacity: 0; transform: translateX(14px); } }
+.cabinet-screen .list li { position: relative; padding: 3px 8px 3px 40px; white-space: normal; font: 400 10pt/1.3 var(--geologica); text-transform: uppercase; color: rgba(246,240,228,.82); cursor: pointer; transition: background .18s, color .18s; }
 .cabinet-screen .list li .mark { transition: background .18s; }
 .cabinet-screen .list li:hover { color: #fff; background: rgba(255,250,225,.08); }
 .cabinet-screen .list li.on { background: #fffaf0; color: #111; }
@@ -119,23 +112,25 @@
 
 /* The lattice, as the game draws it: three staggered columns of upright diamonds, a beige
    frame, the thought's painting inside, its name on an orange banner across the bottom. */
-/* All 53 thoughts: the lattice keeps its size and scrolls (bar hidden, like everywhere). */
+/* Twelve slots: the lattice keeps its size and scrolls (bar hidden, like everywhere). */
 .cabinet-screen .lattice-scroll { position: absolute; left: 3%; top: 0; bottom: 0; width: 58%; overflow-y: auto; z-index: 1; padding: 40px 0 60px; -webkit-mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 60px), transparent); mask-image: linear-gradient(transparent, #000 40px, #000 calc(100% - 60px), transparent); }
 .cabinet-screen .lattice { position: relative; width: 100%; }
-/* Thoughts your messages haven't turned up: there, but fainter. */
-.cabinet-screen .slot.faint { opacity: .5; filter: saturate(.4); }
-.cabinet-screen .slot.faint:hover, .cabinet-screen .slot.faint.on { opacity: 1; filter: none; }
-.cabinet-screen .list li.faint { opacity: .55; }
+/* An empty slot takes the thought you're looking at; the shut ones are only outlines. */
+.cabinet-screen .slot.shut .diamond { border: 1px dashed rgba(232,220,196,.28); background: rgba(20,8,4,.12); }
+.cabinet-screen .slot.ready { cursor: pointer; }
+.cabinet-screen .slot.ready .diamond { border-color: #f2a33a; }
+.cabinet-screen .slot.ready:hover .diamond { border-color: #fff; background: rgba(242,163,58,.25); }
+.cabinet-screen .slot.working .diamond img { filter: saturate(.25) brightness(.7); }
+.cabinet-screen .slot-name small { display: block; font-size: .85em; font-weight: 400; }
+.cabinet-screen .list li.new:not(.on) .mark { color: #f2a33a; }
+.cabinet-screen .list li.working:not(.on) .tn { text-shadow: none; }
+.cabinet-screen .info .why { margin: 8px 0 0; text-align: center; color: #ff8a63; font-size: 11.5pt; }
+.cabinet-screen .info.nothing { justify-content: center; }
 .cabinet-screen .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.cabinet-screen .links polyline { fill: none; stroke: #f6f1e8; stroke-width: .42; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 .5px rgba(0,0,0,.7)); stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .92; animation: threadIn .7s cubic-bezier(.45,0,.2,1) var(--d) forwards, threadGlow 4s ease-in-out calc(var(--d) + .7s) infinite; }
-@keyframes threadIn { to { stroke-dashoffset: 0; } }
-@keyframes threadGlow { 50% { opacity: .65; } }
-.cabinet-screen.leaving .links polyline { animation: threadOut .25s ease-in forwards; }
-@keyframes threadOut { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
-.cabinet-screen .slot { position: absolute; width: 27%; aspect-ratio: 1; margin: -13.5% 0 0 -13.5%; background: none; border: 0; padding: 0; cursor: default; animation: slotIn .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 40ms + 200ms); }
-@keyframes slotIn { from { opacity: 0; transform: translateY(10px) scale(.85); } }
+.cabinet-screen .links polyline { fill: none; stroke: #f6f1e8; stroke-width: .42; stroke-linecap: round; stroke-linejoin: round; opacity: .92; }
+.cabinet-screen .slot { position: absolute; width: 27%; aspect-ratio: 1; margin: -13.5% 0 0 -13.5%; background: none; border: 0; padding: 0; cursor: default; }
 .cabinet-screen .slot.full { cursor: pointer; }
-.cabinet-screen .slot .diamond { position: absolute; inset: 14.6%; transform: rotate(45deg); border: 1.5px solid rgba(232,220,196,.35); overflow: hidden; display: grid; place-items: center; background: rgba(20,8,4,.25); transition: border-color .2s, box-shadow .2s, transform .25s cubic-bezier(.2,.8,.2,1); }
+.cabinet-screen .slot .diamond { position: absolute; inset: 14.6%; transform: rotate(45deg); border: 1.5px solid rgba(232,220,196,.75); overflow: hidden; display: grid; place-items: center; background: rgba(20,8,4,.25); transition: border-color .2s, box-shadow .2s, transform .25s cubic-bezier(.2,.8,.2,1); }
 .cabinet-screen .slot.full .diamond { border: 3px solid #e8dcc4; background: #120a06; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
 .cabinet-screen .slot .diamond img { width: 142%; height: 142%; max-width: none; transform: rotate(-45deg); object-fit: cover; }
 .cabinet-screen .slot .diamond .x { width: 16%; aspect-ratio: 1; position: relative; opacity: .5; transform: rotate(45deg); }
@@ -146,3 +141,10 @@
 .cabinet-screen .slot-name { position: absolute; left: 50%; top: 68%; transform: translateX(-50%); width: 92%; background: #b8691a; color: #fff6e8; font: 700 clamp(7pt, 1.05vw, 10.5pt)/1.08 var(--geologica); text-transform: uppercase; text-align: center; padding: 4px 6px 3px; box-shadow: 0 3px 10px rgba(0,0,0,.45); border-left: 3px solid var(--c); pointer-events: none; }
 .cabinet-screen .slot.on .slot-name { background: #f2efe8; color: #111; }
 .cabinet-screen .slot.on { z-index: 3; }
+
+/* The cabinet's slots, and opening one for a skill point. */
+.cabinet-screen .slots { margin: 0 0 12px; font: 400 10.5pt/1.5 var(--geologica); color: #c9c2b2; }
+.cabinet-screen .slots button { display: block; margin-top: 5px; padding: 6px 12px 5px; border: 0; background: #a8240f; color: #fff; font: 400 10.5pt var(--geologica); cursor: pointer; }
+.cabinet-screen .slots button:hover:not(:disabled) { background: #cf3718; }
+.cabinet-screen .slots button:disabled { background: #3a352f; color: #a39b88; cursor: default; }
+.cabinet-screen .slots em { display: block; font-style: normal; color: #ff8a63; }

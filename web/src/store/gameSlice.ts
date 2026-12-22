@@ -2,7 +2,7 @@
 // while a turn plays (the deciding block, the check card, the roll, the portrait).
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-export type Panel = 'cabinet' | 'character' | 'settings' | null;
+export type Panel = 'cabinet' | 'character' | 'journal' | 'settings' | null;
 export type Cls = 'int' | 'psy' | 'fys' | 'mot' | 'thought' | string;
 
 export type Option = {
@@ -14,9 +14,14 @@ export type Option = {
   target?: number;
   level?: number;
   red?: boolean;
+  failedAt?: number; // a white check already failed, at this level
+  odds?: { turn: number; why: string; shift: number }[]; // what you did earlier that moves its target
 };
 
-export type Check = { skill: string; id: string; cls: Cls; difficulty: string; target: number; red?: boolean; dice: [number, number]; level?: number; total: number; success: boolean };
+// Shut until the skill is higher than it was when the check failed.
+export const isShut = (o: Option, level: number) => o.failedAt != null && level <= o.failedAt;
+
+export type Check = { skill: string; id: string; cls: Cls; difficulty: string; target: number; red?: boolean; dice: [number, number]; level?: number; total: number; success: boolean; effect?: string };
 
 export type Line =
   | { key: number; kind: 'voice'; who: string; id?: string; cls: Cls; check: string; text: string; audio?: string | null; greyed?: boolean }
@@ -31,9 +36,12 @@ export type Line =
   | { key: number; kind: 'remembered'; items: string[]; greyed?: boolean }
   | { key: number; kind: 'plan'; text: string; who?: PlanWho[]; calls?: ToolCall[]; greyed?: boolean };
 
+// One of the notices that float low on the screen (components/game/Notices.tsx).
+export type Notice = { key: number; title: string; text: string; kind: 'experience' | 'level' | 'task' };
+
 export type PlanWho = { id: string; name: string; cls: string };
 
-export type TimingStep = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string } };
+export type TimingStep = { label: string; ms: number; detail?: string; voice?: boolean; page?: boolean; at?: number; who?: { id: string; name: string; cls: string } };
 
 export type ToolCall = { id: string; name: string; what: string; doing: string; result?: string; size?: number };
 
@@ -46,7 +54,7 @@ export type Face = { id: string; name: string; cls: Cls; score: number; on: bool
 
 export type Think = { faces: Face[]; thoughts: Face[]; tools: ToolCall[]; spoke?: boolean; phase?: string; lit: boolean; stage: Segment[]; stageKey: number; writing: boolean; voicing: boolean; next: string | null };
 
-export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; window: number; untilCompaction: number; lastPrompt: number | null };
+export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; untilCompaction: number; lastPrompt: number | null };
 
 type GameState = {
   lines: Line[];
@@ -60,6 +68,10 @@ type GameState = {
   roll: { check: Check; key: number; out: boolean; glow: boolean } | null;
   portrait: { id: string; cls: Cls } | null;
   context: ContextInfo | null; // how full the context sent to SubQ is
+  keys: boolean; // the keyboard controls (Ctrl+K) are up
+  focusSkill: string | null; // the skill your character should open on
+  newTask: boolean; // a task gained since the journal was last open
+  notices: Notice[]; // floating over the screen, one at a time
   panel: Panel; // a screen open over the game: the Thought Cabinet or your character
   continue: boolean; // CONTINUE is showing under the line just said
   continueWait: { text: string; id: string | null } | null; // what it's waiting on while greyed, or null when ready
@@ -79,6 +91,10 @@ const initialState: GameState = {
   roll: null,
   context: null,
   portrait: null,
+  keys: false,
+  focusSkill: null,
+  notices: [],
+  newTask: false,
   panel: null,
   continue: false,
   continueWait: null,
@@ -110,6 +126,19 @@ const gameSlice = createSlice({
       if (a.payload.dim) state.lines.forEach((l) => (l.greyed = true));
       state.lines.push(keyed(a.payload.line) as Line);
       if (a.payload.line.kind === 'voice') state.cursor = null; // a new line: back to following along
+    },
+    notify(state, a: PayloadAction<Omit<Notice, 'key'>>) {
+      state.notices.push(keyed(a.payload));
+      if (a.payload.kind === 'task') state.newTask = true;
+    },
+    journalSeen(state) {
+      state.newTask = false;
+    },
+    noticed(state, a: PayloadAction<number>) {
+      state.notices = state.notices.filter((n) => n.key !== a.payload);
+    },
+    removeLine(state, a: PayloadAction<number>) {
+      state.lines = state.lines.filter((l) => l.key !== a.payload);
     },
     setLineAudio(state, a: PayloadAction<{ key: number; audio: string }>) {
       const l = state.lines.find((x) => x.key === a.payload.key);
@@ -195,6 +224,12 @@ const gameSlice = createSlice({
     },
     openPanel(state, a: PayloadAction<Panel>) {
       state.panel = a.payload;
+    },
+    showKeys(state, a: PayloadAction<boolean>) {
+      state.keys = a.payload;
+    },
+    focusSkill(state, a: PayloadAction<string | null>) {
+      state.focusSkill = a.payload;
     },
     setContext(state, a: PayloadAction<ContextInfo | null>) {
       state.context = a.payload;

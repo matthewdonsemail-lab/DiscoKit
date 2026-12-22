@@ -2,6 +2,7 @@
 // drawn flat, then through a lens (cardLensShader.ts) that bends only the edges and splits
 // them into an iridescent fringe. Transparent around the cards, so the brown shows through.
 import * as THREE from 'three';
+import { drawWhileSeen } from './drawLoop';
 import { LENS_FRAG } from './cardLensShader';
 import { optimized } from './img';
 
@@ -113,12 +114,8 @@ export function mountCardLens(canvas: HTMLCanvasElement, onReady: () => void): (
   resize();
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let frame = 0;
-  let last = performance.now();
-  const tick = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    lensUniforms.uTime.value = now / 1000;
+  const loop = drawWhileSeen((dt) => {
+    lensUniforms.uTime.value += dt;
     rows.forEach((row, r) => {
       if (!still) row.shift += ROWS[r].speed * size.h * dt;
       row.cards.forEach((card, i) => {
@@ -133,12 +130,10 @@ export function mountCardLens(canvas: HTMLCanvasElement, onReady: () => void): (
     renderer.setRenderTarget(null);
     renderer.clear();
     renderer.render(lensScene, lensCamera);
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
+  });
 
   return () => {
-    cancelAnimationFrame(frame);
+    loop.stop();
     observer.disconnect();
     geometry.dispose();
     materials.forEach((m) => m.dispose());

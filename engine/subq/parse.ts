@@ -12,6 +12,10 @@ export interface ReplyOption {
   skill?: string;
   difficulty?: string;
   red?: boolean;
+  // say, think or act (prompt/choices.ts).
+  as?: string;
+  // What he did earlier that bears on it (game/marks.ts checks it).
+  odds?: unknown;
 }
 
 export interface Reply {

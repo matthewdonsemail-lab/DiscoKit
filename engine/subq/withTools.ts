@@ -2,7 +2,7 @@
 // rounds as it needs; each call and what it found goes back to it, and to the page, before
 // it answers. Usage adds up across the rounds.
 import { PLAYER } from '../config/player.ts';
-import { TOOLS, describeCall } from '../tools/index.ts';
+import { TOOLS, describeCall, onlyReads } from '../tools/index.ts';
 import { savant } from './savant.ts';
 import type { CallTool, ChatMessage, Emit, SavantResult, TimingStep, Usage } from '../types/index.ts';
 
@@ -32,6 +32,7 @@ export async function savantWithTools(
   const convo: ChatMessage[] = [...messages];
   let nudged = false;
   let empties = 0;
+  let looked = 0; // rounds that looked something up
   for (let round = 0; ; round++) {
     // The tools stay on offer every round (a conversation holding tool calls needs them);
     // once the rounds are spent it's told to write, and anything it still calls isn't run.
@@ -41,7 +42,7 @@ export async function savantWithTools(
     const out = await savant(convo, maxTokens, TOOLS, last ? 'none' : null);
     const n = (out.message.tool_calls ?? []).length;
     const reasoned = out.usage.completion_tokens_details?.reasoning_tokens ?? 0;
-    timing.push({ label: `${label}, round ${round + 1}`, ms: Date.now() - askedAt, detail: `${(out.usage.prompt_tokens ?? 0).toLocaleString()} tokens in (${(out.usage.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached), ${(out.usage.completion_tokens ?? 0).toLocaleString()} out (${reasoned.toLocaleString()} of them reasoning), stopped: ${out.finish}${n ? `; asked for ${n} ${n === 1 ? 'lookup' : 'lookups'}` : '; wrote the lines'}` });
+    timing.push({ label: `${label}, round ${round + 1}`, ms: Date.now() - askedAt, detail: `${(out.usage.prompt_tokens ?? 0).toLocaleString()} tokens in (${(out.usage.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached), ${(out.usage.completion_tokens ?? 0).toLocaleString()} out (${reasoned.toLocaleString()} of them reasoning)${out.firstMs != null ? `, first word after ${(out.firstMs / 1000).toFixed(1)}s` : ''}, stopped: ${out.finish}${n ? `; asked for ${n} ${n === 1 ? 'lookup' : 'lookups'}` : '; wrote the lines'}` });
     console.log(`[life] SubQ round ${round + 1}: ${(out.usage.completion_tokens ?? 0).toLocaleString()} out, ${reasoned.toLocaleString()} reasoning, stopped: ${out.finish}`);
     add(out.usage);
     const calls = out.message.tool_calls ?? [];
@@ -62,12 +63,15 @@ export async function savantWithTools(
       return { ...out, usage: sum, convo };
     }
     convo.push({ role: 'assistant', content: out.message.content ?? null, tool_calls: calls, ...(out.message.reasoning ? { reasoning: out.message.reasoning } : {}) });
+    // Lookups that only read run side by side; anything that could change something keeps its turn.
+    const argsOf = (c: (typeof calls)[number]) => { try { return JSON.parse(c.function?.arguments || '{}') as Record<string, unknown>; } catch { return {}; } };
+    const together = calls.every((c) => onlyReads(c.function?.name ?? '', argsOf(c)));
+    const answers: Promise<ChatMessage>[] = [];
     for (const c of calls) {
-      let args: Record<string, unknown> = {};
-      try { args = JSON.parse(c.function?.arguments || '{}') as Record<string, unknown>; } catch {}
+      const args = argsOf(c);
       const name = c.function?.name;
       if (last) {
-        convo.push({ role: 'tool', tool_call_id: c.id, content: 'Not run: no more lookups this turn. Write the reply now.' });
+        answers.push(Promise.resolve({ role: 'tool', tool_call_id: c.id, content: 'Not run: no more lookups this turn. Write the reply now.' }));
         continue;
       }
       const key = `${name}|${JSON.stringify({ ...args, about: undefined })}`;
@@ -76,18 +80,24 @@ export async function savantWithTools(
       if (times >= 3) {
         looping = true;
         console.log(`[life] tools: the same ${name} call a third time; stopping the lookups`);
-        convo.push({ role: 'tool', tool_call_id: c.id, content: 'Not run: you have made this exact call twice already. Write the reply now from what you found.' });
+        answers.push(Promise.resolve({ role: 'tool', tool_call_id: c.id, content: 'Not run: you have made this exact call twice already. Write the reply now from what you found.' }));
         continue;
       }
       const said = describeCall(name ?? '', args);
       emit({ type: 'tool', stage: 'call', id: c.id, name, args, what: said.what, doing: said.doing });
       const calledAt = Date.now();
-      const result = await call(name ?? '', args);
-      timing.push({ label: `Lookup: ${said.doing}`, ms: Date.now() - calledAt, detail: `${name}, ${result.length.toLocaleString()} characters back` });
-      console.log(`[life] tool ${name}: ${said.doing} | ${said.what.slice(0, 100)} -> ${result.length} chars${/^Not allowed|^Failed|^Could not/.test(result) ? ` (${result.slice(0, 80)})` : ''}`);
-      emit({ type: 'tool', stage: 'result', id: c.id, name, result: result.slice(0, 1500), size: result.length });
-      convo.push({ role: 'tool', tool_call_id: c.id, content: result });
+      const running = call(name ?? '', args).then((result): ChatMessage => {
+        timing.push({ label: `Lookup: ${said.doing}`, ms: Date.now() - calledAt, detail: `${name}, ${result.length.toLocaleString()} characters back` });
+        console.log(`[life] tool ${name}: ${said.doing} | ${said.what.slice(0, 100)} -> ${result.length} chars${/^Not allowed|^Failed|^Could not/.test(result) ? ` (${result.slice(0, 80)})` : ''}`);
+        emit({ type: 'tool', stage: 'result', id: c.id, name, result: result.slice(0, 1500), size: result.length });
+        return { role: 'tool', tool_call_id: c.id, content: result };
+      });
+      answers.push(running);
+      if (!together) await running;
     }
+    convo.push(...(await Promise.all(answers)));
+    // Never stopped, only asked: each further round is another ten seconds or so of waiting.
+    if (!last && ++looked >= 2) convo.push({ role: 'system', content: `That was round ${looked} of looking things up, and ${PLAYER} is waiting. If what you have answers it, write the reply now; saying what the record doesn't hold is an answer too. If something it can't do without is still missing, ask for all of it in one go.` });
     if (last && calls.length) return { ...out, usage: sum, convo };
   }
 }

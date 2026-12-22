@@ -9,6 +9,9 @@ import { sha1 } from '../utils/hash.ts';
 
 const MODEL_DIR = resolve(homedir(), '.logCli/models/hf/Xenova/all-MiniLM-L6-v2');
 const DIMS = 384;
+// Four threads, asleep while they wait: ONNX Runtime's default is one per core, spinning, which
+// takes nearly three times the CPU to be 9% faster (research/engine/embed/embed.md).
+const SESSION = { intraOpNumThreads: 4, extra: { session: { intra_op: { allow_spinning: '0' } } } };
 
 type Extractor = (texts: string[], opts: { pooling: 'mean'; normalize: boolean }) => Promise<{ data: Float32Array }>;
 
@@ -27,7 +30,7 @@ async function embedder(): Promise<Extractor> {
     env.localModelPath = `${MODEL_DIR.replace(/\\/g, '/')}/`;
     const rev = readdirSync(MODEL_DIR, { withFileTypes: true }).find((d) => d.isDirectory())?.name;
     if (!rev) throw new Error(`no MiniLM in ${MODEL_DIR} (log models --fetch puts it there)`);
-    return (await pipeline('feature-extraction', rev, { dtype: 'q8' })) as unknown as Extractor;
+    return (await pipeline('feature-extraction', rev, { dtype: 'q8', session_options: SESSION })) as unknown as Extractor;
   })();
   model = loading;
   loading.catch(() => (model = null));

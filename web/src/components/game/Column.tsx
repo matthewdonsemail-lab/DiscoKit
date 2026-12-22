@@ -5,8 +5,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { setStripElement } from '~/lib/strip';
-import { skip, hearLine, AUTO_AFTER } from '~/lib/turn';
-import { game } from '~/store/gameSlice';
+import { skip, clickLine, AUTO_AFTER } from '~/lib/turn';
+import { isFollowing, scrolled, showLine, toFoot } from '~/lib/follow';
 import { LineView } from './Lines';
 import { portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
@@ -30,13 +30,21 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
   }, [columnRef]);
 
   // Start at the latest lines while still hidden under the skeleton; once playing,
-  // each new line scrolls into view. Only the column scrolls, never the page.
+  // each new line scrolls into view, if you're at the foot and not back up reading or hearing
+  // an earlier one (lib/follow.ts). Only the column scrolls, never the page.
   useLayoutEffect(() => {
     const c = columnRef.current;
     if (!c) return;
     if (loading) c.scrollTo({ top: c.scrollHeight, behavior: 'instant' });
-    else if (live) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
-  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, cont, columnRef]);
+    else if (live && isFollowing()) {
+      // The line being spoken is what you're following: it's centred in the window, not pushed
+      // off the top by what sits under it. Before anyone has spoken, the foot.
+      const now = store.getState().game.lines;
+      const spoken = now.slice(now.findLastIndex((l) => l.kind === 'you') + 1).findLast((l) => l.kind === 'voice');
+      if (spoken) showLine(spoken.key, false);
+      else toFoot(c);
+    }
+  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, cont, columnRef, store]);
 
   // On arrival, the newest lines write in one after another; older ones just appear.
   if (arrived && firstFresh.current == null) firstFresh.current = Math.max(0, lines.length - 9);
@@ -50,14 +58,13 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
     const line = t.closest('p[data-id]') as HTMLElement | null;
     if (line && !line.dataset.audio) return;
     if (line) {
-      store.dispatch(game.setCursor(Number(line.dataset.key)));
-      return hearLine(store, { audio: line.dataset.audio, cls: line.dataset.cls, id: line.dataset.id });
+      return clickLine(store, { key: Number(line.dataset.key), text: '', audio: line.dataset.audio, cls: line.dataset.cls, id: line.dataset.id });
     }
     skip();
   };
 
   return (
-    <div ref={columnRef} className={`column${loading ? ' loading prep' : ''}`} onClick={onClick}>
+    <div ref={columnRef} className={`column${loading ? ' loading prep' : ''}`} onClick={onClick} onScroll={(e) => { if (e.target === e.currentTarget) scrolled(e.currentTarget); }}>
       <div className='header'>
         <h1>Disco Elysium</h1>
         <h2>your life</h2>
@@ -70,7 +77,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
         <div className={`options continue${contWait ? ' waiting' : ''}`}>
           <p className='choice'>
             {/* Greyed, saying what it waits on; then that fades out and CONTINUE fades in. */}
-            <a onClick={(e) => { e.stopPropagation(); skip(); }} aria-disabled={!!contWait}>
+            <a onClick={(e) => { e.stopPropagation(); skip(true); }} aria-disabled={!!contWait}>
               {!contWait && autoAt != null && <span key={autoAt} className='countdown' style={{ animationDuration: `${AUTO_AFTER}ms` }} />}
               <span key={contWait ? 'wait' : 'go'} className='label'>
                 {contWait ? (

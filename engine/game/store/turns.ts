@@ -15,7 +15,7 @@ export function addTurn(db: DatabaseSync, threadId: number, seq: number, t: Turn
   );
 }
 
-const toTurn = (t: TurnRow): Turn => ({
+export const toTurn = (t: TurnRow): Turn => ({
   who: t.who,
   id: t.skillId,
   cls: t.cls as SpeakerClass | null,
@@ -34,6 +34,6 @@ export function currentThread(db: DatabaseSync, cabinet: CabinetEntry[]): Thread
     const id = db.prepare('insert into threads (startedAt) values (?)').run(new Date().toISOString()).lastInsertRowid;
     thread = row<ThreadRow>(db.prepare('select * from threads where id = ?'), Number(id))!;
   }
-  const turns = rows<TurnRow>(db.prepare('select * from turns where threadId = ? order by seq'), thread.id).map(toTurn);
+  const turns = rows<TurnRow>(db.prepare('select * from turns where threadId = ? order by seq, id'), thread.id).map(toTurn);
   return { id: Number(thread.id), startedAt: thread.startedAt, turns, options: JSON.parse(thread.options) as Option[], cabinet, summary: thread.summary ?? null, summaryUpTo: thread.summaryUpTo ?? -1, ledger: JSON.parse(thread.ledger ?? '[]') as LedgerEntry[], settled: JSON.parse(thread.settled ?? 'null') as Settled | null };
 }

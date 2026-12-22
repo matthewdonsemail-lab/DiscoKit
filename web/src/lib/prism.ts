@@ -8,7 +8,9 @@
 // called any time, before or after.
 import * as THREE from 'three';
 import { voiceLevel } from './audio';
-import { PRISM_FRAG } from './prismShader';
+import { drawWhileSeen } from './drawLoop';
+import { createPictures } from './pictures';
+import { createPasses } from './prismPasses';
 import { optimized } from './img';
 
 export type Mood = 'idle' | 'thinking' | 'writing' | 'speaking' | 'check';
@@ -16,6 +18,7 @@ const MOODS: Record<Mood, number> = { idle: 0, thinking: 0.35, writing: 0.6, spe
 const COLORS: Record<string, string> = { psy: '#705cbb', fys: '#c6496B', int: '#6cc6ce', mot: '#E4b934', thought: '#7fd0b8' };
 const ATTR: Record<string, string> = { Intellect: 'int', Psyche: 'psy', Physique: 'fys', Motorics: 'mot' };
 const LAYERS = 3;
+const PORTRAITS = 6; // held in GPU memory at most: the three on screen and three more
 // A skill's portrait, or a thought's picture (thought:<id>) from the Thought Cabinet.
 // Optimized (WebP/AVIF, 1080 wide): plenty for a painting that's blurred and graded anyway.
 const portraitOf = (id: string) => optimized(id.startsWith('thought:') ? `/assets/data/thought-images/${id.slice(8)}.png` : `/assets/skills/${id}.png`, 1080);
@@ -23,15 +26,16 @@ const portraitOf = (id: string) => optimized(id.startsWith('thought:') ? `/asset
 let moodEnergy = 0;
 let pending: { portrait: string; cls: string } | null = null; // a speaker named before mounting
 // Every mounted painting (the game's, and the Thought Cabinet's when it's open) answers the same calls.
-type Api = { place: (p: string, cls: string, focus: boolean) => void; pulse: (s: number, c?: string) => void };
+type Api = { place: (p: string, cls: string, focus: boolean) => void; pulse: (s: number, c?: string) => void; wake: () => void };
 const apis = new Set<Api>();
 let quietUntil = 0;
 
 // The game's painting stops drawing while something covers the whole screen (a panel, the
-// sign-in): nobody sees it, and it's a full-screen shader every frame.
+// sign-in): nobody sees it.
 let covered = false;
 export function setGameCovered(on: boolean) {
   covered = on;
+  apis.forEach((a) => a.wake());
 }
 
 export function setMood(mood: Mood) {
@@ -52,6 +56,12 @@ export function setHue(cls: string) {
 let thermal = false;
 export function setThermal(on: boolean) {
   thermal = on;
+}
+// The Thought Cabinet is drawn over the game's own painting, all thermogram while it's open:
+// one painting running, not a second one started up each time.
+let cabinetOpen = false;
+export function setCabinetOpen(on: boolean) {
+  cabinetOpen = on;
 }
 // A skill that speaks comes forward in the painting.
 // The turn's chosen speakers (skills, and a thought as thought:<id>): into the painting the
@@ -86,74 +96,10 @@ async function loadCube(url: string): Promise<THREE.Data3DTexture | null> {
   return tex;
 }
 
-// The grade pass: the painting through the LUT, then a thermogram's vignette. The heat sits
-// in one patch around the cabinet and bleeds out into the cold through drifting noise, as a
-// thermal camera reads them cold; it never fades the whole frame, and nothing goes black.
-const GRADE_FRAG = `
-  precision highp float;
-  precision highp sampler3D;
-  varying vec2 vUv;
-  uniform sampler2D tPicture;
-  uniform sampler3D tLut;
-  uniform float uSize;
-  uniform float uTime;
-  uniform vec2 uRes;
-  uniform float uWarm; // 0 → 1 as the cabinet opens: the heat comes up out of the cold
-  uniform float uGame;  // 1 on the game screen: the heat in the speaker's hue, swelling with the voice
-  uniform vec3 uHue;    // the speaker's colour
-  uniform float uVoice; // how loud the voice is right now, 0..1
-  uniform float uPulse; // something just landed
-  uniform float uThermal; // how far into the thermogram: the Cabinet always, the game while voices speak
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-  }
-  float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
-  void main() {
-    vec3 c = clamp(texture2D(tPicture, vUv).rgb, 0.0, 1.0);
-    vec3 at = c * ((uSize - 1.0) / uSize) + 0.5 / uSize; // sample cell centres
-    vec3 heat = texture(tLut, at).rgb;
-    // In the game the heat keeps the photo's own colours, richer, leaning only a little
-    // towards the speaker's hue, and burning towards white where it's hottest.
-    float lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    vec3 own = clamp(mix(vec3(lc), c, 1.8) * 1.5, 0.0, 1.0);
-    vec3 warmed = mix(own, own * (0.55 + uHue * 0.9), 0.3);
-    warmed = mix(warmed, vec3(1.0, 0.96, 0.9), smoothstep(0.75, 1.0, lc) * 0.5);
-    heat = mix(heat, warmed, uGame);
-    // Distance from the hot patch (left of centre, behind the lattice), in screen proportions.
-    vec2 p = vUv - vec2(0.36 - uGame * 0.06 + 0.03 * sin(uTime * 0.11), 0.47 + 0.03 * cos(uTime * 0.09));
-    p.x *= uRes.x / max(uRes.y, 1.0);
-    float t = uTime * 0.04;
-    float edge = fbm(vUv * 3.2 + vec2(t, -t * 0.7)) * 0.55 + fbm(vUv * 9.0 - t) * 0.18;
-    float d = length(p) + edge - 0.36;
-    // In the game the patch is small and cool while it's quiet, and blooms as the voice talks.
-    float swell = uGame * 0.0; // steady: the patch doesn't pump with the voice's peaks
-    float mask = 1.0 - smoothstep(0.05, 0.42 + uGame * 0.35, d + (1.0 - uWarm) * 0.6 + swell); // in the game, a wider, softer patch
-    // Blotches inside the patch go cold too, at random.
-    mask *= smoothstep(0.18, 0.42, fbm(vUv * 5.0 + vec2(-t * 1.3, t)));
-    // Outside the patch it's still a thermogram, only cold: the same picture on the bottom of
-    // thermograph_orange's ramp, (30,8,4) to (120,30,10) and a touch of (215,80,20).
-    float l = dot(heat, vec3(0.2126, 0.7152, 0.0722));
-    vec3 cold = mix(vec3(0.118, 0.031, 0.016), vec3(0.47, 0.118, 0.039), smoothstep(0.15, 0.85, l));
-    cold = mix(cold, vec3(0.84, 0.31, 0.08), smoothstep(0.8, 1.0, l) * 0.35);
-    // The game's cold: the photo's colours too, deep and dark enough for the text over it,
-    // with a shade of the speaker's hue in the shadows.
-    vec3 coldOwn = mix(vec3(lc), c, 1.4) * 0.68 + uHue * 0.05; // still the picture, only a little cooler
-    cold = mix(cold, coldOwn, uGame);
-    vec3 col = mix(cold, heat, mask);
-    col += (hash(vUv * uRes + uTime) - 0.5) * 0.035; // sensor grain
-    gl_FragColor = vec4(mix(c, col, uThermal), 1.0);
-  }
-`;
-
 // lut: a .cube to grade the painting through (the Thought Cabinet's thermogram); none for the game.
 export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts: { lut?: string; game?: boolean } = {}): () => void {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false });
   renderer.setPixelRatio(1);
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   blank.needsUpdate = true;
   const uniforms: Record<string, THREE.IUniform> = {
@@ -170,12 +116,7 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     uVoice: { value: 0 }, // the speaking voice's loudness, now
     uPulseColor: { value: new THREE.Color('#d8d0c0') },
   };
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: PRISM_FRAG,
-  });
-  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+  const passes = createPasses(renderer, uniforms);
 
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -187,31 +128,23 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
   };
 
   const loader = new THREE.TextureLoader();
-  const cache = new Map<string, Promise<THREE.Texture | null>>();
-  const texture = (src: string) => {
-    if (!cache.has(src)) cache.set(src, new Promise((ok) => loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))));
-    return cache.get(src)!;
-  };
+  // A layer: the picture asked into it, and, once it has loaded, that picture waiting its turn.
+  type Next = { tex: THREE.Texture; cls: string; focus: boolean };
   const slots: (string | null)[] = [null, null, null];
+  const nexts: (Next | null)[] = [null, null, null];
+  const onScreen: (string | null)[] = [null, null, null];
   let oldest = 0;
-  // Put a skill into a layer: the oldest one sinks out and this one rises in its place.
-  const place = async (portrait: string, cls: string, focus: boolean) => {
-    const held = slots.indexOf(portrait);
-    if (held >= 0) {
-      if (focus) uniforms.uFocus.value[held] = 1;
-      return;
-    }
-    const tex = await texture(portrait);
-    if (!tex) return;
-    const i = oldest;
-    oldest = (oldest + 1) % LAYERS;
-    slots[i] = portrait;
-    // The picture already in this slot fades out first (2 s), then the new one fades in.
-    if (uniforms.uBorn.value[i] > -50) {
-      uniforms.uLeave.value[i] = uniforms.uTime.value;
-      await new Promise((ok) => setTimeout(ok, 2100));
-      if (stopped || slots[i] !== portrait) return; // replaced again meanwhile
-    }
+  const pictures = createPictures<THREE.Texture>({
+    max: PORTRAITS,
+    load: (src) => new Promise((ok) => loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))),
+    free: (t) => t.dispose(),
+    inUse: (src) => slots.includes(src) || onScreen.includes(src),
+  });
+  // The waiting picture takes its layer.
+  const show = (i: number) => {
+    const { tex, cls, focus } = nexts[i]!;
+    nexts[i] = null;
+    onScreen[i] = slots[i];
     uniforms.uLeave.value[i] = -1;
     uniforms[`uTex${i}`].value = tex;
     const img = tex.image as { width: number; height: number };
@@ -219,9 +152,35 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     (uniforms.uColor.value[i] as THREE.Color).set(COLORS[cls] ?? '#d8d0c0');
     uniforms.uBorn.value[i] = uniforms.uTime.value;
     if (focus) uniforms.uFocus.value[i] = 1;
+    pictures.pump(); // the one it replaced can go
   };
+  // Put a skill into a layer: the oldest one sinks out and this one rises in its place.
+  const place = (portrait: string, cls: string, focus: boolean) => new Promise<void>((done) => {
+    const already = () => {
+      const i = slots.indexOf(portrait);
+      if (i < 0) return false;
+      if (focus) {
+        if (nexts[i]) nexts[i]!.focus = true;
+        else uniforms.uFocus.value[i] = 1;
+      }
+      return true;
+    };
+    if (already()) return done();
+    pictures.want(portrait, (tex) => {
+      done();
+      if (!tex || already()) return;
+      const i = oldest;
+      oldest = (oldest + 1) % LAYERS;
+      slots[i] = portrait;
+      nexts[i] = { tex, cls, focus };
+      // The picture already in this slot fades out first (2 s, drawn by the loop), then the new one fades in.
+      if (!onScreen[i]) show(i);
+      else if (uniforms.uLeave.value[i] < 0) uniforms.uLeave.value[i] = uniforms.uTime.value;
+    });
+  });
   const api: Api = {
     place: (p, cls, focus) => void place(p, cls, focus),
+    wake: () => loop.wake(),
     pulse: (strength, color) => {
       uniforms.uPulse.value = Math.min(1, Math.max(uniforms.uPulse.value, strength));
       if (color) (uniforms.uPulseColor.value as THREE.Color).set(COLORS[color] ?? color);
@@ -249,38 +208,29 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     if (stopped) return;
     onReady();
     driftTimer = setInterval(() => {
-      if (performance.now() > quietUntil) drift();
+      if (loop.allowed() && performance.now() > quietUntil) drift();
     }, 7000);
   })();
 
-  // With a LUT: the painting renders to a target, then through the grade to the screen.
-  let grade: THREE.Scene | null = null;
+  // With a LUT: the painting goes through the grade on its way to the screen.
+  let graded = false;
   const warm = { value: 0 };
   const shownHue = hue.clone(); // eases towards whoever is speaking
   const shownThermal = { value: opts.game ? 0 : 1 }; // the Cabinet is always thermal
+  const inGame = { value: opts.game ? 1 : 0 }; // 0: graded as the Cabinet's
   let warmFrom = 0;
-  let target: THREE.WebGLRenderTarget | null = null;
   if (opts.lut) {
     loadCube(opts.lut).then((lut) => {
-      if (!lut || stopped) return;
+      if (!lut) return;
+      if (stopped) return lut.dispose();
       warmFrom = performance.now();
-      target = new THREE.WebGLRenderTarget(1, 1);
-      grade = new THREE.Scene();
-      grade.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-        uniforms: { tPicture: { value: target.texture }, tLut: { value: lut }, uSize: { value: lut.image.width }, uTime: uniforms.uTime, uRes: uniforms.uRes, uWarm: warm, uGame: { value: opts.game ? 1 : 0 }, uHue: { value: shownHue }, uVoice: uniforms.uVoice, uPulse: uniforms.uPulse, uThermal: shownThermal },
-        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: GRADE_FRAG,
-      })));
+      graded = true;
+      passes.gradeWith(lut, { uWarm: warm, uGame: inGame, uHue: { value: shownHue }, uThermal: shownThermal });
     });
   }
 
-  const timer = new THREE.Timer();
-  timer.connect(document); // pauses cleanly while the tab is hidden
   let energy = 0;
-  renderer.setAnimationLoop(() => {
-    timer.update();
-    const dt = Math.min(timer.getDelta(), 0.1); // no jump after a hidden tab comes back
-    if (opts.game && covered) return;
+  const loop = drawWhileSeen((dt) => {
     // Ease towards the mood's energy; the voice follows the speaker's loudness closely.
     energy += (moodEnergy - energy) * Math.min(1, dt * 1.8);
     uniforms.uEnergy.value = energy;
@@ -290,29 +240,29 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     // Time itself runs faster when there's more going on: everything drifts quicker.
     uniforms.uTime.value += dt * (1 + energy * 1.2); // steady drift, not sped up by the voice
     for (let i = 0; i < LAYERS; i++) uniforms.uFocus.value[i] = Math.max(0, uniforms.uFocus.value[i] - dt * 0.05);
+    for (let i = 0; i < LAYERS; i++) if (nexts[i] && uniforms.uTime.value >= uniforms.uLeave.value[i] + 2) show(i);
     resize();
-    if (grade && target) {
+    if (graded) {
       shownHue.lerp(hue, Math.min(1, dt * 2.2));
       // In the game, into the thermogram quickly when voices start, and out slowly after.
-      if (opts.game) shownThermal.value += ((thermal ? 1 : 0) - shownThermal.value) * Math.min(1, dt * (thermal ? 3 : 1.1));
+      if (opts.game) {
+        const hot = thermal || cabinetOpen;
+        shownThermal.value += ((hot ? 1 : 0) - shownThermal.value) * Math.min(1, dt * (cabinetOpen ? 8 : hot ? 3 : 1.1));
+        inGame.value += ((cabinetOpen ? 0 : 1) - inGame.value) * Math.min(1, dt * 8);
+      }
       const k = Math.min(1, (performance.now() - warmFrom) / 1600);
       warm.value = 1 - (1 - k) ** 3;
-      const res = uniforms.uRes.value as THREE.Vector2;
-      if (target.width !== res.x || target.height !== res.y) target.setSize(res.x, res.y);
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      renderer.render(grade, camera);
-    } else renderer.render(scene, camera);
-  });
+    }
+    passes.render(graded && shownThermal.value > 0.002); // below that, the grade changes nothing you'd see
+  }, () => !(opts.game && covered));
 
   return () => {
     stopped = true;
     clearInterval(driftTimer);
-    renderer.setAnimationLoop(null);
-    timer.dispose();
-    material.dispose();
-    target?.dispose();
+    loop.stop();
+    pictures.close();
+    blank.dispose();
+    passes.dispose();
     renderer.dispose();
     apis.delete(api);
   };

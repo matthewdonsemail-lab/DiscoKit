@@ -16,6 +16,5 @@ export const ATTR_CLASS: Record<Attribute, AttrClass> = { Intellect: 'int', Psyc
 // A thought's effect names an attribute in lower case ("+1 Psyche": every Psyche skill).
 export const ATTRS: Record<string, Attribute> = { intellect: 'Intellect', psyche: 'Psyche', physique: 'Physique', fysique: 'Physique', motorics: 'Motorics' };
 
-// A thought takes this many turns to internalize; the cabinet has this many slots.
+// A thought takes this many turns to internalize.
 export const INTERNALIZE_TURNS = 4;
-export const CABINET_SLOTS = 12;

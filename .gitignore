@@ -51,3 +51,6 @@ data/embeddings/
 
 # The demo build's export (scripts/buildDemo.ts copies it into site/)
 web/out/
+
+# Saves put aside when the game was started over.
+data/backup-*/

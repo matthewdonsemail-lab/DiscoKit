@@ -23,7 +23,8 @@ export interface Thought {
   lines?: ThoughtLine[];
 }
 
-export type CabinetState = 'internalizing' | 'internalized';
+// Gained: it's come to you and waits, doing nothing, until you give it a slot.
+export type CabinetState = 'gained' | 'internalizing' | 'internalized';
 
 export interface CabinetRow {
   thoughtId: string;

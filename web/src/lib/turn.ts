@@ -7,20 +7,21 @@ import { logReady } from './log';
 import { onboarding } from '~/store/onboardingSlice';
 import type { PlanWho } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
+import { character } from '~/store/characterSlice';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
-import { play, speakLine, stopLine, lineSounding, playThought, playSkill } from './audio';
+import { play, speakLine, loadLine, stopLine, lineSounding, playThought, playSkill } from './audio';
 import { setMood, pulse, setSkill, setHue, setThermal, showChosen } from './prism';
 import { burst, clearTint } from './checkfx';
 import { stripSpin, stripRest } from './strip';
 import { readTime } from './rules';
+import { follow, showLine } from './follow';
 
 // From the beats: the pick, a held pause with the portrait up, then the result.
 const RESULT_AFTER = 1300;
-// A line waits this long for its voice (a new skill's first can wait on Inworld's 2 clones a minute).
-const AUDIO_WAIT = 90000;
-// A line waits at most this long for its voice (from when it was written); after that it
-// shows without one, and the voice is put on it when it comes (click the line to hear it).
-const VOICE_GRACE = 15000;
+// A line waits for its voice, however long that takes to make: they're made one at a time, so
+// the last of a turn can be over a minute behind its words. The server says so if one fails;
+// this is only for a voice that never comes and never fails.
+const VOICE_GRACE = 300000;
 
 type Voice = { skill: string; id: string; cls: string; check: string; text: string; portrait?: string | null };
 type Thought = { id: string; name: string; text: string; effects: string[] };
@@ -36,8 +37,9 @@ type Event =
   | { type: 'thought'; stage: string; thought: Thought }
   | { type: 'options'; options: Option[] }
   | { type: 'context'; context: ContextInfo }
+  | { type: 'task'; title: string }
+  | { type: 'gain'; gain: { xp: number; up: number } }
   | { type: 'timing'; total: number; steps: TimingStep[] }
-  | { type: 'thinking'; stage: 'compacting' }
   | { type: 'thinking'; stage: 'waiting'; ms: number }
   | { type: 'thinking'; stage: 'planning' }
   | { type: 'plan'; text: string; who?: PlanWho[] }
@@ -51,7 +53,7 @@ type Event =
 // until the options are ready (they take its place, as the game's choice does).
 // CONTINUE is greyed until what comes next is ready: the next line written and its voice
 // made, or the options; it says what it's waiting on, and a press while it's grey does nothing.
-type Step = { fn: () => void | Promise<void>; ms: number; instant: boolean; cont: boolean; ready?: () => boolean; who?: { name: string; id: string } };
+type Step = { fn: (step: Step) => void | Promise<void>; ms: number; instant: boolean; cont: boolean; ready?: () => boolean; who?: { name: string; id: string } };
 const reveal: Step[] = [];
 let revealing: Promise<void> | null = null;
 let skipHold: (() => void) | null = null;
@@ -64,13 +66,35 @@ export const AUTO_AFTER = 7000;
 let pressed = false;
 let showing = false; // CONTINUE is on screen
 let stepWaits = false; // the step running now waits on CONTINUE
+// You've gone back to hear a line, or to read on from one: what's coming waits for that to
+// end, so nothing new talks over it.
+let goingBack = false;
+// And it doesn't start by itself after: once you've gone back during a turn, whatever's next
+// waits on CONTINUE (or Space), whatever the pace.
+let live = false; // a turn is playing
+let turns = 0; // the newest turn: an older one still finishing doesn't end it
+let held = false;
+let pending: Step | null = null; // the step that's waiting for that
+async function backWithUs(step: Step) {
+  while (goingBack || held) {
+    if (held && pending !== step) {
+      pending = step;
+      setContinue(true);
+    }
+    await new Promise((ok) => setTimeout(ok, 80));
+  }
+  if (pending !== step) return;
+  pending = null;
+  pressed = false; // that press brought this up; it doesn't also move on from it
+  setContinue(false);
+}
 // The line is on screen: CONTINUE comes up with it, unless the options are already waiting
 // (the last line before a choice leads straight into it, like the game's).
 const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
 // What CONTINUE is waiting on (and whose portrait to show), or null when it's ready.
 export type Waiting = { text: string; id: string | null };
 const waitingOn = (): Waiting | null => {
-  const next = reveal[0];
+  const next = pending ?? reveal[0];
   if (!next) return { text: 'The voices are still writing…', id: null };
   if (next.instant || !next.ready || next.ready()) return null;
   return { text: `${next.who?.name ?? 'The next voice'} is clearing its throat…`, id: next.who?.id ?? null };
@@ -102,18 +126,30 @@ function enqueue(fn: Step['fn'], ms = 0, instant = false, cont = false, ready?: 
 }
 async function pump() {
   while (reveal.length) {
-    const { fn, ms, cont } = reveal.shift()!;
+    const step = reveal.shift()!;
+    const { fn, ms, cont } = step;
+    if (ms && !cont && !step.instant) await backWithUs(step); // a line waits by itself, once its voice is ready
     const waits = cont && waitsOnContinue();
     pressed = false;
     stepWaits = waits;
-    await fn(); // a step may wait (a voice speaking its line)
+    await fn(step); // a step may wait (a voice speaking its line)
     const start = performance.now();
     if (!(waits && pressed)) {
       const auto = waits ? autoAfter() : null;
       let readySince: number | null = null;
-      await new Promise<void>((ok) => {
+      await new Promise<void>((done) => {
+        let over = false; // skipped: its clock stops with it
+        const ok = () => { over = true; done(); };
         skipHold = ok;
         const tick = () => {
+          if (over) return;
+          if (goingBack || held) {
+            if (readySince != null) countdown?.(null);
+            readySince = null;
+            if (!goingBack && reveal[0]?.instant) return ok(); // your choices make no sound
+            if (held && !showing && !reveal[0]?.instant) setContinue(true);
+            return void setTimeout(tick, 80);
+          }
           // Options don't wait on the last line: they appear the moment it's shown fully.
           if (reveal[0]?.instant || (!waits && performance.now() - start >= ms)) return ok();
           // Auto: once the voice has ended and what's next is ready, it counts down and goes on.
@@ -145,10 +181,18 @@ async function pump() {
 }
 
 // Click, Space or CONTINUE: move on now. true if there was something to skip.
-export function skip(): boolean {
+export function skip(onward = false): boolean {
+  // A line you went back to hear: this only stops it. The next press goes on, or CONTINUE
+  // itself (onward).
+  if (goingBack) {
+    stopReplay();
+    if (!onward) return true;
+  }
   if (showing && waitingOn()) return true; // greyed: what comes next isn't ready, so nothing
-  const any = !!(skipHold || skipSpeech);
+  const any = !!(skipHold || skipSpeech || pending);
+  held = false;
   if (any && showing) play('continue');
+  if (any) follow(); // moving on: to whatever's next
   pressed = true;
   if (skipSpeech) stopLine(); // cutting a voice stops it, even if the next line has none
   skipHold?.();
@@ -157,65 +201,90 @@ export function skip(): boolean {
 }
 export const speaking = () => !!skipSpeech;
 
-// Hear a line again: its voice, the painting in its colour, its portrait up. The newest
-// replay wins; the painting goes back once it's done, if no turn is running.
-let replaying = 0;
-export function hearLine(store: AppStore, l: { audio?: string | null; cls?: string; id?: string }) {
-  if (!l.audio) return;
+// ---- going back: a line heard again, or read on from ----
+// One at a time, the newest winning. The painting takes the line's colour while it's heard,
+// and goes back once it's done, if no turn is running.
+let run = 0;
+type Spoken = { key: number; text: string; audio?: string | null; cls?: string; id?: string };
+
+// Stop whatever is being said, for good: a line you went back to, or the turn's own.
+export function stopReplay(store?: AppStore) {
+  if (live && store) held = true;
+  run++;
+  goingBack = false;
   stopLine();
+  if (store && !store.getState().game.busy) setThermal(false);
+}
+
+function begin(): number {
+  stopLine();
+  goingBack = true;
+  held = live;
+  return ++run;
+}
+function end(store: AppStore, mine: number) {
+  if (mine !== run) return;
+  goingBack = false;
+  if (!store.getState().game.busy) setThermal(false);
+}
+function face(store: AppStore, l: Spoken) {
+  store.dispatch(game.setCursor(l.key));
   setHue(l.cls ?? '');
   showSpeaker(store, l.id, l.cls ?? '');
   setThermal(true);
-  const mine = ++replaying;
-  void speakLine(l.audio).finally(() => {
-    if (mine === replaying && !store.getState().game.busy) setThermal(false);
-  });
 }
 
-// "/": the latest turn again from its first line, each line picked and heard in order (one
-// with no voice is shown for the time it takes to read). "/" again, an arrow key or Escape
-// stops it; it doesn't run while a turn is being played.
-let replayRun = 0;
-export const stopReplay = () => { replayRun++; stopLine(); };
-export async function playFromTop(store: AppStore): Promise<void> {
-  const { lines, busy } = store.getState().game;
-  if (busy) return;
-  const mine = ++replayRun;
-  const lastYou = lines.map((l) => l.kind).lastIndexOf('you');
-  const voices = lines.slice(lastYou + 1).filter((l) => l.kind === 'voice');
+export function hearLine(store: AppStore, l: Spoken) {
+  const mine = begin();
+  face(store, l);
+  void (l.audio ? speakLine(l.audio) : Promise.resolve()).finally(() => end(store, mine));
+}
+
+// Click a line to hear it; click it again while it's being said to stop it.
+export function clickLine(store: AppStore, l: Spoken) {
+  const { cursor, lines } = store.getState().game;
+  const said = cursor ?? lines.findLast((x) => x.kind === 'voice')?.key;
+  if (said === l.key && lineSounding()) return stopReplay(store);
+  hearLine(store, l);
+}
+
+// "/": whatever's being said stops, and the latest turn plays from its first line, in order to
+// its last (one with no voice is up for the time it takes to read). "/" again starts it over;
+// Space or Esc stops it. While the next turn is still being written, it's the one before.
+export async function playTurn(store: AppStore): Promise<void> {
+  const { lines } = store.getState().game;
+  const last = lines.findLastIndex((l) => l.kind === 'voice');
+  if (last < 0) return;
+  const from = lines.slice(0, last).findLastIndex((l) => l.kind === 'you');
+  const voices = lines.slice(from + 1, last + 1).filter((l) => l.kind === 'voice');
+  const mine = begin();
   for (const l of voices) {
-    if (mine !== replayRun || store.getState().game.busy) return;
-    store.dispatch(game.setCursor(l.key));
-    document.querySelector(`.column [data-key="${l.key}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    if (l.kind !== 'voice') continue;
-    stopLine();
-    setHue(l.cls ?? '');
-    showSpeaker(store, l.id, l.cls ?? '');
-    setThermal(true);
+    face(store, l);
+    showLine(l.key);
     if (l.audio) await speakLine(l.audio);
     else await new Promise((ok) => setTimeout(ok, readTime(l.text)));
-    if (mine === replayRun) await new Promise((ok) => setTimeout(ok, 450)); // a breath between lines
+    if (mine !== run) return;
+    await new Promise((ok) => setTimeout(ok, 450)); // a breath between lines
+    if (mine !== run) return;
   }
-  if (mine === replayRun && !store.getState().game.busy) setThermal(false);
+  end(store, mine);
 }
 
-// The arrow keys: step back or on through the spoken lines, each heard as it's picked. Right
-// on the newest line is CONTINUE (when it's ready).
+// The arrow keys: step back or on through the spoken lines, each heard as it's picked. Left
+// while the newest is being said goes to the one before it; right on the newest is CONTINUE.
 export function stepLine(store: AppStore, dir: -1 | 1): boolean {
-  replayRun++; // stepping stops a replay from the top
   const { lines, cursor } = store.getState().game;
   const voices = lines.filter((l) => l.kind === 'voice');
   if (!voices.length) return false;
   const at = cursor == null ? voices.length - 1 : voices.findIndex((l) => l.key === cursor);
-  const to = cursor == null && dir < 0 ? voices.length - 1 : at + dir;
+  const to = cursor == null && dir < 0 && !lineSounding() ? at : at + dir;
   if (to >= voices.length) {
     store.dispatch(game.setCursor(null));
-    return skip();
+    return skip(true);
   }
   const l = voices[Math.max(0, to)];
-  store.dispatch(game.setCursor(l.key));
-  document.querySelector(`.column [data-key="${l.key}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  if (l.kind === 'voice') hearLine(store, l);
+  hearLine(store, l);
+  showLine(l.key);
   return true;
 }
 
@@ -253,12 +322,21 @@ function showRoll(store: AppStore, c: Check) {
   setTimeout(() => store.dispatch(game.showRoll(null)), 3300);
 }
 
-export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean }, { resume = false } = {}) {
+// true once it's been answered; false if it never was, so what you said isn't lost.
+export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean }, { resume = false } = {}): Promise<boolean> {
   const { dispatch } = store;
-  if (store.getState().game.busy) return;
+  if (store.getState().game.busy) return false;
   // No log to read your life from: the sign-in opens instead, and nothing is sent.
-  if (!resume && !(await logReady(store))) return;
+  if (!resume && !(await logReady(store))) return false;
   const o = body.option;
+  stopReplay(); // anything you'd gone back to hear
+  live = true;
+  held = false;
+  const mine = ++turns;
+  let failed = false;
+  let heardBack = false;
+  let yours: number | null = null; // your line's key
+  follow();
   clearTint(); // the last result's tint fades as you pick again
   const pickedAt = performance.now();
   if (o?.skill && o.id) showSpeaker(store, o.id, o.cls ?? ''); // the beats: portrait up 0.1 s after the pick
@@ -270,6 +348,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   countdown = (at) => dispatch(game.setAutoAt(at == null ? null : Date.now()));
   setThermal(true); // the painting goes thermal for the turn, and back once it's over
   if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
+  if (body.say && !body.opening) yours = store.getState().game.lines.at(-1)!.key;
   setMood('thinking');
 
   // While they write: keys strike now and then, quieter than your own typing.
@@ -294,19 +373,25 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       ? Promise.resolve(audio[i] ?? null)
       : new Promise<string | null>((ok) => {
           arrived[i] = ok;
-          setTimeout(() => ok(null), AUDIO_WAIT);
         });
   let voices = 0;
   const writtenAt: number[] = []; // when each line was written, for its voice's grace period
   let onScreen = -1; // the newest line on screen
   let noCredits = false;
+  // What the wait was like from here: until the first line spoke, and any silence after it.
+  let firstHeard = 0, silence = 0, speaking = 0;
   let speakers: { id: string; name: string; cls: string }[] = [];
   let shownCalls = 0; // lookups already shown in the thinking tree
 
   const handle = (ev: Event) => {
     // The server found no log after all (signed out meanwhile): ask again.
-    if (ev.type === 'needLog') return void dispatch(onboarding.needLog());
+    heardBack = true;
+    if (ev.type === 'needLog') {
+      failed = true;
+      return void dispatch(onboarding.needLog());
+    }
     if (ev.type === 'error') {
+      failed = true;
       dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${ev.error}` } }));
       return;
     }
@@ -325,10 +410,6 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
           pulse(0.45, ev.speakers[0]?.cls);
           stage([...named(ev.speakers), { text: ev.speakers.length > 1 ? ' step forward. The others listen.' : ' steps forward. The others listen.' }], null);
         }, 900);
-      }
-      if (ev.stage === 'compacting') {
-        stage([{ text: 'Folding the older turns into a summary, to keep the context small…' }]);
-        dispatch(game.thinkPhase('Compacting the thread'));
       }
       if (ev.stage === 'planning') {
         dispatch(game.thinkPhase('Thinking it through, plainly'));
@@ -381,7 +462,28 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         pulse(0.6, '#d9b26b');
       }, 1800);
     }
-    if (ev.type === 'timing') return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'timing', total: ev.total, steps: ev.steps } })); }, 0);
+    // Something to do, floated as the game does, and kept in the journal.
+    if (ev.type === 'task') return void enqueue(() => { dispatch(game.notify({ kind: 'task', title: 'Task gained:', text: ev.title })); }, 0);
+    // What it earned, floating over the screen once the last line is said.
+    if (ev.type === 'gain') {
+      const { gain } = ev;
+      return void enqueue(async () => {
+        const s = await fetch('/api/stats').then((r) => r.json()).catch(() => null);
+        if (s) dispatch(character.setStats(s));
+        dispatch(game.notify({ kind: 'experience', title: 'Gained experience', text: `+${gain.xp}XP` }));
+        if (gain.up) dispatch(game.notify({ kind: 'level', title: 'Level up!', text: `+${gain.up} skill ${gain.up === 1 ? 'point' : 'points'}` }));
+      }, 0);
+    }
+    if (ev.type === 'timing') return void enqueue(() => {
+      // Picked up after a reload, there's no telling how long it had been.
+      const heard: TimingStep[] = resume || !firstHeard ? [] : [
+        { label: 'From sending to the first voice', ms: firstHeard, page: true },
+        { label: 'Silence while a later voice was still being made', ms: silence, page: true },
+        { label: 'The voices speaking', ms: speaking, page: true },
+      ];
+      dispatch(game.addLine({ line: { kind: 'timing', total: ev.total, steps: [...ev.steps, ...heard] } }));
+      if (heard.length) void fetch('/api/turn', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ steps: heard }) }).catch(() => {});
+    }, 0);
     if (ev.type === 'check') {
       const c = ev.check;
       const hold = Math.max(0, pickedAt + RESULT_AFTER - performance.now());
@@ -404,21 +506,23 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       // What was looked up goes into the turn once, just before its first line.
       const looked = store.getState().game.think?.tools ?? [];
       if (i === 0 && looked.length > shownCalls) dispatch(game.addLine({ line: { kind: 'context', calls: looked.slice(shownCalls).map((c) => ({ ...c })) } })); // only ones the plan's tree didn't show
-      enqueue(async () => {
+      enqueue(async (step) => {
         keysOff();
-        const cut = new Promise<'cut'>((ok) => (skipSpeech = () => ok('cut')));
         // Until its voice is ready the line waits, and the block says who's about to speak.
-        let url: string | null | 'cut' | undefined = audio[i];
+        let url: string | null | undefined = audio[i];
+        const waitedFrom = performance.now();
         if (url === undefined) {
           dispatch(game.thinkVoicing(v.id));
           stage([{ text: v.skill, cls: v.cls }, { text: ' clears its throat…' }], null);
           const left = Math.max(0, VOICE_GRACE - (performance.now() - writtenAt[i]));
-          url = await Promise.race([ready(i), cut, new Promise<null>((ok) => setTimeout(() => ok(null), left))]);
+          url = await Promise.race([ready(i), new Promise<null>((ok) => setTimeout(() => ok(null), left))]);
           dispatch(game.thinkVoicing(null));
-          // A click while it waited brings the line up without its voice; it doesn't also
-          // count as CONTINUE, so the line still waits for you.
-          pressed = false;
         }
+        if (url) await loadLine(url); // so the text and the sound start together
+        if (i > 0) silence += performance.now() - waitedFrom;
+        await backWithUs(step);
+        pressed = false; // a click while it waited doesn't count as CONTINUE
+        const cut = new Promise<true>((ok) => (skipSpeech = () => ok(true)));
         // Then the line and its voice together, and the painting answers it.
         setMood('speaking');
         setHue(v.cls); // the thermogram takes their colour, thoughts included
@@ -426,7 +530,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         showSpeaker(store, v.id, v.cls);
         const rolled = v.id === o?.id && !!o?.skill; // a check you rolled already had its sound
         dispatch(game.thinkSpoke());
-        dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url && url !== 'cut' ? url : null } }));
+        dispatch(game.addLine({ dim: true, line: { kind: 'voice', who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text, audio: url || null } }));
         lineKeys[i] = store.getState().game.lines.at(-1)!.key;
         onScreen = i;
         // The line is up: the status says who has the floor, not who was clearing their throat.
@@ -439,8 +543,11 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (!rolled && /: Success/.test(v.check)) { play('success', { volume: 0.6 }); play('passivePass', { delay: 0.05 }); }
         if (!rolled && /: Failure/.test(v.check)) { play('failure', { volume: 0.6 }); play('passiveFail', { delay: 0.05 }); }
         playSkill(v.skill); // the skill's own sound from the game, where it has one
-        if (url && url !== 'cut') await Promise.race([speakLine(url), cut]);
-        else if (!url) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
+        firstHeard ||= performance.now() - pickedAt;
+        const spokeFrom = performance.now();
+        const said = url ? await Promise.race([speakLine(url), cut]) : false;
+        if (!said) await Promise.race([new Promise((ok) => setTimeout(ok, readTime(v.text))), cut]); // no voice: time to read it
+        speaking += performance.now() - spokeFrom;
         skipSpeech = null;
       }, 500, false, true, () => audio[i] !== undefined || performance.now() - writtenAt[i] > VOICE_GRACE, { name: v.skill, id: v.id }); // a breath after it's spoken, or CONTINUE; ready once its voice is
       return;
@@ -452,16 +559,17 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.addLine({ line: { kind: 'note', text: 'Inworld is out of credits, so these lines come without a voice until credits are added.' } }));
       }
       audio[ev.index] = ev.url;
+      if (ev.url) void loadLine(ev.url);
       if (ev.url && lineKeys[ev.index]) dispatch(game.setLineAudio({ key: lineKeys[ev.index], audio: ev.url }));
       arrived[ev.index]?.(ev.url);
       // A voice that came after its line was already up: if that's still the newest line and
       // nothing else is speaking, it plays now, by itself. CONTINUE (or Space) cuts it.
-      if (ev.url && lineKeys[ev.index] && ev.index === onScreen && !lineSounding()) {
+      if (ev.url && lineKeys[ev.index] && ev.index === onScreen && !lineSounding() && !goingBack && !held) {
         // While the line's own reading time is still running, its cut already stops this; once
         // it's waiting on CONTINUE, this voice gets a cut of its own.
         if (skipSpeech) void speakLine(ev.url);
         else {
-          const cut = new Promise<void>((ok) => (skipSpeech = ok));
+          const cut = new Promise<boolean>((ok) => (skipSpeech = () => ok(true)));
           const mine = skipSpeech;
           void Promise.race([speakLine(ev.url), cut]).finally(() => { if (skipSpeech === mine) skipSpeech = null; });
         }
@@ -474,12 +582,15 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         dispatch(game.addLine({ line: { kind: 'thought', stage: ev.stage, name: t.name, text: t.text ?? '', effects: t.effects ?? [] } }));
         playThought(t.id);
         pulse(0.8, '#cfe8e2');
+        // The cabinet's icon lights up while a thought waits for a slot, and a level may have moved.
+        void fetch('/api/stats').then((r) => r.json()).then((s) => { if (s) dispatch(character.setStats(s)); }).catch(() => {});
       }, 2600);
       return;
     }
     if (ev.type === 'options') {
       const options = ev.options ?? [];
       enqueue(() => {
+        live = held = false;
         dispatch(game.turnEnded());
         dispatch(game.setOptions(options));
         if (options.some((x) => x.skill)) play('checkAhead'); // a check among them: the moment slows
@@ -503,14 +614,26 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         if (raw) handle(JSON.parse(raw));
       }
     }
-    await enqueue(() => { keysOff(); dispatch(game.turnEnded()); }, 0, true);
+    // Picked up just as it finished: it's all saved, so it's read back from there.
+    if (resume && !heardBack) location.reload();
+    await enqueue(() => { keysOff(); if (mine === turns) dispatch(game.turnEnded()); }, 0, true);
   } catch (e) {
+    failed = true;
     dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${(e as Error).message}` } }));
   } finally {
-    dispatch(game.turnEnded());
-    stripRest(); // never left spinning if no result came
     keysOff();
-    setMood('idle');
-    setThermal(false);
+    if (mine === turns) {
+      live = held = false;
+      dispatch(game.turnEnded());
+      stripRest(); // never left spinning if no result came
+      setMood('idle');
+      setThermal(false);
+    }
+    // A roll or a thought may have moved your levels, health or morale.
+    void fetch('/api/stats').then((r) => r.json()).then((s) => { if (s) dispatch(character.setStats(s)); }).catch(() => {});
   }
+  // Never answered: your line comes off the page, as it goes back in the box to send again.
+  const lost = failed && !voices;
+  if (lost && !resume && yours != null) dispatch(game.removeLine(yours));
+  return !lost;
 }

@@ -9,6 +9,7 @@ import { TOOLS_TEXT } from '../../prompt/toolsText.ts';
 import { REPO_FILES } from '../../constants/files.ts';
 import { latest } from '../../life/index.ts';
 import { threadMessages } from '../history.ts';
+import { storySoFar } from '../../prompt/compact.ts';
 import type { GameContext } from '../context.ts';
 import type { ChatMessage, Emit, Thread, TimingStep } from '../../types/index.ts';
 
@@ -19,10 +20,19 @@ export interface PlanInput {
   cabinetNow: string[];
   // Either who could speak (the plan chooses), or the speakers already fixed (a crisis).
   cast: string;
+  // The shapes this turn could take (prompt/delivery.ts), or '' in a crisis.
+  shapes: string;
   // The reference scenes the thread has followed, and their beats (prompt/ledger.ts), or ''.
   ledger: string;
   // The game's skills talking to each other, as examples for THE EXCHANGE (prompt/runs.ts).
   runs: string;
+  // His clock (prompt/now.ts), the game's situations closest to this (prompt/situations.ts),
+  // and something he said long ago that may come back (game/marks.ts), or ''.
+  now: string;
+  situations: string;
+  callback: string;
+  // What he could have said instead, and who his choices are making him (prompt/choices.ts).
+  choices: string;
   // What's settled in the thread and what's already been put to him (prompt/settled.ts).
   settled: string;
   lost: boolean;
@@ -30,13 +40,13 @@ export interface PlanInput {
   asked: boolean;
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, ledger, runs, settled, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, shapes, ledger, runs, now, situations, callback, choices, settled, lost, circling, asked }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   return [
     { role: 'system', content: planSystem(TOOLS_TEXT) },
     ...(notes ? [{ role: 'system' as const, content: `His notes (what's been kept about him):\n${notes}` }] : []),
-    ...(thread.summary ? [{ role: 'system' as const, content: `The thread so far, compacted:\n${thread.summary}` }] : []),
-    ...threadMessages(thread.turns.slice(thread.summaryUpTo + 1).slice(-40)),
+    ...storySoFar(thread.summary),
+    ...threadMessages(thread.turns.slice(thread.summaryUpTo + 1)),
     { role: 'user', content: message },
     { role: 'system', content: [
       settled,
@@ -46,8 +56,13 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       cast,
       ledger,
       runs,
+      situations,
+      callback,
+      choices,
+      shapes,
+      now,
       lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '',
-      circling ? 'This has circled for several turns. The plan must move it forward: a concrete step, or a close.' : '',
+      circling ? 'This has circled for several turns. The plan must break out of it: a different subject, a voice that is sick of this one, or a close. Not another reflection, and not another task.' : '',
       asked ? 'He asked you to look something up or do something: call the tools now, and put what you found under WHAT\'S TRUE.' : '',
     ].filter(Boolean).join('\n\n') },
   ];

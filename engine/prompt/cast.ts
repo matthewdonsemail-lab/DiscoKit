@@ -59,21 +59,27 @@ export function castAsk(candidates: SkillRank[], cards: SkillCards | null | unde
   const lately = (id: string) => { const k = recent.get(id) ?? 0; return k ? `${k} ${k === 1 ? 'line' : 'lines'} lately` : "hasn't spoken lately"; };
   const wants = (id: string) => { const w = tune.weight(id); return w >= 2 ? `he wants to hear it (weight ${w})` : w < 1 ? `he's turned it down (weight ${w})` : ''; };
   const skills = candidates.map((c) => `- ${c.name}${cards?.[c.id]?.ability ? ` (${cards[c.id].ability})` : ''} [level ${tune.level(c.id)}; ${[wants(c.id), lately(c.id)].filter(Boolean).join('; ')}]`).join('\n');
-  const must = forced.length ? `\n${forced.map((f) => f.name).join(' and ')} speaks first: he just rolled it.` : '';
+  const must = forced.length ? `\n${forced[0].name} speaks first: he just rolled it.${forced[1] ? ` ${forced[1].name} must speak after it, and steady him: that failure took the last he had.` : ''}` : '';
   const thoughtList = thoughts.length
     ? `\n\nTHOUGHTS that could speak after the skills (his Thought Cabinet's, and ones he might pick up):\n${thoughts.map((t) => `- ${t.name}: ${t.problem}`).join('\n')}\nUnder THE THOUGHT, name one only if it truly bears on this moment (most turns it's none); otherwise write none.`
     : '';
   return `WHO COULD SPEAK this turn. Choose once you've worked out what's going on, not from his words alone:\n${skills}${must}\nUnder WHO SPEAKS, name 2 to 4 of them, comma-separated, in the order they come in: the one who'd notice first, then who answers it. Pick the ones this moment actually calls for, and weigh what he's told you: favour the ones he wants to hear, go light on the ones he's turned down, and let a high-level skill lead where it has an angle. Keep the cast moving: at least one that hasn't spoken lately, and at most two of the ones that have said the most. The body and the street have voices too (Half Light, Shivers, Pain Threshold, Physical Instrument, Endurance, Electrochemistry, Hand/Eye Coordination, Reaction Speed): when one of them is on the list and has an angle, let it in.${thoughtList}`;
 }
 
+// The plan's headings (prompt/plan.ts). Only these end a section: a belief, a situation or a
+// self is named in capitals too, often alone on its line.
+const HEADINGS = new Set(["WHAT HE'S REALLY ASKING", "WHAT'S TRUE", 'THE ANSWER', 'WHAT WOULD HELP', 'THE TASK', "WHAT'S SETTLED", "WHO HE'S BEING", 'SIDED WITH', 'SHUT DOWN', 'THE SITUATION', 'THE TONE', "WHAT'S FUNNY", 'THE POLITICS', 'WHO SPEAKS', 'THE THOUGHT', 'THE BEAT', 'THE EXCHANGE', 'SCENES FROM THE GAME']);
+
 // The text under one of the plan's headings, up to the next heading.
 export function sectionOf(plan: string, head: string): string {
-  const lines = plan.replace(/\*\*/g, '').split('\n');
-  const start = lines.findIndex((l) => new RegExp(`^\\s*#*\\s*${head}\\s*:`, 'i').test(l));
+  const lines = plan.replace(/\*\*/g, '').replace(/’/g, "'").split(/\r?\n/);
+  // "HEAD: text", or the heading alone on its line, with or without its colon.
+  const at = new RegExp(`^\\s*#*\\s*${head}\\s*(?::\\s*|$)`, 'i');
+  const start = lines.findIndex((l) => at.test(l));
   if (start < 0) return '';
-  const out = [lines[start].replace(new RegExp(`^\\s*#*\\s*${head}\\s*:\\s*`, 'i'), '')];
+  const out = [lines[start].replace(at, '')];
   for (const l of lines.slice(start + 1)) {
-    if (/^\s*#*\s*[A-Z][A-Z' ]{3,40}:/.test(l)) break;
+    if (HEADINGS.has(/^\s*#*\s*([A-Z][A-Z' ]{3,40}?)\s*(?::|$)/.exec(l)?.[1] ?? '')) break;
     out.push(l);
   }
   return out.join('\n').trim();
@@ -81,7 +87,9 @@ export function sectionOf(plan: string, head: string): string {
 
 // Who the plan chose, in its order, the ones that must speak first; null if it named none.
 export function parseCast(plan: string, candidates: SkillRank[], forced: SkillRank[], thoughts: Thought[]): CastChoice | null {
-  const named = sectionOf(plan, 'WHO SPEAKS').toLowerCase();
+  // Named, or, when the plan went straight to the exchange, the ones who speak in it.
+  const inExchange = () => [...plan.replace(/\*\*/g, '').matchAll(/^\s*[-*]?\s*([A-Za-z/ -]{4,24}?) to [^:\n]{2,40}:/gm)].map((m) => m[1]).join(', ');
+  const named = (sectionOf(plan, 'WHO SPEAKS') || inExchange()).toLowerCase();
   const found = candidates
     .map((c) => ({ c, at: named.indexOf(c.name.toLowerCase()) }))
     .filter((x) => x.at >= 0)

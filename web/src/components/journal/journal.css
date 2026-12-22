@@ -1,0 +1,91 @@
+/* The journal, from footage of the game's: an index on a dark ruled board, and the entry on
+   the FELD device's screen. Heights are in vh, as the game scales it. */
+/* The game's own painting stays up behind the journal, held still: it shows through the glass. */
+.game.panel-open.in-journal > .prism { opacity: 1; filter: none; transform: none; }
+.game .journal { display: grid; grid-template-columns: minmax(290px, 30.3%) 1fr; overflow: hidden; color: #f4efe2;
+  /* Where the device's screen is: the dark around it is cut out there, so the painting shows. */
+  --top: 12.2vh; --foot: calc(var(--hud) + 7.6vh); }
+.game .journal::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,8,9,.96) 0 35%, rgba(14,25,46,.96) 82%, rgba(18,36,63,.96)); --l: calc(max(290px, 30.3%) + (100% - max(290px, 30.3%)) * .024); --r: calc(100% - (100% - max(290px, 30.3%)) * .03); --b: calc(100% - var(--foot)); clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--l) var(--top), var(--r) var(--top), var(--r) var(--b), var(--l) var(--b), var(--l) var(--top)); }
+.game .journal button { border: 0; border-radius: 0; background: none; color: inherit; cursor: pointer; }
+.game .journal button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The index: a worn board with a ruler down its left edge. */
+.game .journal .index { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin-left: 11.9%; padding-bottom: calc(var(--hud) + 1.2vh); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='900'%3E%3Cfilter id='a' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .006' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .11 0 0 0 0 .06 1.7 0 0 0 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E") center / 100% 100%, linear-gradient(90deg, #0b0c0c, transparent 22% 80%, #0b0c0c), linear-gradient(#0e1010 0 66%, #101927); border-right: 1vh solid #3c4245; border-image: linear-gradient(#3b4549 0 38%, #14191b 38% 57%, #565d60 57%) 1; }
+.game .journal .index::before { content: ''; position: absolute; inset: 0 auto 0 -1.3vh; width: 1.3vh; background: repeating-linear-gradient(transparent 0 2.65vh, #0a0d0e 2.65vh 2.9vh) 0 0 / 45% 100% no-repeat, linear-gradient(#5b6160 0 6.5%, #0a0d0e 6.5% 27%, #a9adab 27% 77%, #0a0d0e 77% 85%, #8b929b 85%); }
+.game .journal h1 { position: relative; flex: none; margin: 2.6vh -2.7vh 0 3.6%; padding: 2.7vh 0 1.8vh; color: #0b0b0b; font: 500 4.2vh/1 var(--geologica); text-align: center; text-transform: uppercase; }
+.game .journal h1::before, .game .journal h1::after { content: ''; position: absolute; z-index: -1; inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='100'%3E%3Cfilter id='a' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .16' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .52 .7 0 0 0 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E") center / 100% 100%, linear-gradient(#a7a8aa 0 9%, #f1f0f3 9%); clip-path: polygon(0 0, 100% 1%, 100% 99%, 0 98%); }
+.game .journal h1::after { z-index: -2; inset: 60% .3% -1.3vh .5%; background: #a9aaad; clip-path: polygon(0 0, 100% 0, 100% 64%, 42% 78%, .4% 100%); }
+.game .journal .tabs, .game .journal .which { flex: none; display: flex; justify-content: center; align-items: center; margin: 3vh 0 2.6vh; font: 400 2.6vh/1 var(--geologica); text-transform: uppercase; }
+.game .journal .tabs button, .game .journal .which button { padding: .12em .2em .1em; font: inherit; text-transform: inherit; }
+.game .journal .tabs button { color: #c0402a; }
+.game .journal .tabs button + button { position: relative; margin-left: .75em; }
+.game .journal .tabs button + button::before { content: ''; position: absolute; left: -.4em; top: 0; bottom: 0; width: 2px; background: #f4efe2; }
+.game .journal .tabs button:hover { color: #fff; }
+.game .journal .tabs button.on, .game .journal .which button.on { background: var(--brush) center / 100% 100% no-repeat; color: #0b0b0b; }
+.game .journal .which { margin: 2vh 0 0; }
+.game .journal .which i { margin: 0 .3em; font-style: normal; }
+.game .journal .list { position: relative; flex: 1; min-height: 0; margin: 0 1.2vh 0 3.6%; }
+.game .journal .rows { height: 100%; padding-right: 2.2vh; overflow-y: auto; scrollbar-width: none; animation: journalPage .22s ease-out both; }
+.game .journal .rows::-webkit-scrollbar { display: none; }
+/* The rail beside it, with the bead where you've scrolled to. */
+.game .journal .rail { position: absolute; right: .3vh; top: 0; bottom: 0; width: 2px; background: #b9b5aa; }
+.game .journal .rail::before, .game .journal .rail::after { content: ''; position: absolute; left: 50%; box-sizing: border-box; width: 1.4vh; height: 1.4vh; border: 2px solid #b9b5aa; border-radius: 50%; translate: -50% -50%; }
+.game .journal .rail::before { top: 0; clip-path: inset(0 0 50%); }
+.game .journal .rail::after { top: calc(var(--at) * 100%); background: radial-gradient(#fff 38%, #15110e 42%); border-color: #fff; }
+.game .journal .rows h2 { margin: 0 0 .9vh; font: 700 2.5vh/1.1 var(--geologica); text-transform: uppercase; color: #fff; }
+.game .journal .rows section + section h2 { margin-top: 2.4vh; }
+.game .journal ul { list-style: none; margin: 0; padding: 0; }
+.game .journal li button { display: block; width: 100%; padding: .3vh 3% .35vh 4%; font: 400 clamp(14px, 2.25vh, 26px)/1.22 var(--spectral); text-align: left; overflow-wrap: anywhere; }
+.game .journal li button:hover { background: rgba(255,250,225,.08); }
+.game .journal li button.on { background: var(--brush) center / 100% 100% no-repeat; color: #0b0b0b; }
+.game .journal li small { display: block; font: 400 .72em/1.3 var(--geologica); color: #a9a59c; }
+.game .journal li button.on small { color: #4a453d; }
+.game .journal .empty { margin: 0; font: 400 clamp(15px, 2.2vh, 24px)/1.4 var(--spectral); color: #b9b2a3; }
+
+/* People and links in it, as in the dialogue, bright enough for the dark glass and dark enough for the white stroke. */
+.game .journal .person, .game .journal .link { color: #ff6b3f; }
+.game .journal li button.on .person, .game .journal li button.on .link { color: #a92d10; }
+.game .journal .person { white-space: normal; }
+.game .journal .person img { width: 1.1em; height: 1.1em; }
+.game .journal li .link { pointer-events: none; }
+
+/* The device: bars along the top, then its screen, amber glass over the painting. */
+.game .journal .device { position: relative; z-index: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin: 8.5vh 0 calc(var(--hud) + 1.4vh); padding: 3.7vh 3% 0 2.4%; }
+.game .journal .device::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#fff, #fff) 0 0 / 5% .75vh no-repeat, linear-gradient(#fff, #fff) 46.3% 0 / 70.5% .75vh no-repeat, linear-gradient(#fff, #fff) 100% 0 / 2.7% .75vh no-repeat, linear-gradient(#35619c, #35619c) 0 .75vh / 41.7% 2.95vh no-repeat, linear-gradient(#35619c, #35619c) 78.5% .75vh / 9.2% 2.95vh no-repeat, linear-gradient(#35619c, #274b80) 0 0 / 2.4% 37.5% no-repeat, rgba(8,10,21,.85); clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 2.4% 3.7vh, 97% 3.7vh, 97% calc(100% - 6.2vh), 2.4% calc(100% - 6.2vh), 2.4% 3.7vh); }
+.game .journal .spool { position: absolute; left: 13.9%; right: 7%; top: 1.1vh; display: flex; justify-content: space-between; margin: 0; font: 400 1.6vh/1.2 var(--geologica); color: rgba(6,14,30,.62); white-space: nowrap; }
+.game .journal .spool span:last-child { color: #55595d; }
+.game .journal .screen { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 53fr 11fr 17.4fr; padding: 6vh 4.7% 5.3vh 11.5%;  background: linear-gradient(90deg, rgba(10,8,6,.72), transparent 30%), linear-gradient(rgba(10,8,6,.7), transparent 14% 84%, rgba(10,8,8,.85)), radial-gradient(45% 55% at 10% 72%, rgba(74,32,12,.6), transparent), linear-gradient(rgba(58,38,15,.62), rgba(58,38,15,.62)); }
+.game .journal .cross { position: absolute; width: 5vh; height: 5vh; translate: -50% -50%; background: linear-gradient(#fff6e4, #fff6e4) center / 100% 2px no-repeat, linear-gradient(#fff6e4, #fff6e4) center / 2px 100% no-repeat; }
+.game .journal .cross.tl { left: 2.9%; top: 3.1vh; } .game .journal .cross.tm { left: 76.2%; top: 3.1vh; } .game .journal .cross.tr { left: 95.3%; top: 3.1vh; }
+.game .journal .cross.bm { left: 76.2%; bottom: -1.1vh; } .game .journal .cross.br { left: 95.3%; bottom: -1.1vh; }
+.game .journal .screen > article { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: none; animation: journalPage .26s ease-out both; }
+.game .journal .screen > article::-webkit-scrollbar { display: none; }
+.game .journal article h2 { margin: 0; padding: .35vh 2vh .5vh 4.8%; background: rgba(84,46,38,.5); color: #fdf6cf; font: 500 clamp(18px, 3vh, 36px)/1.15 var(--geologica); text-transform: uppercase; overflow-wrap: anywhere; }
+.game .journal article .stamp { margin: 1vh 2.8% 1.1vh; font: 400 clamp(12px, 2vh, 23px)/1 var(--geologica); text-align: right; text-transform: uppercase; }
+.game .journal article .text { padding: 1vh 7% 1.1vh 4.8%; background: rgba(84,46,38,.62); }
+.game .journal article .text p { margin: 0; font: 400 clamp(15px, 2.35vh, 28px)/1.18 var(--spectral); overflow-wrap: anywhere; }
+.game .journal article .text .said { margin-top: 1.6vh; color: #d6c7a9; }
+.game .journal .act { margin-top: 1.6vh; padding: 1vh 2.2vh .95vh 4.8%; background: #b23a1c; color: #fff; font: 400 clamp(13px, 2vh, 23px)/1.1 var(--geologica); text-transform: uppercase; }
+.game .journal .act:hover { background: #d8431c; }
+.game .journal aside { grid-column: 3; container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: 2vh; min-width: 0; padding: 1vh; border: 2px solid rgba(226,212,180,.5); color: rgba(226,212,180,.72); font: 400 clamp(11px, 1.9vh, 22px)/1.35 var(--geologica); text-align: right; }
+.game .journal aside b { font-weight: 400; font-size: min(1.6em, 15.5cqw); line-height: 1.17; text-transform: uppercase; color: rgba(236,226,202,.8); }
+.game .journal aside img { width: 100%; height: auto; max-height: 60%; object-fit: cover; border-bottom: 4px solid var(--c); }
+.game .journal .feld { display: flex; align-items: center; gap: .4em; flex: none; height: 4.2vh; margin: 2vh -.3% 0 .5%; font: 400 clamp(11px, 2.2vh, 25px)/1 var(--geologica); color: #57534d; white-space: nowrap; }
+.game .journal .feld i { flex: none; width: 5.4vh; height: 4.2vh; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='100'%3E%3Cfilter id='a' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .16' numOctaves='3' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .52 .7 0 0 0 -.36'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23a)'/%3E%3C/svg%3E") center / 100% 100%, linear-gradient(100deg, #a5a39b, #85837c); }
+.game .journal .feld span { margin-left: auto; }
+@keyframes journalPage { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .game .journal .rows, .game .journal .screen > article { animation: none; } }
+@media (max-width: 899px) {
+  .game .journal { display: block; overflow-y: auto; background: #070a0f; }
+  .game .journal::before { display: none; }
+  .game .journal .index { margin-left: 0; padding: 0 0 20px; border: 0; }
+  .game .journal h1 { margin-right: 0; }
+  .game .journal .list { flex: none; }
+  .game .journal .rows { height: auto; overflow: visible; }
+  .game .journal .rail { display: none; }
+  .game .journal .device { margin-top: 0; padding-top: 4vh; }
+  .game .journal .screen { display: block; padding: 8vh 7% 5vh; }
+  .game .journal aside { margin-top: 4vh; }
+  .game .journal aside img { max-width: 180px; margin-left: auto; }
+  .game .journal .cross { display: none; }
+}

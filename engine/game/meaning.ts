@@ -11,6 +11,8 @@ import { loadScenes } from '../cast/scenes.ts';
 import { sceneText, type Scene } from '../prompt/scenes.ts';
 import { loadRuns } from '../cast/runs.ts';
 import { runText, type Run } from '../prompt/runs.ts';
+import { closest, situationLines } from '../prompt/situations.ts';
+import type { Situation } from '../constants/situations.ts';
 
 // What was said, by meaning: each skill's and thought's closeness, and the lines themselves.
 export interface Meaning {
@@ -35,6 +37,8 @@ export interface MeaningApi {
   stakesOf(text: string): Promise<number>;
   // The game's scenes closest to this moment, one per conversation (empty without the model).
   scenesFor(text: string, n?: number): Promise<Scene[]>;
+  // The kinds of moment in the game closest to this one (constants/situations.ts).
+  situationsFor(text: string, n?: number): Promise<Situation[]>;
   // The game's runs of skills talking to each other closest to this moment, and one long one.
   runsFor(text: string, n?: number): Promise<Run[]>;
 }
@@ -162,5 +166,18 @@ export function createMeaning(ctx: GameContext): MeaningApi {
     }
   }
 
-  return { meaningOf, stakesOf, scenesFor, runsFor };
+  // The situations, by the ways a person says them. The plan has the last word.
+  let situationsIdx: Promise<EmbeddingIndex> | null = null;
+  async function situationsFor(text: string, n = 3): Promise<Situation[]> {
+    try {
+      situationsIdx ??= indexOf(ctx.repo, 'situations', situationLines.map((l) => l.text));
+      return closest((await situationsIdx).scores(await embed([text])), n);
+    } catch (e) {
+      situationsIdx = null;
+      console.error('[life] situations failed:', message(e));
+      return [];
+    }
+  }
+
+  return { meaningOf, stakesOf, scenesFor, runsFor, situationsFor };
 }

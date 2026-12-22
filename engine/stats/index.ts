@@ -5,6 +5,7 @@ import { computeStats } from './compute.ts';
 import type { Skill, Stats } from '../types/index.ts';
 
 export { computeStats } from './compute.ts';
+export { skillAround, type SkillAround } from './around.ts';
 export { THEMES } from './themes.ts';
 
 const DAY = 24 * 3600e3;

@@ -1,19 +1,12 @@
-// The painting's fragment shader, as it was in discoelysiumgame/prism.js.
-export const PRISM_FRAG = /* glsl */ `
-  precision highp float;
-  varying vec2 vUv;
-  uniform sampler2D uTex0, uTex1, uTex2;
-  uniform vec3 uColor[3];
-  uniform float uAspect[3], uBorn[3], uFocus[3], uLeave[3];
-  uniform float uTime;
-  uniform vec2 uRes;
-  uniform float uEnergy, uPulse, uVoice;
-  uniform vec3 uPulseColor;
+// The painting's shaders: the look is discoelysiumgame/prism.js's, split into passes so that
+// each thing is worked out only as finely as it can be seen (prismPasses.ts runs them):
+//   FIELD_FRAG  the smooth noise: the glass's slope, each layer's drag, the films. Small, every frame.
+//   GLOW_FRAG   each layer's blurred light, and the haze. Small, every frame.
+//   GRIT_FRAG   the still grit that breaks up the layers' edges. Full size, once per window size.
+//   PRISM_FRAG  the portraits through all of that. Full size, every frame.
 
-  vec2 U;   // this pixel
-  vec2 N;   // the glass's slope here: which way it bends the light
-  vec2 FLOW; // the direction the glass smudges along
-
+// The value noise everything smooth is made of.
+const NOISE = /* glsl */ `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -21,6 +14,159 @@ export const PRISM_FRAG = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
   }
   float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.07 + 5.3; a *= 0.5; } return s; }
+`;
+
+// Where a layer sits: each moves its own way, a slow orbit, a turn and a breathing zoom. The
+// same for every pixel, so the corners work it out and hand it on.
+export const PRISM_VERT = /* glsl */ `
+  varying vec2 vUv;
+  flat varying vec4 vTurn[3]; // cos and sin of the turn, over the zoom
+  flat varying vec2 vPan[3];
+  uniform float uTime;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+    for (int n = 0; n < 3; n++) {
+      float i = float(n);
+      // Depth: nearer layers (higher i) move faster, like parallax.
+      float t = uTime * (0.7 + i * 0.35);
+      float a = sin(t * 0.03 + i * 2.1) * 0.35 + t * 0.004 * (i - 1.0);
+      // A slow camera push in and back out, never quite still.
+      vTurn[n] = vec4(cos(a), sin(a), 0.0, 0.0) / (2.7 + 0.2 * sin(t * 0.025 + i * 1.3)); // bigger still: the portraits fill the frame
+      // Wide slow pans, each layer on its own path across the frame.
+      vPan[n] = vec2(0.16 * sin(t * 0.021 + i * 4.0) + 0.04 * sin(t * 0.06 + i), 0.1 * cos(t * 0.017 + i * 1.7));
+    }
+  }
+`;
+const PLACE = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  flat varying vec4 vTurn[3];
+  flat varying vec2 vPan[3];
+  uniform float uTime;
+  uniform vec2 uRes;
+  vec2 place(vec2 uv, int n) {
+    vec2 p = uv - 0.5;
+    p.x *= uRes.x / uRes.y;
+    vec2 t = vTurn[n].xy;
+    return vec2(t.x * p.x + t.y * p.y, t.x * p.y - t.y * p.x) + vPan[n];
+  }
+`;
+const TAP = /* glsl */ `
+  // A layer's picture at uv, dragged by drift.
+  vec3 tap(sampler2D tex, float i, float aspect, vec2 drift, vec2 uv) {
+    vec2 m = place(uv, int(i)) + drift;
+    m.x /= aspect;
+    m += vec2(0.5, 0.47);
+    // The picture's border fades out gradually over its outer quarter, never a hard cut.
+    float edge = smoothstep(0.0, 0.28, m.x) * smoothstep(1.0, 0.72, m.x) * smoothstep(0.0, 0.28, m.y) * smoothstep(1.0, 0.72, m.y);
+    return texture2D(tex, m).rgb * edge;
+  }
+`;
+
+export const FIELD_FRAG = /* glsl */ `
+  layout(location = 0) out highp vec4 outField0; // the glass's slope, layer 0's drag
+  layout(location = 1) out highp vec4 outField1; // layers 1 and 2's drag
+  layout(location = 2) out highp vec4 outField2; // the two films' thickness, the grade's edge and blotches
+  ${PLACE}
+  uniform float uEnergy;
+  ${NOISE}
+  // The glass: a smooth, slowly churning surface, warped by turbulence and
+  // folded into a few soft prism faces. Its slope bends whatever is behind it.
+  float surface(vec2 p) {
+    float t = uTime;
+    vec2 w = vec2(fbm(p * 0.7 + vec2(t * 0.035, 0.0)), fbm(p * 0.7 + vec2(4.1, -t * 0.03)));
+    float h = fbm(p * 0.9 + w * 0.7 + t * 0.015);
+    h += 0.12 * sin(p.x * 2.2 + t * 0.25 + w.y * 3.0) + 0.1 * sin(p.y * 1.7 - t * 0.2 + w.x * 3.0);
+    // Prism faces: two soft ridges, rounded so the cuts bend light without hard lines.
+    vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
+    h += 0.22 * smoothstep(0.0, 1.0, abs(fract(q.x * 0.55 + t * 0.01) - 0.5) * 2.0);
+    h += 0.16 * smoothstep(0.0, 1.0, abs(fract(q.y * 0.45 - t * 0.008) - 0.5) * 2.0);
+    return h;
+  }
+  vec2 glass(vec2 uv) {
+    vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0) * 2.0;
+    float e = 0.02;
+    vec2 n = vec2(surface(p + vec2(e, 0.0)) - surface(p - vec2(e, 0.0)), surface(p + vec2(0.0, e)) - surface(p - vec2(0.0, e))) / (2.0 * e);
+    return n * (0.7 + uEnergy * 0.4); // gentle; the voice and pulses don't ripple it
+  }
+  // Smoky drag: the paint smears along a slowly turning direction.
+  vec2 drag(int n) {
+    float i = float(n);
+    vec2 p = place(vUv, n);
+    float ang = fbm(p * 1.6 + i * 7.0 + uTime * 0.02) * 6.2831;
+    return vec2(cos(ang), sin(ang)) * (fbm(p * 3.0 + uTime * 0.03 + i) - 0.5) * 0.06;
+  }
+  // The grade's noise (prismGrade.ts): its own, so the heat's patch keeps its shape.
+  float gradeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float gradeNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gradeHash(i), gradeHash(i + vec2(1, 0)), u.x), mix(gradeHash(i + vec2(0, 1)), gradeHash(i + vec2(1, 1)), u.x), u.y);
+  }
+  float gradeFbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * gradeNoise(p); p *= 2.03; a *= 0.5; } return v; }
+  void main() {
+    outField0 = vec4(glass(vUv), drag(0));
+    outField1 = vec4(drag(1), drag(2));
+    float t = uTime * 0.04;
+    outField2 = vec4(
+      fbm(vUv * 3.0 + vec2(uTime * 0.02, -uTime * 0.015)),
+      fbm(vUv * 2.2 + vec2(-uTime * 0.017, uTime * 0.012)),
+      gradeFbm(vUv * 3.2 + vec2(t, -t * 0.7)) * 0.55 + gradeFbm(vUv * 9.0 - t) * 0.18,
+      gradeFbm(vUv * 5.0 + vec2(-t * 1.3, t)));
+  }
+`;
+
+export const GLOW_FRAG = /* glsl */ `
+  layout(location = 0) out highp vec4 outGlow0; // layer 0's glow, and the haze
+  layout(location = 1) out highp vec4 outGlow1;
+  layout(location = 2) out highp vec4 outGlow2;
+  ${PLACE}
+  uniform sampler2D uTex0, uTex1, uTex2, tField0, tField1;
+  uniform float uAspect[3];
+  ${NOISE}
+  ${TAP}
+  // The layer blurred on a ring, so bright paint bleeds light around itself.
+  vec3 glow(sampler2D tex, float i, float aspect, vec2 drift, vec2 slope) {
+    vec3 sum = vec3(0.0);
+    // Offset and drifting, like a light leak: the glow sits a little off its paint.
+    vec2 off = vec2(sin(uTime * 0.07 + i * 2.0), cos(uTime * 0.053 + i * 1.3)) * 0.03;
+    for (int k = 0; k < 6; k++) {
+      float a = float(k) * 1.0472 + i;
+      sum += tap(tex, i, aspect, drift, vUv + off + slope * 0.015 + vec2(cos(a), sin(a)) * 0.04);
+    }
+    return sum / 6.0;
+  }
+  void main() {
+    vec4 f0 = texture2D(tField0, vUv), f1 = texture2D(tField1, vUv);
+    float haze = fbm(vUv * vec2(2.5, 3.5) + vec2(uTime * 0.01, -uTime * 0.025));
+    outGlow0 = vec4(glow(uTex0, 0.0, uAspect[0], f0.zw, f0.xy), haze);
+    outGlow1 = vec4(glow(uTex1, 1.0, uAspect[1], f1.xy, f0.xy), 1.0);
+    outGlow2 = vec4(glow(uTex2, 2.0, uAspect[2], f1.zw, f0.xy), 1.0);
+  }
+`;
+
+export const GRIT_FRAG = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform vec2 uRes;
+  ${NOISE}
+  float grit(float i) { return fbm(vUv * vec2(70.0, 55.0) + i * 13.0) * 0.6 + noise(vUv * uRes * 0.25 + i * 9.0) * 0.4; }
+  void main() { gl_FragColor = vec4(grit(0.0), grit(1.0), grit(2.0), 1.0); }
+`;
+
+export const PRISM_FRAG = /* glsl */ `
+  ${PLACE}
+  uniform sampler2D uTex0, uTex1, uTex2;
+  uniform sampler2D tField0, tField1, tField2, tGlow0, tGlow1, tGlow2, tGrit;
+  uniform vec3 uColor[3];
+  uniform float uAspect[3], uBorn[3], uFocus[3], uLeave[3];
+
+  vec2 U;   // this pixel
+  vec2 N;   // the glass's slope here: which way it bends the light
+  vec2 FLOW; // the direction the glass smudges along
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   // The thermogram's ramp (listeningkit's thermograph_orange): dark ember to white heat.
   vec3 thermal(float x) {
     x = clamp(x, 0.0, 1.0);
@@ -47,65 +193,18 @@ export const PRISM_FRAG = /* glsl */ `
     vec3 phase = 6.2831853 * 2.0 * 1.4 * d * cosT / lambda + 3.14159265; // + half-wave shift
     return 0.5 + 0.5 * cos(phase);
   }
-  vec3 spectral(float x) { x = fract(x); return clamp(vec3(abs(x * 6.0 - 3.0) - 1.0, 2.0 - abs(x * 6.0 - 2.0), 2.0 - abs(x * 6.0 - 4.0)), 0.0, 1.0); }
+  ${TAP}
 
-  // Each layer moves its own way: a slow orbit, a turn and a breathing zoom.
-  vec2 move(vec2 uv, float i, float aspect) {
-    // Depth: nearer layers (higher i) move faster, like parallax.
-    float t = uTime * (0.7 + i * 0.35);
-    vec2 p = uv - 0.5;
-    p.x *= uRes.x / uRes.y;
-    float a = sin(t * 0.03 + i * 2.1) * 0.35 + t * 0.004 * (i - 1.0);
-    p = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
-    // A slow camera push in and back out, never quite still.
-    p /= 2.7 + 0.2 * sin(t * 0.025 + i * 1.3); // bigger still: the portraits fill the frame
-    // Wide slow pans, each layer on its own path across the frame.
-    p += vec2(0.16 * sin(t * 0.021 + i * 4.0) + 0.04 * sin(t * 0.06 + i), 0.1 * cos(t * 0.017 + i * 1.7));
-    // Smoky drag: the paint smears along a slowly turning direction.
-    float ang = fbm(p * 1.6 + i * 7.0 + uTime * 0.02) * 6.2831;
-    vec2 dir = vec2(cos(ang), sin(ang));
-    p += dir * (fbm(p * 3.0 + uTime * 0.03 + i) - 0.5) * 0.06;
-    p.x /= aspect;
-    return p + vec2(0.5, 0.47);
-  }
-  vec3 tap(sampler2D tex, float i, float aspect, vec2 uv) {
-    vec2 m = move(uv, i, aspect);
-    // The picture's border fades out gradually over its outer quarter, never a hard cut.
-    float edge = smoothstep(0.0, 0.28, m.x) * smoothstep(1.0, 0.72, m.x) * smoothstep(0.0, 0.28, m.y) * smoothstep(1.0, 0.72, m.y);
-    return texture2D(tex, m).rgb * edge;
-  }
-
-  // The glass: a smooth, slowly churning surface, warped by turbulence and
-  // folded into a few soft prism faces. Its slope bends whatever is behind it.
-  float surface(vec2 p) {
-    float t = uTime;
-    vec2 w = vec2(fbm(p * 0.7 + vec2(t * 0.035, 0.0)), fbm(p * 0.7 + vec2(4.1, -t * 0.03)));
-    float h = fbm(p * 0.9 + w * 0.7 + t * 0.015);
-    h += 0.12 * sin(p.x * 2.2 + t * 0.25 + w.y * 3.0) + 0.1 * sin(p.y * 1.7 - t * 0.2 + w.x * 3.0);
-    // Prism faces: two soft ridges, rounded so the cuts bend light without hard lines.
-    vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
-    h += 0.22 * smoothstep(0.0, 1.0, abs(fract(q.x * 0.55 + t * 0.01) - 0.5) * 2.0);
-    h += 0.16 * smoothstep(0.0, 1.0, abs(fract(q.y * 0.45 - t * 0.008) - 0.5) * 2.0);
-    return h;
-  }
-  void glass(vec2 uv) {
-    vec2 p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0) * 2.0;
-    float e = 0.02;
-    N = vec2(surface(p + vec2(e, 0.0)) - surface(p - vec2(e, 0.0)), surface(p + vec2(0.0, e)) - surface(p - vec2(0.0, e))) / (2.0 * e);
-    N *= 0.7 + uEnergy * 0.4; // gentle; the voice and pulses don't ripple it
-    FLOW = normalize(vec2(-N.y, N.x) + 1e-4);
-  }
-
-  // One layer: seen through the glass, its glow, and how much of it shows.
-  vec4 layer(sampler2D tex, float i, float aspect, float born, float focus, float leave, out float lumOut, out vec3 glowOut, out float sprayOut) {
+  // One layer: seen through the glass, and how much of it shows.
+  vec4 layer(sampler2D tex, float i, float aspect, vec2 drift, float born, float focus, float leave, out float lumOut, float grit) {
     // Prism refraction: each colour bends a little further than the last, so edges
     // fringe into soft spectra. Then a smudge along the glass's flow.
     // Only the edges refract: find where this painting's brightness changes, and
     // bend the glass there. The middle of each shape stays clear enough to read.
     vec2 m = vec2(1.5) / uRes;
-    float lc = dot(tap(tex, i, aspect, U), vec3(0.333));
-    float edgeAmt = abs(dot(tap(tex, i, aspect, U + vec2(m.x * 3.0, 0.0)), vec3(0.333)) - lc)
-                  + abs(dot(tap(tex, i, aspect, U + vec2(0.0, m.y * 3.0)), vec3(0.333)) - lc);
+    float lc = dot(tap(tex, i, aspect, drift, U), vec3(0.333));
+    float edgeAmt = abs(dot(tap(tex, i, aspect, drift, U + vec2(m.x * 3.0, 0.0)), vec3(0.333)) - lc)
+                  + abs(dot(tap(tex, i, aspect, drift, U + vec2(0.0, m.y * 3.0)), vec3(0.333)) - lc);
     // Only where the picture is lit: the ripple and the colour split ride the bright paint
     // and fade to nothing in its dark, so black never fringes with colour.
     float lit = smoothstep(0.06, 0.4, lc * 1.8);
@@ -122,25 +221,14 @@ export const PRISM_FRAG = /* glsl */ `
       float w = (float(k) + 0.5) / 8.0;
       vec3 wc = wavelength(w);
       vec2 at = U + bend + spread * (w - 0.5) * 2.0 + FLOW * (w - 0.5) * 0.006 * atEdge;
-      img += tap(tex, i, aspect, at) * wc;
+      img += tap(tex, i, aspect, drift, at) * wc;
       wsum += wc;
     }
     img /= max(wsum, vec3(0.001));
     float lum = clamp(dot(img, vec3(0.299, 0.587, 0.114)) * 1.8, 0.0, 1.0);
     lumOut = lum;
 
-    // Glow: the layer blurred on a ring, so bright paint bleeds light around itself.
-    vec3 glow = vec3(0.0);
-    for (int k = 0; k < 6; k++) {
-      float a = float(k) * 1.0472 + i;
-      // Offset and drifting, like a light leak: the glow sits a little off its paint.
-      vec2 off = vec2(sin(uTime * 0.07 + i * 2.0), cos(uTime * 0.053 + i * 1.3)) * 0.03;
-      glow += tap(tex, i, aspect, U + off + N * 0.015 + vec2(cos(a), sin(a)) * 0.04);
-    }
-    glowOut = glow / 6.0;
-
     // The key: brightness against a level that rises and falls, broken by grit.
-    float grit = fbm(U * vec2(70.0, 55.0) + i * 13.0) * 0.6 + noise(U * uRes * 0.25 + i * 9.0) * 0.4;
     float breathe = 0.5 + 0.5 * sin(uTime * (0.05 + i * 0.017) + i * 2.4);
     float arrive = smoothstep(0.0, 4.0, uTime - born);
     // The layers stay on screen and only swell gently; they don't blink away.
@@ -148,7 +236,6 @@ export const PRISM_FRAG = /* glsl */ `
     // shows, over a wide, soft ramp, so the cut-out fades out gradually, never a hard edge.
     float thresh = mix(0.9, mix(0.1, 0.0, breathe), arrive) - focus * 0.12;
     float key = smoothstep(thresh - 0.1, thresh + 0.55, lum + (grit - 0.5) * 0.12);
-    sprayOut = 0.0; // no speckled edges
 
     // The photo's own colours, richer: saturation well up, brighter, a gentle contrast
     // curve, and only a breath of warmth, so each portrait keeps the colours it has.
@@ -164,13 +251,18 @@ export const PRISM_FRAG = /* glsl */ `
 
   void main() {
     U = vUv;
-    glass(U);
+    vec4 f0 = texture2D(tField0, U), f1 = texture2D(tField1, U);
+    vec2 smoke = texture2D(tField2, U).xy; // the two films' thickness
+    N = f0.xy;
+    FLOW = normalize(vec2(-N.y, N.x) + 1e-4);
+    vec4 g0h = texture2D(tGlow0, U);
+    vec3 g0 = g0h.rgb, g1 = texture2D(tGlow1, U).rgb, g2 = texture2D(tGlow2, U).rgb;
+    vec3 grit = texture2D(tGrit, U).rgb;
 
-    float l0, l1, l2, s0, s1, s2;
-    vec3 g0, g1, g2;
-    vec4 a = layer(uTex0, 0.0, uAspect[0], uBorn[0], uFocus[0], uLeave[0], l0, g0, s0);
-    vec4 b = layer(uTex1, 1.0, uAspect[1], uBorn[1], uFocus[1], uLeave[1], l1, g1, s1);
-    vec4 c = layer(uTex2, 2.0, uAspect[2], uBorn[2], uFocus[2], uLeave[2], l2, g2, s2);
+    float l0, l1, l2;
+    vec4 a = layer(uTex0, 0.0, uAspect[0], f0.zw, uBorn[0], uFocus[0], uLeave[0], l0, grit.r);
+    vec4 b = layer(uTex1, 1.0, uAspect[1], f1.xy, uBorn[1], uFocus[1], uLeave[1], l1, grit.g);
+    vec4 c = layer(uTex2, 2.0, uAspect[2], f1.zw, uBorn[2], uFocus[2], uLeave[2], l2, grit.b);
 
     // Screen the keyed layers over a faint underlay of the pictures themselves (their
     // darker parts too, dimmed), so there's no black void between them.
@@ -194,7 +286,7 @@ export const PRISM_FRAG = /* glsl */ `
       col = mix(col, burn, smoothstep(0.0, 0.6, overlap) * 0.75);
       // The sheen: thin-film colours from the overlap's lightness, the glass's slope and time.
       // Film thickness drifts across the overlap; the angle follows the glass's slope.
-      float thick = 260.0 + 520.0 * fbm(U * 3.0 + vec2(uTime * 0.02, -uTime * 0.015)) + 180.0 * dot(col, vec3(0.333));
+      float thick = 260.0 + 520.0 * smoke.x + 180.0 * dot(col, vec3(0.333));
       float cosT = clamp(1.0 - length(N) * 0.18, 0.35, 1.0);
       vec3 sheen = thinFilm(thick, cosT);
       col = 1.0 - (1.0 - col) * (1.0 - sheen * smoothstep(0.05, 0.7, overlap) * (0.3 + 0.6 * dot(col, vec3(0.333))));
@@ -222,7 +314,7 @@ export const PRISM_FRAG = /* glsl */ `
     // (No shimmer, specks or caustics laid over them: the pictures as they are.)
 
     // Smoke: soft drifting haze lit by the paintings.
-    float haze = fbm(U * vec2(2.5, 3.5) + vec2(uTime * 0.01, -uTime * 0.025));
+    float haze = g0h.a;
     col += vec3(0.55, 0.45, 0.38) * haze * haze * 0.06;
     col = col * 1.35; // lifted, but the blacks stay black: the glow comes out of the dark
     // The prominent colours (strong and lit) lean into the thermogram's heat palette.
@@ -238,7 +330,7 @@ export const PRISM_FRAG = /* glsl */ `
     col = col / (1.0 + max(col - 0.85, 0.0) * 1.2);
     // Iridescence in the highlights too: thin-film colour where the paint is brightest.
     float Lh = dot(col, vec3(0.299, 0.587, 0.114));
-    float thickH = 300.0 + 600.0 * fbm(U * 2.2 + vec2(-uTime * 0.017, uTime * 0.012)) + 200.0 * Lh;
+    float thickH = 300.0 + 600.0 * smoke.y + 200.0 * Lh;
     vec3 film = thinFilm(thickH, clamp(1.0 - length(N) * 0.18, 0.35, 1.0));
     col = 1.0 - (1.0 - col) * (1.0 - film * smoothstep(0.4, 0.9, Lh) * 0.35);
 

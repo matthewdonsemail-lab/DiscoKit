@@ -16,7 +16,7 @@
 // bash.ts, treg.ts and mcp.ts (the tools themselves), describe.ts (a call in plain words).
 import { createScope } from './scope.ts';
 import { createFileTools } from './files.ts';
-import { createBashTool } from './bash.ts';
+import { createBashTool, refusal } from './bash.ts';
 import { web_search, web_read, treg_search, treg_get, treg_call } from './treg.ts';
 import { createMcp } from './mcp.ts';
 import type { LifeTools, ToolResult, ToolRunners } from './types.ts';
@@ -25,6 +25,11 @@ export type * from './types.ts';
 export { TOOLS } from './definitions.ts';
 export { describeCall } from './describe.ts';
 export { mcpServers, createMcp } from './mcp.ts';
+
+// Whether a call only reads, so it can run beside others.
+const READS = new Set(['read', 'web_search', 'web_read', 'treg_search', 'treg_get', 'mcp_list', 'mcp_describe']);
+export const onlyReads = (name: string, args: Record<string, unknown>): boolean =>
+  READS.has(name) || (name === 'bash' && refusal(String(args.command ?? '')) === null);
 
 export function createTools(repo: string): LifeTools {
   const scope = createScope(repo);

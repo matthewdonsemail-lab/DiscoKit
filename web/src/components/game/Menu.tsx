@@ -15,7 +15,8 @@ const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd
 
 const PANELS: [Exclude<Panel, null>, string, string][] = [
   ['cabinet', 'Thought Cabinet', 'Your thoughts (T)'],
-  ['character', 'Character', 'Your skill levels, from your messages (C)'],
+  ['character', 'Character', 'Your character sheet (C)'],
+  ['journal', 'Journal', 'Your tasks, white checks and case notes (J)'],
   ['settings', 'Settings', 'Sound, and the thread you are in'],
 ];
 

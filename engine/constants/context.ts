@@ -1,10 +1,11 @@
-// How much goes to SubQ: the life context, the reply, and when a thread is compacted.
+// How much goes to SubQ: the life context, and the reply. (When a thread is compacted: prompt/compact.ts.)
 
-// Tokens of your conversations in the fixed prefix.
-export const LIFE_TOKENS = Number(process.env.LIFE_CONTEXT_TOKENS ?? 300_000);
-// SubQ Savant's window is 4M tokens; past about 2M it gets less accurate, so the thread
-// is compacted there: its older turns folded into a summary, the newest kept word for word.
-export const WINDOW = 4_000_000;
+// LIFE_PROMPT=full sends every line all 24 skills speak, and far more of your conversations,
+// every turn (some 750,000 tokens). SubQ took over a minute to start answering that, so by
+// default only those speaking bring their lines. Measured in research/engine/turn_time.md.
+export const FULL_PROMPT = process.env.LIFE_PROMPT === 'full';
+// Tokens of your conversations in the fixed prefix. (The thinking pass searches the rest.)
+export const LIFE_TOKENS = Number(process.env.LIFE_CONTEXT_TOKENS ?? (FULL_PROMPT ? 300_000 : 40_000));
+// Tokens of the game's scenes a turn may bring.
+export const SCENE_TOKENS = FULL_PROMPT ? Infinity : 30_000;
 export const REPLY_TOKENS = Number(process.env.LIFE_REPLY_TOKENS ?? 16000); // reasoning + the reply itself
-export const COMPACT_AT = Number(process.env.LIFE_COMPACT_AT ?? 2_000_000);
-export const KEEP_TURNS = 40; // turns kept word for word after a compaction

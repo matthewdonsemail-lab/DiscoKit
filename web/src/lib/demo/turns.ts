@@ -19,6 +19,7 @@ WHAT'S TRUE:
 - Issue #4 has sat in drafts for 9 weeks; 41 people are still subscribed.
 THE ANSWER: Confidence isn't the problem. Sending is.
 WHAT WOULD HELP: Send issue #4 tonight, before he can redraft it.
+THE TASK: Send issue #4 tonight
 THE SPEAKERS:
 - Logic: he sounded this sure before issue #3, too.
 - Inland Empire: the 41 inboxes are waiting, not judging.
@@ -43,6 +44,7 @@ WHAT'S TRUE:
 - 41 people opted in to his; none have unsubscribed since July.
 THE ANSWER: Being seen trying is the whole job.
 WHAT WOULD HELP: Write two lines to the 41 about why it's late, and send it with the issue.
+THE TASK: Write two lines to the 41
 THE SPEAKERS:
 - Encyclopedia: the oldest newsletters were afraid too.
 - Electrochemistry (FAILED): buy a new domain, start something shinier.
@@ -67,6 +69,7 @@ WHAT'S TRUE:
 - The deadline he set himself was Friday.
 THE ANSWER: He already decided; he's waiting for someone to agree.
 WHAT WOULD HELP: Keep Friday. Tell one person he's sending it.
+THE TASK: Tell one person about Friday
 THE SPEAKERS:
 - Shivers: the city at night, everyone else's lights on.
 - Authority: he set the deadline; respect it.

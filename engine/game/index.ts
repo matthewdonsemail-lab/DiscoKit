@@ -20,16 +20,18 @@ import { createMeaning } from './meaning.ts';
 import { rank, rankThoughts } from './ranking.ts';
 import { contextNow } from './history.ts';
 import { voicedThought, thoughtRefs } from './thoughtVoice.ts';
+import { skillInfo } from './skillInfo.ts';
 import { runTurn, type TurnDeps } from './turn/index.ts';
-import { currentThread, closeThreads, listThreads, newThread, openThread } from './store/index.ts';
-import { computeStats } from '../stats/index.ts';
+import { currentThread, closeThreads, listThreads, markTask, newThread, openThread, readJournal } from './store/index.ts';
+import { computeStats, skillAround } from '../stats/index.ts';
 import { discoveredIn } from '../thoughts/discovered.ts';
 import { setSubqRepo } from '../subq/index.ts';
 import { hasLocalDb, setLogRepo } from '../logAccess/index.ts';
 import { ATTR_CLASS } from '../constants/checks.ts';
 import { LOG_DB } from '../constants/owner.ts';
 import { REPO_FILES } from '../constants/files.ts';
-import type { Emit, Thread, TurnRequest } from '../types/index.ts';
+import { heardSteps } from './turn/clock.ts';
+import type { Emit, Thread, TimingStep, TurnRequest } from '../types/index.ts';
 
 export type { GameOptions } from './context.ts';
 export type { CabinetView } from './cabinet.ts';
@@ -45,7 +47,15 @@ export function createLifeGame(opts: GameOptions) {
   const cabinet = createCabinet(ctx, me);
   const deps: TurnDeps = { ctx, me, cabinet, meaning: createMeaning(ctx) };
   const current = (): Thread => currentThread(ctx.init().db, cabinet.list());
-  const turn = (req: TurnRequest, emit: Emit | null = null) => runTurn(deps, req, emit);
+  // The voice model stops after a few idle minutes: while a turn is being written, it's kept.
+  const turn = async (req: TurnRequest, emit: Emit | null = null) => {
+    const awake = emit ? setInterval(() => ctx.voice.prepare(), 30_000) : undefined;
+    try {
+      return await runTurn(deps, req, emit);
+    } finally {
+      clearInterval(awake);
+    }
+  };
 
   // A thread opens once: a second ask while its opening is being written (a reload, or the
   // page asking twice) doesn't write and pay for another.
@@ -140,15 +150,39 @@ export function createLifeGame(opts: GameOptions) {
     stats({ fresh = false }: { fresh?: boolean } = {}) {
       const state = ctx.init();
       if (fresh && hasLocalDb()) state.stats = computeStats(LOG_DB, state.skills, ctx.file(REPO_FILES.stats));
-      return state.stats ? { ...state.stats, progress: me.progress(), character: me.character()?.levels ?? null, levels: Object.fromEntries(state.skills.map((s) => [s.id, me.levelOf(s.id)])), cabinet: cabinet.list() } : null;
+      return state.stats ? { ...state.stats, progress: me.progress(), sheet: me.sheet(), levels: Object.fromEntries(state.skills.map((s) => [s.id, me.levelOf(s.id)])), condition: me.condition(), cabinet: cabinet.list() } : null;
     },
-    // Your levels as set on the character page: only the 24 skills, whole levels 1..20.
-    saveCharacter(levels: Record<string, number> = {}) {
-      return { ok: true, levels: me.saveLevels(levels), progress: me.progress() };
+    // The character sheet: who you start as (once), points put into skills, a cabinet slot.
+    saveCharacter(body: { begin?: { attributes: Record<string, number>; signature: string }; learn?: Record<string, number>; slot?: boolean } = {}) {
+      const error = body.begin ? me.begin(body.begin.attributes, body.begin.signature) : body.learn ? me.learn(body.learn) : body.slot ? me.buySlot() : 'Nothing to save';
+      return { ok: !error, ...(error ? { error } : {}), progress: me.progress() };
+    },
+    // One skill's panel: what it does, where its level comes from, how it's done.
+    skill: (id: string) => skillInfo(ctx, me, id),
+    // What your messages say around its subject, or null without a log to read.
+    around(id: string) {
+      const s = ctx.init().skills.find((x) => x.id === id);
+      return s && hasLocalDb() ? skillAround(LOG_DB, id, s.name) : null;
     },
     // A spoken line's mp3 on disk, or null.
     voiceFile: (name: string) => ctx.voice.fileOf(name),
     progress: () => me.progress(),
+    // What the page measured of the last turn (how long he waited, what he heard), kept with it.
+    heard(raw: unknown) {
+      const { db } = ctx.init();
+      const steps = heardSteps(raw);
+      const last = db.prepare("select id, timing from turns where threadId = ? and who = 'You' order by seq desc, id desc limit 1").get(current().id) as { id: number; timing: string | null } | undefined;
+      if (!steps.length || !last?.timing) return;
+      const t = JSON.parse(last.timing) as { total: number; steps: TimingStep[] };
+      db.prepare('update turns set timing = ? where id = ?').run(JSON.stringify({ ...t, steps: [...t.steps.filter((s) => !s.page), ...steps] }), last.id);
+      console.log(`[life] heard: ${steps.map((s) => `${s.label} ${(s.ms / 1000).toFixed(1)}s`).join('; ')}`);
+    },
+    // The journal: tasks, white checks and what's established; and marking a task done.
+    journal: () => readJournal(ctx.init().db, current().id),
+    markTask(key: string, done: boolean) {
+      markTask(ctx.init().db, key, done);
+      return readJournal(ctx.init().db, current().id);
+    },
     // The Thought Cabinet screen, and researching and forgetting thoughts.
     cabinetView: () => cabinet.view(),
     researchThought: (id: string) => cabinet.research(id),

@@ -9,7 +9,7 @@ import { FX_VERSION } from './constants.ts';
 import { builtInFor, lineUrl, messageOf } from './helpers.ts';
 import type { Mastering } from './mastering.ts';
 import type { PocketClone } from './pocketClone.ts';
-import type { PocketServer } from './pocketServer.ts';
+import type { ModelServer } from '../modelServer/index.ts';
 import { createSerialQueue } from './queue.ts';
 import type { LineTimes, VoiceLog, VoicePaths, VoiceRef } from './types.ts';
 
@@ -18,7 +18,7 @@ export type Pocket = {
   timesOf(url: string): LineTimes | null;
 };
 
-export function createPocket(url: string, paths: VoicePaths, server: PocketServer, clone: PocketClone, mastering: Mastering, log: VoiceLog): Pocket {
+export function createPocket(paths: VoicePaths, server: ModelServer, clone: PocketClone, mastering: Mastering, log: VoiceLog): Pocket {
   const { linesDir } = paths;
   // One line at a time, in the order they were asked for (all at once, they'd slow each other down).
   const inOrder = createSerialQueue();
@@ -37,19 +37,18 @@ export function createPocket(url: string, paths: VoicePaths, server: PocketServe
     if (cloned) form.set('voice_wav', new Blob([readFileSync(cloned)]), 'voice.safetensors');
     else form.set('voice_url', voice);
     return inOrder(async () => {
+      const turnCame = Date.now();
+      await server.up(); // asleep or still loading: timed on its own
       const began = Date.now();
-      await server.up();
-      const res = await fetch(`${url}/tts`, { method: 'POST', body: form }).catch((e: unknown) => {
-        throw new Error(`Pocket TTS isn't running at ${url} (${messageOf(e)})`);
-      });
-      if (!res.ok) throw new Error(`Pocket TTS ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const res = await server.send('/tts', { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`Pocket TTS ${res.status}: ${res.body.toString().slice(0, 200)}`);
       const wav = resolve(linesDir, `${file}.wav`);
-      writeFileSync(wav, Buffer.from(await res.arrayBuffer()));
+      writeFileSync(wav, res.body);
       const spoken = Date.now();
       await mastering.master(wav, out, thought);
       try { unlinkSync(wav); } catch {}
       const lineAt = lineUrl(file);
-      times.set(lineAt, { waited: began - asked, speak: spoken - began, convert: Date.now() - spoken });
+      times.set(lineAt, { waited: turnCame - asked, load: began - turnCame, speak: spoken - began, convert: Date.now() - spoken });
       return lineAt;
     });
   }

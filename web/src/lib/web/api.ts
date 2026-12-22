@@ -5,15 +5,20 @@
 // Cloudflare's Functions (functions/api/...) only do the sign-in and relay to log and SubQ.
 import type { LedgerEntry } from '../../../../engine/prompt/ledger.ts';
 import type { Settled } from '../../../../engine/prompt/settled.ts';
+import { ALL_SLOTS, begin, buySlot, learn, levelOn, progressOf, slotsOf, type Sheet } from '../../../../engine/game/sheet.ts';
+import { contextInfo } from '../../../../engine/prompt/compact.ts';
+import { journalOf, taskOf } from '../../../../engine/game/journal.ts';
+import { conditionAfter, skillRecord } from '../../../../engine/game/outcomes.ts';
+import type { Attribute, Check, SkillCards, Turn as GameTurn } from '../../../../engine/types/index.ts';
 import { demoAnswer } from '../demo/api';
 
 type Turn = Record<string, unknown> & { who: string; text: string };
 type Option = { text: string; skill?: string; id?: string; cls?: string };
-type ThreadRec = { id: number; startedAt: string; turns: Turn[]; options: Option[]; ledger?: LedgerEntry[]; settled?: Settled };
+type ThreadRec = { id: number; startedAt: string; turns: Turn[]; options: Option[]; ledger?: LedgerEntry[]; settled?: Settled; summary?: string | null; summaryUpTo?: number };
 type CabinetRow = { thoughtId: string; state: string; gainedAt: string; turnsLeft: number; doneAt: string | null };
 type Player = { name?: string; handles?: string[]; aliases?: string[] };
 
-const K = { threads: 'dkWebThreads', cabinet: 'dkWebCabinet', levels: 'dkWebLevels', weights: 'dkWebWeights', player: 'dkWebPlayer', key: 'dkWebSubqKey' };
+const K = { threads: 'dkWebThreads', cabinet: 'dkWebCabinet', levels: 'dkWebLevels', weights: 'dkWebWeights', tasks: 'dkWebTasksDone', player: 'dkWebPlayer', key: 'dkWebSubqKey' };
 const load = <T,>(k: string, fallback: T): T => { try { return (JSON.parse(localStorage.getItem(k) ?? 'null') as T) ?? fallback; } catch { return fallback; } };
 const save = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -42,12 +47,29 @@ let thoughtsP: Promise<Thought[]> | null = null;
 const skills = (f: typeof fetch) => (skillsP ??= f('/assets/skills/index.json').then((r) => r.json() as Promise<Skill[]>));
 const thoughts = (f: typeof fetch) => (thoughtsP ??= f('/assets/data/thoughts.json').then((r) => r.json() as Promise<Thought[]>));
 const CLS: Record<string, string> = { Intellect: 'int', Psyche: 'psy', Physique: 'fys', Motorics: 'mot' };
-const levels = () => load<Record<string, number>>(K.levels, {});
+// The player's sheet (engine/game/sheet.ts), saved under the key that used to hold levels. With
+// no messages read up front there's nothing to suggest: three of each until they set it.
+const blank = (): Sheet => ({ begun: false, attributes: { Intellect: 3, Psyche: 3, Physique: 3, Motorics: 3 }, signature: 'logic', learned: {}, slots: 0, forgotten: 0 });
+const sheet = (): Sheet => { const s = load<Partial<Sheet>>(K.levels, {}); return s.attributes ? (s as Sheet) : blank(); };
+const levelsOf = (list: Skill[]): Record<string, number> => { const s = sheet(); return Object.fromEntries(list.map((k) => [k.id, levelOn(s, placed(k))])); };
+const placed = (s: Skill) => s as { id: string; attribute: Attribute };
+// Every line in every thread; every check rolled, oldest first; and what they leave of you.
+const allTurns = () => threads().list.flatMap((th) => th.turns) as unknown as GameTurn[];
+const rolls = () => allTurns().flatMap((t) => (t.who === 'You' && t.check && typeof t.check === 'object' ? [t.check as Check] : []));
+const condition = (lv: Record<string, number>) => conditionAfter(rolls(), lv.endurance ?? 3, lv.volition ?? 3);
+let cardsP: Promise<SkillCards> | null = null;
+async function skillInfo(id: string, f: typeof fetch) {
+  const card = (await (cardsP ??= f('/assets/data/skillCards.json').then((r) => r.json() as Promise<SkillCards>).catch(() => ({}) as SkillCards)))[id];
+  const level = levelsOf(await skills(f))[id] ?? 3;
+  return { id, ability: card?.ability ?? '', triggers: (card?.triggers ?? []).slice(0, 3), flaw: card?.flaw ?? '', level: { level, thoughts: [] }, evidence: [], record: skillRecord(allTurns(), id) };
+}
 const progressNow = () => {
   const said = threads().list.reduce((n, th) => n + th.turns.filter((t) => t.who === 'You').length, 0);
   const held = load<CabinetRow[]>(K.cabinet, []).filter((r) => r.state === 'internalized').length;
-  const xp = said * 10 + held * 30;
-  return { xp, into: xp % 100, next: 100, earned: Math.floor(xp / 100), spent: 0, available: Math.floor(xp / 100) };
+  // As the game counts it (engine/game/character.ts): checks you pass, and the skills' own.
+  const passed = rolls().filter((c) => c.success).length;
+  const passive = allTurns().filter((t) => t.who !== 'You' && t.who !== 'Thought' && typeof t.check === 'string' && t.check.endsWith(': Success')).length;
+  return progressOf(sheet(), { said, passed, thought: held, passive });
 };
 const cabinetList = async (f: typeof fetch) => {
   const all = await thoughts(f);
@@ -56,29 +78,32 @@ const cabinetList = async (f: typeof fetch) => {
 
 async function stats(f: typeof fetch) {
   const list = await skills(f);
-  const lv = levels();
-  const byAttr: Record<string, number[]> = {};
-  for (const s of list) (byAttr[s.attribute] ??= []).push(lv[s.id] ?? 3);
+  const lv = levelsOf(list);
+  const mine = sheet();
   return {
     at: now(), messages: 0,
-    skills: Object.fromEntries(list.map((s) => [s.id, { name: s.name, attribute: s.attribute, level: lv[s.id] ?? 3, z: 0, share: 0, lift: 1, evidence: [] }])),
-    attributes: Object.fromEntries(Object.entries(byAttr).map(([a, l]) => [a, Math.round(l.reduce((x, y) => x + y, 0) / l.length)])),
-    progress: progressNow(), character: Object.keys(lv).length ? lv : null, levels: Object.fromEntries(list.map((s) => [s.id, lv[s.id] ?? 3])), cabinet: await cabinetList(f),
+    skills: Object.fromEntries(list.map((s) => [s.id, { name: s.name, attribute: s.attribute, level: lv[s.id] ?? 3, z: 0, share: 0, evidence: [] }])),
+    attributes: mine.attributes,
+    sheet: { ...mine, bonus: {} },
+    progress: progressNow(), condition: condition(lv), levels: lv, cabinet: await cabinetList(f),
   };
 }
 
 async function cabinetView(f: typeof fetch) {
   const s = await stats(f);
-  const rows = new Map(load<CabinetRow[]>(K.cabinet, []).map((r) => [r.thoughtId, r]));
-  const lv = levels();
+  const rows = load<CabinetRow[]>(K.cabinet, []);
+  const all = await thoughts(f);
   return {
     attributes: s.attributes,
-    health: { now: lv.endurance ?? 3, max: lv.endurance ?? 3 },
-    morale: { now: lv.volition ?? 3, max: lv.volition ?? 3 },
+    ...s.condition,
+    slots: { used: rows.filter((r) => r.state !== 'gained').length, open: slotsOf(sheet()), all: ALL_SLOTS },
     bonuses: [], progress: s.progress,
-    thoughts: (await thoughts(f)).map((t) => {
-      const r = rows.get(t.id);
-      return { id: t.id, name: t.name, problem: t.problem, solution: t.solution, effects: t.effects, state: r?.state ?? null, gainedAt: r?.gainedAt ?? null, turnsLeft: r?.turnsLeft ?? null, percent: r ? (r.state === 'internalized' ? 100 : Math.round(((4 - r.turnsLeft) / 4) * 100)) : 0, lines: (t.lines ?? []).length, discovered: true, pairs: 0, strength: 0, situations: [], evidence: [] };
+    total: all.length,
+    thoughts: rows.flatMap((r) => {
+      const t = all.find((x) => x.id === r.thoughtId);
+      if (!t) return [];
+      const held = r.state === 'internalized';
+      return [{ id: t.id, name: t.name, problem: t.problem, solution: held ? t.solution : undefined, effects: held ? t.effects : t.effects.filter((e) => e.when === 'research'), state: r.state, gainedAt: r.gainedAt, turnsLeft: r.turnsLeft, percent: held ? 100 : r.state === 'gained' ? 0 : Math.round(((4 - r.turnsLeft) / 4) * 100), lines: (t.lines ?? []).length, pairs: 0, strength: 0, situations: [], evidence: [] }];
     }),
   };
 }
@@ -114,7 +139,8 @@ export function webSaveSetup(key: string, name: string) {
 }
 
 // ---- a turn, played here ----
-function turnStream(body: { say?: string; option?: Option; opening?: boolean }): Response {
+const folding = new Set<number>();
+function turnStream(body: { say?: string; option?: Option; opening?: boolean }, f: typeof fetch): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(c) {
@@ -122,13 +148,14 @@ function turnStream(body: { say?: string; option?: Option; opening?: boolean }):
       try {
         // The engine carries the player's name in its prompts: set it before it loads.
         (globalThis as { __discokitPlayer?: Player }).__discokitPlayer = load<Player>(K.player, {});
-        const { runWebTurn } = await import('./engine');
+        const { runWebTurn, foldThread } = await import('./engine');
         const th = current();
+        const before = progressNow();
         const cab = load<CabinetRow[]>(K.cabinet, []);
         // The cabinet ticks over: each internalizing thought is a turn closer.
         const done: string[] = [];
         if (!body.opening) for (const r of cab) if (r.state === 'internalizing' && --r.turnsLeft <= 0) { r.state = 'internalized'; r.turnsLeft = 0; r.doneAt = now(); done.push(r.thoughtId); }
-        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, levels: levels(), weights: load<{ skills?: Record<string, number> }>(K.weights, {}).skills ?? {}, cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '', ledger: th.ledger ?? [], settled: th.settled ?? null }, send);
+        const out = await runWebTurn({ say: body.say, opening: body.opening, option: (body.option ?? null) as never, thread: th.turns as never, summary: th.summary, summaryUpTo: th.summaryUpTo, levels: levelsOf(await skills(f)), rolls: rolls(), weights: load<{ skills?: Record<string, number> }>(K.weights, {}).skills ?? {}, cabinet: cab, subqKey: localStorage.getItem(K.key) ?? '', offered: th.options as never, ledger: th.ledger ?? [], settled: th.settled ?? null }, send);
         const all = await thoughts(fetch);
         updateCurrent((t) => {
           if (out.you) t.turns.push(out.you as unknown as Turn);
@@ -137,13 +164,26 @@ function turnStream(body: { say?: string; option?: Option; opening?: boolean }):
           t.ledger = out.ledger;
           t.settled = out.settled;
           for (const id of done) { const x = all.find((y) => y.id === id); if (x) { t.turns.push({ who: 'Thought', id: `thought:${id}`, cls: 'thought', check: 'Internalized', text: `${x.name} — ${x.solution ?? ''}` }); send({ type: 'thought', stage: 'internalized', thought: { id, name: x.name, text: x.solution, effects: x.effects.filter((e) => e.when === 'completion').map((e) => e.bonus) } }); } }
-          if (out.thought && cab.length < 12 && !cab.some((r) => r.thoughtId === out.thought!.id)) {
-            cab.push({ thoughtId: out.thought.id, state: 'internalizing', gainedAt: now(), turnsLeft: 4, doneAt: null });
+          if (out.thought && !cab.some((r) => r.thoughtId === out.thought!.id)) {
+            cab.push({ thoughtId: out.thought.id, state: 'gained', gainedAt: now(), turnsLeft: 4, doneAt: null });
             t.turns.push({ who: 'Thought', id: `thought:${out.thought.id}`, cls: 'thought', check: 'Gained', text: `${out.thought.name} — ${out.thought.problem}` });
-            send({ type: 'thought', stage: 'gained', thought: { id: out.thought.id, name: out.thought.name, text: out.thought.problem, effects: out.thought.effects.filter((e) => e.when === 'research').map((e) => e.bonus) } });
+            send({ type: 'thought', stage: 'gained', thought: { id: out.thought.id, name: out.thought.name, text: out.thought.problem, effects: [] } });
           }
         });
         save(K.cabinet, cab);
+        // The older lines are folded away while you read; if that fails, the next turn tries again.
+        const played = threads().list.find((x) => x.id === th.id);
+        if (played && !folding.has(th.id)) {
+          folding.add(th.id);
+          foldThread(localStorage.getItem(K.key) ?? '', played.turns as never, played.summary ?? null, played.summaryUpTo ?? -1)
+            .then((r) => { if (!r) return; const t = threads(); const x = t.list.find((y) => y.id === th.id); if (x) { Object.assign(x, r); save(K.threads, t); } })
+            .catch((e) => console.error('[life] compaction failed:', e))
+            .finally(() => folding.delete(th.id));
+        }
+        const task = taskOf((out.you as unknown as GameTurn | null)?.plan);
+        if (task) send({ type: 'task', title: task.title });
+        const after = progressNow();
+        if (after.xp > before.xp) send({ type: 'gain', gain: { xp: after.xp - before.xp, up: after.earned - before.earned } });
       } catch (e) {
         send({ type: 'error', error: (e as Error).message });
       }
@@ -164,23 +204,37 @@ async function isSignedIn(real: typeof fetch): Promise<boolean> {
 // Straight to Cloudflare's Functions: the sign-in and the relays.
 const RELAYS = ['/api/log/status', '/api/log/signout', '/api/log/call', '/api/subq'];
 
-async function answer(route: string, method: string, body: string | null, f: typeof fetch): Promise<Response> {
+async function answer(route: string, method: string, body: string | null, f: typeof fetch, search = ''): Promise<Response> {
   const parsed = body ? (JSON.parse(body) as Record<string, unknown>) : {};
   if (route === '/api/session') { const th = current(); return json({ id: th.id, startedAt: th.startedAt, turns: th.turns, options: th.options, cabinet: await cabinetList(f), summary: null, summaryUpTo: -1 }); }
-  if (route === '/api/turn') return method === 'POST' ? turnStream(parsed) : json(null);
+  if (route === '/api/turn') return method === 'POST' ? turnStream(parsed, f) : json(null);
+  if (route === '/api/journal') {
+    const done = load<Record<string, string>>(K.tasks, {});
+    const { key, done: is } = (method === 'POST' ? parsed : {}) as { key?: string; done?: boolean };
+    if (key) {
+      if (is) done[key] = now();
+      else delete done[key];
+      save(K.tasks, done);
+    }
+    const t = threads();
+    return json(journalOf(t.list.map((x) => ({ id: x.id, open: x.id === t.current, turns: x.turns as unknown as GameTurn[], options: x.options as never, settled: x.settled ?? null })), done));
+  }
   if (route === '/api/stats') return json(await stats(f));
+  if (route === '/api/skill') return json(await skillInfo(new URLSearchParams(search).get('id') ?? '', f));
   if (route === '/api/cabinet') return json(await cabinetView(f));
   if (route === '/api/cabinet/research') {
     const cab = load<CabinetRow[]>(K.cabinet, []);
     const id = String(parsed.id ?? '');
-    if (cab.some((r) => r.thoughtId === id)) return json({ ok: false, error: 'Already in your cabinet' });
-    if (cab.length >= 12) return json({ ok: false, error: 'No free slot: forget a thought first' });
-    cab.push({ thoughtId: id, state: 'internalizing', gainedAt: now(), turnsLeft: 4, doneAt: null });
+    const row = cab.find((r) => r.thoughtId === id);
+    if (!row) return json({ ok: false, error: "This thought hasn't come to you yet" });
+    if (row.state !== 'gained') return json({ ok: false, error: 'Already in a slot' });
+    if (cab.filter((r) => r.state !== 'gained').length >= slotsOf(sheet())) return json({ ok: false, error: 'No free slot: open one or forget a thought first' });
+    Object.assign(row, { state: 'internalizing', turnsLeft: 4 });
     save(K.cabinet, cab);
     return json({ ok: true });
   }
   if (route === '/api/cabinet/forget') { save(K.cabinet, load<CabinetRow[]>(K.cabinet, []).filter((r) => r.thoughtId !== String(parsed.id ?? ''))); return json({ ok: true, progress: progressNow() }); }
-  if (route === '/api/context') return json({ total: 0, fixed: 0, summary: 0, turns: 0, turnCount: current().turns.length, compacted: 0, compactAt: 2000000, window: 4000000, untilCompaction: 2000000, lastPrompt: null });
+  if (route === '/api/context') return json(contextInfo(current().turns as unknown as GameTurn[], current().summary ?? null, current().summaryUpTo ?? -1, 0, null));
   if (route === '/api/people') return json([]);
   if (route === '/api/weights') {
     if (method === 'POST') { save(K.weights, parsed); return json({ ok: true, ...parsed }); }
@@ -195,7 +249,13 @@ async function answer(route: string, method: string, body: string | null, f: typ
   }
   if (route === '/api/threads/open') { const t = threads(); const id = Number(parsed.id); if (!t.list.some((x) => x.id === id)) return json({ ok: false, error: 'No such thread' }); t.current = id; save(K.threads, t); return json({ ok: true, id }); }
   if (route === '/api/session/new') { const t = threads(); const id = Math.max(...t.list.map((x) => x.id)) + 1; t.list.push({ id, startedAt: now(), turns: [], options: [] }); t.current = id; save(K.threads, t); return json({ ok: true }); }
-  if (route === '/api/character') { const lv = (parsed.levels ?? {}) as Record<string, number>; save(K.levels, lv); return json({ ok: true, levels: lv, progress: progressNow() }); }
+  if (route === '/api/character') {
+    const list = (await skills(f)).map(placed);
+    const b = parsed as { begin?: Pick<Sheet, 'attributes' | 'signature'>; learn?: Record<string, number>; slot?: boolean };
+    const next = b.begin ? begin(sheet(), b.begin.attributes, b.begin.signature, list) : b.learn ? learn(sheet(), b.learn, progressNow().available, list) : b.slot ? buySlot(sheet(), progressNow().available) : 'Nothing to save';
+    if (typeof next !== 'string') save(K.levels, next);
+    return json({ ok: typeof next !== 'string', ...(typeof next === 'string' ? { error: next } : {}), progress: progressNow() });
+  }
   if (route === '/api/env') {
     if (method === 'POST') { saveEnv((parsed.changes ?? {}) as Record<string, string>); }
     return json({ settings: ENV, values: envValues() });
@@ -215,6 +275,6 @@ export function installWebApi(): void {
     }
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     if (!(await isSignedIn(real))) return demoAnswer(pathname + search, method, real);
-    return answer(pathname, method, typeof init?.body === 'string' ? init.body : null, real);
+    return answer(pathname, method, typeof init?.body === 'string' ? init.body : null, real, search);
   };
 }

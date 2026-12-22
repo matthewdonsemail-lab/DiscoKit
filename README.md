@@ -121,7 +121,7 @@ You need:
 cp .env.example .env.local     # or set them later in Settings › Environment
 npm install
 npm --prefix web install
-node scripts/pocketServe.ts   # the local voice server, on :8765 (the game starts it too)
+node scripts/pocketServe.ts   # the local voice server, on :8765 (the game starts it with a turn; it stops after 5 idle minutes)
 npm --prefix web run dev       # the game, on http://localhost:3000
 ```
 

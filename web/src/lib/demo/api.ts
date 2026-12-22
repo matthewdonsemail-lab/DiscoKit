@@ -2,6 +2,11 @@
 // made-up player's life (scripts/demo.ts), so discokit.pages.dev plays with no server, no
 // keys and no log. Turns are scripted (demo/turns.ts) and stream in like real ones.
 import { LINES, OPTIONS } from '../../../../scripts/demo.ts';
+import { levelOn, type Sheet } from '../../../../engine/game/sheet.ts';
+import { contextInfo } from '../../../../engine/prompt/compact.ts';
+import { journalOf } from '../../../../engine/game/journal.ts';
+import { skillRecord } from '../../../../engine/game/outcomes.ts';
+import type { Attribute, SkillCards, Turn } from '../../../../engine/types/index.ts';
 import { DEMO_TURNS } from './turns';
 
 type Skill = { id: string; name: string; attribute: string };
@@ -9,12 +14,7 @@ type Thought = { id: string; name: string; problem: string; solution?: string; e
 
 const CLS: Record<string, string> = { Intellect: 'int', Psyche: 'psy', Physique: 'fys', Motorics: 'mot' };
 // The made-up player's levels, read (in the story) from how he talks.
-const LEVELS: Record<string, number> = {
-  logic: 4, encyclopedia: 4, rhetoric: 3, drama: 2, conceptualization: 4, visualcalculus: 2,
-  volition: 3, inlandempire: 4, empathy: 5, authority: 2, espritdecorps: 3, suggestion: 3,
-  endurance: 3, painthreshold: 2, physicalinstrument: 2, electrochemistry: 4, shivers: 3, halflight: 3,
-  handeyecoordination: 2, perception: 3, reactionspeed: 3, savoirfaire: 2, interfacing: 5, composure: 3,
-};
+const SHEET: Sheet = { begun: true, attributes: { Intellect: 3, Psyche: 4, Physique: 2, Motorics: 3 }, signature: 'empathy', learned: { conceptualization: 1, electrochemistry: 1, interfacing: 1 }, slots: 0, forgotten: 0 };
 const HELD = { thoughtId: 'aces_high', state: 'internalizing', gainedAt: '2026-12-02T21:40:00Z', turnsLeft: 2, doneAt: null };
 const FOUND = new Set(['aces_high', 'motorway_south', 'superstar_cop', 'col_do_ma_ma_daqua', 'caustic_echo']);
 const SIGNED_IN = 'discokitDemoSignedIn';
@@ -26,7 +26,9 @@ const loadSkills = (f: typeof fetch) => (skills ??= f('/assets/skills/index.json
 const loadThoughts = (f: typeof fetch) => (thoughts ??= f('/assets/data/thoughts.json').then((r) => r.json() as Promise<Thought[]>).catch(() => []));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const progress = { xp: 235, into: 35, next: 100, earned: 2, spent: 0, available: 2 };
+const progress = { xp: 435, into: 35, next: 100, earned: 4, spent: 3, available: 1 };
+const levelOf = (list: Skill[], id: string) => { const s = list.find((x) => x.id === id); return s ? levelOn(SHEET, s as { id: string; attribute: Attribute }) : 3; };
+const conditionOf = (list: Skill[]) => { const [h, m] = ['endurance', 'volition'].map((id) => levelOf(list, id)); return { health: { now: h, max: h }, morale: { now: m, max: m } }; };
 
 // The demo thread as the server keeps it: your lines (with the plan and timing on them), the voices.
 function savedTurns() {
@@ -49,18 +51,23 @@ const cabinetEntry = (all: Thought[]) => {
 
 async function stats(f: typeof fetch) {
   const [list, all] = await Promise.all([loadSkills(f), loadThoughts(f)]);
-  const byAttr: Record<string, number[]> = {};
-  for (const s of list) (byAttr[s.attribute] ??= []).push(LEVELS[s.id] ?? 3);
   return {
     at: START,
     messages: 18342,
-    skills: Object.fromEntries(list.map((s) => [s.id, { name: s.name, attribute: s.attribute, level: LEVELS[s.id] ?? 3, z: 0, share: 4.1, lift: 1, evidence: [] }])),
-    attributes: Object.fromEntries(Object.entries(byAttr).map(([a, l]) => [a, Math.round(l.reduce((x, y) => x + y, 0) / l.length)])),
+    skills: Object.fromEntries(list.map((s) => [s.id, { name: s.name, attribute: s.attribute, level: levelOf(list, s.id), z: 0, share: 4.1, evidence: [] }])),
+    attributes: SHEET.attributes,
+    sheet: { ...SHEET, bonus: {} },
     progress,
-    character: null,
-    levels: Object.fromEntries(list.map((s) => [s.id, LEVELS[s.id] ?? 3])),
+    condition: conditionOf(list),
+    levels: Object.fromEntries(list.map((s) => [s.id, levelOf(list, s.id)])),
     cabinet: cabinetEntry(all),
   };
+}
+
+async function skillInfo(id: string, f: typeof fetch) {
+  const card = (await f('/assets/data/skillCards.json').then((r) => r.json() as Promise<SkillCards>).catch(() => ({}) as SkillCards))[id];
+  const level = levelOf(await loadSkills(f), id);
+  return { id, ability: card?.ability ?? '', triggers: (card?.triggers ?? []).slice(0, 3), flaw: card?.flaw ?? '', level: { level, thoughts: [] }, evidence: [], record: skillRecord(savedTurns() as unknown as Turn[], id) };
 }
 
 async function cabinetView(f: typeof fetch) {
@@ -68,17 +75,19 @@ async function cabinetView(f: typeof fetch) {
   const all = await loadThoughts(f);
   return {
     attributes: s.attributes,
-    health: { now: LEVELS.endurance, max: LEVELS.endurance },
-    morale: { now: LEVELS.volition, max: LEVELS.volition },
+    ...s.condition,
     bonuses: [],
     progress,
-    thoughts: all.map((t) => {
+    slots: { used: 1, open: 3, all: 12 },
+    total: all.length,
+    // One in a slot, the others it's found waiting.
+    thoughts: all.filter((t) => t.id === HELD.thoughtId || FOUND.has(t.id)).map((t) => {
       const mine = t.id === HELD.thoughtId;
       return {
-        id: t.id, name: t.name, problem: t.problem, solution: t.solution, effects: t.effects,
-        state: mine ? HELD.state : null, gainedAt: mine ? HELD.gainedAt : null, turnsLeft: mine ? HELD.turnsLeft : null,
-        percent: mine ? 50 : 0, lines: (t.lines ?? []).length, discovered: FOUND.has(t.id),
-        pairs: FOUND.has(t.id) ? 3 : 0, strength: FOUND.has(t.id) ? 0.4 : 0, situations: [], evidence: [],
+        id: t.id, name: t.name, problem: t.problem, solution: undefined, effects: t.effects.filter((e) => e.when === 'research'),
+        state: mine ? HELD.state : 'gained', gainedAt: HELD.gainedAt, turnsLeft: mine ? HELD.turnsLeft : 4,
+        percent: mine ? 50 : 0, lines: (t.lines ?? []).length, 
+        pairs: 0, strength: 0, situations: [], evidence: [],
       };
     }),
   };
@@ -135,7 +144,7 @@ function turnStream(f: typeof fetch): Response {
   return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson' } });
 }
 
-const context = () => ({ total: 694557, fixed: 685141, summary: 0, turns: 9416, turnCount: 8, compacted: 0, compactAt: 2000000, window: 4000000, untilCompaction: 1305443, lastPrompt: null });
+const context = () => contextInfo(savedTurns() as never, null, -1, 685141, null);
 
 const ENV = [
   { key: 'SUBQ_API_KEY', label: 'SubQ API key', note: 'SubQ Savant writes every turn.', secret: true },
@@ -165,7 +174,9 @@ export async function demoAnswer(path: string, method: string, f: typeof fetch):
   const route = path.split('?')[0];
   if (route === '/api/session') return json({ id: 1, startedAt: START, turns: savedTurns(), options: OPTIONS, cabinet: cabinetEntry(await loadThoughts(f)), summary: null, summaryUpTo: -1 });
   if (route === '/api/turn') return method === 'POST' ? turnStream(f) : json(null);
+  if (route === '/api/journal') return json(journalOf([{ id: 1, open: true, turns: savedTurns() as never, options: OPTIONS as never, settled: null }], {}));
   if (route === '/api/stats') return json(await stats(f));
+  if (route === '/api/skill') return json(await skillInfo(new URLSearchParams(path.split('?')[1]).get('id') ?? '', f));
   if (route === '/api/cabinet') return json(await cabinetView(f));
   if (route === '/api/context') return json(context());
   if (route === '/api/people') return json([]);
@@ -182,7 +193,7 @@ export async function demoAnswer(path: string, method: string, f: typeof fetch):
     ]);
   }
   if (route.startsWith('/api/threads/open') || route === '/api/session/new') return json({ ok: true, id: 1 });
-  if (route === '/api/character') return json({ ok: true, levels: LEVELS, progress });
+  if (route === '/api/character') return json({ ok: false, error: 'This is the demo: your own game saves', progress });
   if (route.startsWith('/api/cabinet/')) return json({ ok: false, error: 'The demo cabinet is read-only: get DiscoKit to grow your own.' });
   if (route === '/api/log/status') return json(logStatus());
   if (route === '/api/log/signout') {

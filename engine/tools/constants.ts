@@ -10,7 +10,7 @@ export const ALLOWED = new Set(['log', 'log.exe', 'rg', 'grep', 'cat', 'head', '
 export const GIT_READ = new Set(['log', 'status', 'show', 'diff', 'ls-files', 'branch', 'grep', 'blame', 'rev-parse', 'remote', 'describe', 'shortlog', 'tag']);
 // gh: the subcommands allowed under each command (null: any).
 export const GH_READ: Record<string, string[] | null> = { repo: ['view', 'list'], issue: ['view', 'list'], pr: ['view', 'list', 'diff', 'checks'], api: null, search: null, release: ['view', 'list'], run: ['view', 'list'] };
-export const CAP = 6000; // characters of any one result sent back
+export const CAP = 16_000; // characters of any one result sent back (at 6,000 most searches came back cut, and were asked again)
 export const MCP_CAP = 8000; // characters of any one MCP answer sent back
 // The commands bash may run, found wherever they live on this machine (sqlite3 is in msys64).
 const SEP = process.platform === 'win32' ? ';' : ':';

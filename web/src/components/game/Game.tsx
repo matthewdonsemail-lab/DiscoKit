@@ -8,10 +8,10 @@ import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { game, type NewLine, type Option } from '~/store/gameSlice';
 import { settings, readSettings } from '~/store/settingsSlice';
 import { character } from '~/store/characterSlice';
-import { initAudio, applySettings } from '~/lib/audio';
-import { skip, runTurn, stepLine, playFromTop, stopReplay } from '~/lib/turn';
+import { initAudio, applySettings, play } from '~/lib/audio';
+import { skip, runTurn, stepLine, playTurn, stopReplay } from '~/lib/turn';
 import { showSpeaker } from '~/lib/turn';
-import { setGameCovered } from '~/lib/prism';
+import { setCabinetOpen, setGameCovered } from '~/lib/prism';
 import Prism from './Prism';
 import CheckFx from './CheckFx';
 import Portrait from './Portrait';
@@ -19,10 +19,13 @@ import Column from './Column';
 import OddsCard from './OddsCard';
 import RollOverlay from './RollOverlay';
 import Menu from './Menu';
+import Journal from '~/components/journal/Journal';
+import Notices from './Notices';
+import Hud from './Hud';
+import Keys from './Keys';
 import Skeleton from './Skeleton';
 import Cabinet from '~/components/cabinet/Cabinet';
 import CharacterPanel from '~/components/character/CharacterPanel';
-import TopBar from './TopBar';
 import SettingsPanel from '~/components/settings/SettingsPanel';
 import Onboarding from '~/components/onboarding/Onboarding';
 import DemoBadge from '~/components/onboarding/DemoBadge';
@@ -62,7 +65,6 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const columnRef = useRef<HTMLDivElement>(null);
-  const replayingFromTop = useRef(false); // "/" is replaying the latest turn
   // A new thread's opening waits for the way in to finish, and for log to read from.
   const openingWaits = useRef(false);
   const openWhenReady = useCallback(async () => {
@@ -90,7 +92,8 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   }, [panel, shown]);
   // The painting rests while a panel (once it's fully in) or the sign-in covers the screen.
   const signingIn = useAppSelector((s) => s.onboarding.step === 'signin');
-  useEffect(() => setGameCovered((!!shown && !leaving) || signingIn), [shown, leaving, signingIn]);
+  useEffect(() => setGameCovered((!!shown && shown !== 'cabinet' && !leaving) || signingIn), [shown, leaving, signingIn]);
+  useEffect(() => setCabinetOpen(panel === 'cabinet'), [panel]); // it's drawn over the painting
   useEffect(() => {
     if (initialPanel) dispatch(game.openPanel(initialPanel));
   }, [dispatch, initialPanel]);
@@ -149,29 +152,42 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   // through the spoken lines.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
-      // T opens the Thought Cabinet and C your character, as in the game; Esc closes them.
+      const at = e.target as HTMLElement | null;
+      // Ctrl+K: the controls, from anywhere, typing or not. Any other Ctrl, Alt or Cmd
+      // combination is the browser's (Ctrl+C copies; it isn't C for Character).
+      const { onboarding: way, game: now } = store.getState();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (!way.step) dispatch(game.showKeys(!now.keys));
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || now.keys || way.step) return;
+      if (at?.tagName === 'TEXTAREA') return;
+      // Typing in a box (a key in settings) is only typing; Esc still closes.
+      if (at?.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test((at as HTMLInputElement).type) && e.key !== 'Escape') return;
+      // T opens the Thought Cabinet, C your character and J the journal, as in the game; Esc closes them.
       const open = store.getState().game.panel;
       const toggle = (p: Panel) => dispatch(game.openPanel(open === p ? null : p));
       if (e.key === 't' || e.key === 'T') return void toggle('cabinet');
       if (e.key === 'c' || e.key === 'C') return void toggle('character');
+      if (e.key === 'j' || e.key === 'J') return void toggle('journal');
       if (e.key === 'Escape') {
-        if (replayingFromTop.current) { replayingFromTop.current = false; stopReplay(); }
+        // With no screen to close, it stops whatever's being said.
+        if (!open) return stopReplay(store);
         return void dispatch(game.openPanel(null));
       }
       if (open) return;
+      // S: say something yourself.
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        return void document.querySelector<HTMLTextAreaElement>('.chat textarea')?.focus();
+      }
       // Space or Enter moves on: CONTINUE, or the voice cut short.
       if ((e.key === ' ' || e.key === 'Enter') && !(e.target as HTMLElement)?.closest?.('button, a, input, summary') && skip()) return void e.preventDefault();
-      // "/" plays the latest turn again from its first line; again stops it.
+      // "/" plays the latest turn from its first line; again starts it over.
       if (e.key === '/' && (e.target as HTMLElement)?.tagName !== 'INPUT') {
         e.preventDefault();
-        if (replayingFromTop.current) {
-          replayingFromTop.current = false;
-          stopReplay();
-          return;
-        }
-        replayingFromTop.current = true;
-        void playFromTop(store).finally(() => (replayingFromTop.current = false));
+        if (!e.repeat) void playTurn(store);
         return;
       }
       // Left and right step back and on through the spoken lines, each heard as it's picked.
@@ -187,8 +203,25 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     return () => removeEventListener('keydown', onKey);
   }, [store, dispatch]);
 
+  // The menus are heard as well as seen: a screen or the controls coming and going, and a
+  // tick on whatever the mouse comes to in them.
+  const keysUp = useAppSelector((s) => s.game.keys);
+  const was = useRef({ panel, keysUp });
+  useEffect(() => {
+    const { panel: p, keysUp: k } = was.current;
+    if (p === panel && k === keysUp) return;
+    was.current = { panel, keysUp };
+    play(panel !== p ? (panel === 'journal' ? 'journal' : panel ? 'open' : 'close') : keysUp ? 'open' : 'close');
+  }, [panel, keysUp]);
+  const over = useRef<Element | null>(null);
+  const onMouseOver = (e: React.MouseEvent) => {
+    const at = (e.target as HTMLElement).closest('.panel-screen button:not(:disabled), .hud button, .keys .list button:not(:disabled)');
+    if (at && at !== over.current) play('hover', { volume: 0.6 });
+    over.current = at;
+  };
+
   return (
-    <div className={`game${panel ? ' panel-open' : ''}`}>
+    <div className={`game${panel ? ' panel-open' : ''}${panel === 'cabinet' ? ' in-cabinet' : panel === 'journal' ? ' in-journal' : ''}`} onMouseOver={onMouseOver}>
       <Prism lut='/luts/thermograph_orange.cube' game />
       <Portrait />
       <Column columnRef={columnRef} />
@@ -197,13 +230,16 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       <CheckFx />
       <Menu />
       {loading && <Skeleton out={skeletonOut} />}
-      {shown === 'cabinet' && <Cabinet overlay leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
+      {shown === 'cabinet' && <Cabinet leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {shown === 'character' && <CharacterPanel leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
+      {shown === 'journal' && <Journal leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {shown === 'settings' && <SettingsPanel leaving={leaving} onClose={() => dispatch(game.openPanel(null))} />}
       {soundBlocked && <div className='sound-blocked'>Click anywhere to turn the sound on</div>}
-      <TopBar />
+      <Keys />
       <Onboarding onDone={openWhenReady} />
       <DemoBadge />
+      {panel !== 'settings' && <Hud />}
+      <Notices />
     </div>
   );
 }

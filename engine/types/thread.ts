@@ -16,6 +16,17 @@ export interface Check {
   total: number;
   success: boolean;
   text?: string;
+  // What it cost or won, for the page (game/outcomes.ts).
+  effect?: string;
+  // What you'd done that moved its target (already counted in it).
+  odds?: Odd[];
+}
+
+// Something you did earlier in the thread that makes a check easier (-1) or harder (+1).
+export interface Odd {
+  turn: number;
+  why: string;
+  shift: number;
 }
 
 // One of your next options: a plain line, or a check with its skill and difficulty.
@@ -28,6 +39,10 @@ export interface Option {
   target?: number;
   level?: number;
   red?: boolean;
+  // A white check already failed, at this level: shut until the skill is higher.
+  failedAt?: number;
+  // What you've done that moves its target (already counted in it).
+  odds?: Odd[];
 }
 
 export interface PlanSpeaker {
@@ -42,11 +57,19 @@ export interface TimingStep {
   detail?: string;
   who?: PlanSpeaker;
   voice?: boolean;
+  at?: number; // when it began, ms into the turn
+  page?: boolean; // measured by the page: what he waited and heard
 }
 
 export interface Timing {
   total: number;
   steps: TimingStep[];
+}
+
+// What a turn earned.
+export interface Gain {
+  xp: number;
+  up: number; // levels gained by this turn: a skill point each
 }
 
 // A line in the thread: yours ('You'), a skill's, or a thought's.
@@ -108,7 +131,6 @@ export interface ContextInfo {
   turnCount: number;
   compacted: number;
   compactAt: number;
-  window: number;
   untilCompaction: number;
   lastPrompt: number | null;
 }

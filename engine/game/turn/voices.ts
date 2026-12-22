@@ -1,6 +1,6 @@
-// The reply's lines become voices: shown on the page, saved to the thread, and spoken in the
-// game's own voices (each skill's closest original lines lend their clips), the audio
-// following each line down the stream once it's ready.
+// The reply's lines become voices, one at a time as they're written: shown on the page, saved
+// to the thread, and spoken in the game's own voices (each skill's closest original lines lend
+// their clips), the audio following each line down the stream once it's ready.
 import { ATTR_CLASS } from '../../constants/checks.ts';
 import { NEVER_SAY } from '../../constants/patterns.ts';
 import { THOUGHT_DELIVERY } from '../../constants/voices.ts';
@@ -13,7 +13,6 @@ import type { TurnDeps } from './deps.ts';
 import type { Check, Emit, SpeakerClass, Thought, TimingStep, VoiceLine, VoiceRef } from '../../types/index.ts';
 
 export interface VoicesInput {
-  lines: ReplyLine[];
   threadId: number;
   seq: number;
   thinking: Thought | null;
@@ -23,25 +22,33 @@ export interface VoicesInput {
   streamed: boolean;
   emit: Emit;
   timing: TimingStep[];
-  // When the lines came back from SubQ, for each voice's readiness.
-  wroteAt: number;
+  // Takes out what's never said to him (prompt/now.ts); '' drops the line.
+  tidy?: (text: string) => string;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function speakLines({ ctx, me }: TurnDeps, { lines, threadId, thinking, passives, check, streamed, emit, timing, wroteAt, seq }: VoicesInput): { voices: VoiceLine[]; spoken: Promise<void>[]; seq: number } {
+export interface Speaker {
+  say: (line: ReplyLine) => void;
+  voices: VoiceLine[];
+  spoken: Promise<void>[];
+  seq: () => number;
+}
+
+export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passives, check, streamed, emit, timing, seq, tidy = (t) => t }: VoicesInput): Speaker {
   const { skills, db, cast } = ctx.init();
   const { voice } = ctx;
   const voices: VoiceLine[] = [];
   const spoken: Promise<void>[] = [];
-  // Each voice: when it was ready, counted from when the lines came back from SubQ.
+  // Each voice: when it was ready, counted from when the first line was written.
+  let wroteAt = 0;
   let voiceNo = 0;
   const voiced = (who: string, url: string, id: string | null = null, cls: SpeakerClass | null = null) => {
     const t = voice.timesOf(url);
-    timing.push({ ...(id ? { who: { id, name: who, cls: cls ?? undefined } } : {}), label: `Voice ${++voiceNo}: ${who}`, ms: Date.now() - wroteAt, detail: t ? `waited ${(t.waited / 1000).toFixed(1)}s behind the lines before it, Pocket ${(t.speak / 1000).toFixed(1)}s, converting ${(t.convert / 1000).toFixed(1)}s` : 'already made (cached)', voice: true });
+    timing.push({ ...(id ? { who: { id, name: who, cls: cls ?? undefined } } : {}), label: `Voice ${++voiceNo}: ${who}`, ms: Date.now() - wroteAt, detail: t ? `waited ${(t.waited / 1000).toFixed(1)}s behind the lines before it, ${t.load > 500 ? `${(t.load / 1000).toFixed(1)}s for the voice model to load, ` : ''}Pocket ${(t.speak / 1000).toFixed(1)}s, converting ${(t.convert / 1000).toFixed(1)}s` : 'already made (cached)', voice: true });
   };
   // Speaks a line, then sends its audio and keeps it with the line, to play again.
-  const say = (name: string, who: string, tagged: string, refs: VoiceRef[], how: string | null, row: number, id: string, cls: SpeakerClass) => {
+  const speak = (name: string, who: string, tagged: string, refs: VoiceRef[], how: string | null, row: number, id: string, cls: SpeakerClass) => {
     const index = voices.length - 1;
     if (!streamed) return;
     spoken.push(
@@ -63,22 +70,23 @@ export function speakLines({ ctx, me }: TurnDeps, { lines, threadId, thinking, p
     );
   };
 
-  for (const l of lines) {
+  const say = (l: ReplyLine): void => {
+    wroteAt ||= Date.now();
     const skill = skills.find((s) => s.name.toLowerCase() === String(l.skill ?? '').toLowerCase());
     // The line as written carries its delivery in [brackets]; those are spoken, never shown.
-    const tagged = String(l.text ?? '').replace(/^["“]|["”]$/g, '').trim();
+    const tagged = tidy(String(l.text ?? '').replace(/^["“]|["”]$/g, '').trim());
     const shown = unbracket(tagged);
-    if (!shown || NEVER_SAY.test(shown)) continue;
+    if (!shown || NEVER_SAY.test(shown)) return;
     // A thought from the cabinet: its own voice, from its lines in the game.
     if (!skill && thinking && String(l.skill ?? '').toLowerCase() === thinking.name.toLowerCase()) {
       const v: VoiceLine = { skill: thinking.name, id: `thought:${thinking.id}`, attribute: 'Thought', cls: 'thought', portrait: null, check: 'Thought', text: shown };
       voices.push(v);
       const row = addTurn(db, threadId, seq++, { who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text });
       emit({ type: 'voice', voice: v });
-      say(thinking.name, thoughtVoice(ctx, thinking), tagged, thoughtRefs(ctx, thinking), THOUGHT_DELIVERY, row, v.id, 'thought');
-      continue;
+      speak(thinking.name, thoughtVoice(ctx, thinking), tagged, thoughtRefs(ctx, thinking), THOUGHT_DELIVERY, row, v.id, 'thought');
+      return;
     }
-    if (!skill) continue;
+    if (!skill) return;
     const cls = ATTR_CLASS[skill.attribute];
     const v: VoiceLine = {
       skill: skill.name,
@@ -101,7 +109,7 @@ export function speakLines({ ctx, me }: TurnDeps, { lines, threadId, thinking, p
       .sort((a, b) => b.s - a.s)
       .slice(0, 12)
       .map((ln) => ({ clip: ln.clip, text: ln.text }));
-    say(skill.name, skill.name, tagged, refs, null, row, skill.id, cls);
-  }
-  return { voices, spoken, seq };
+    speak(skill.name, skill.name, tagged, refs, null, row, skill.id, cls);
+  };
+  return { say, voices, spoken, seq: () => seq };
 }

@@ -37,11 +37,13 @@
 /* Lines. */
 .game p.line { font-size: 14pt; line-height: 1.3em; margin: 1em 0; color: #c5c9b5; }
 .game p.line.greyed { opacity: .5; }
-/* The line picked with the arrow keys: brighter, but an old line still reads as old. */
-.game p.line.cursor { position: relative; transition: opacity .25s; }
-.game p.line.greyed.cursor { opacity: .82; }
-.game p.line.cursor::before { content: ''; position: absolute; left: -12px; top: .25em; bottom: .25em; width: 2px; background: #9a9484; opacity: .7; }
-.game p.line { transition: opacity 1s; }
+/* The line picked to hear (the arrow keys, a click, "/"): it's lit, and the rest dim. */
+.game p.line { transition: opacity 1s, color .4s; }
+.game .column:has(p.line.cursor) p.line { opacity: .4; transition: opacity .4s, color .4s; }
+/* Has to outweigh the rule above, which matches this line too. Solid black under white, so it
+   reads against the painting; the shadow is its margin, so nothing moves. */
+.game .column:has(p.line.cursor) p.line.cursor { opacity: 1; color: #fff; background: #050404; box-shadow: 0 0 0 12px #050404; }
+.game .column:has(p.line.cursor) p.line.cursor .check { color: #b5af9f; }
 .game .name { font-family: var(--spectral); color: white; text-transform: uppercase; }
 .game .psy { font-family: var(--spectral); color: #705cbb; text-transform: uppercase; }
 .game .fys { font-family: var(--spectral); color: #c6496B; text-transform: uppercase; }
@@ -56,9 +58,11 @@
 .game p[data-audio]::after { content: ' ♪'; color: #6d685d; font-size: .8em; transition: color .2s; }
 .game p[data-audio]:hover::after { color: #c5c9b5; }
 /* Arrival: each line writes in left to right, from blurred to sharp. */
+.game .chat .says-next { margin: 6px 0 0; text-indent: 0; font-size: 11pt; font-style: italic; color: #b5af9f; }
 .game .write-in { animation: lifeWrite .7s cubic-bezier(.2,.7,.2,1) backwards; animation-delay: var(--d, 0ms); }
 .game p.greyed.write-in { --o: .5; }
-.game p.greyed.cursor.write-in { --o: .82; }
+.game .column:has(p.line.cursor) p.line.write-in { --o: .4; }
+.game .column:has(p.line.cursor) p.line.cursor.write-in { --o: 1; }
 @keyframes lifeWrite {
   from { clip-path: inset(0 100% 0 -60px); opacity: 0; filter: blur(6px); }
   60% { opacity: 1; }
@@ -164,6 +168,11 @@
 .game .odds .head span { font: 600 17pt/1.1 var(--geologica); letter-spacing: .5px; text-transform: uppercase; color: white; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .game .odds .word { text-align: center; font: 22pt/1 var(--spectral); text-transform: uppercase; margin-top: 14px; }
 .game .odds .pct { text-align: center; font: 34pt/1.15 var(--spectral); color: white; }
+.game .odds .why { margin: 8px 18px 0; font: 11pt/1.35 var(--spectral); }
+.game .odds .why p { margin: 0 0 2px; }
+.game .odds .why b { display: inline-block; width: 24px; }
+.game .odds .why .helps b { color: #9fc08a; }
+.game .odds .why .hurts b { color: #d9694a; }
 .game .odds .rule { margin: 12px 18px 0; padding-top: 10px; border-top: 1px solid #4a453e; font-size: 11pt; line-height: 1.5; color: #8b8576; text-align: center; }
 .game .odds .always { display: flex; justify-content: space-between; margin: 12px 14px 0; font: 8pt var(--geologica); letter-spacing: 1px; text-transform: uppercase; color: #8b8576; text-align: center; }
 .game .odds .pair { display: flex; gap: 4px; justify-content: center; margin-bottom: 3px; }
@@ -240,19 +249,6 @@
 @keyframes lifeShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes lifeWipe { to { clip-path: inset(0 0 0 100%); opacity: 0; } }
 
-/* The header across every screen: hidden so each has the whole frame, it slides down when
-   the mouse reaches the top edge (a thin zone at the top catches it). */
-.game .topbar-zone { position: fixed; top: 0; left: 0; right: 0; height: 14px; z-index: 20; }
-.game .topbar-zone:hover, .game .topbar-zone:focus-within { height: auto; }
-.game .topbar { display: flex; align-items: stretch; gap: 2px; padding: 0 0 0 18px; background: rgba(11,10,9,.94); border-bottom: 2px solid #3a352f; box-shadow: 0 8px 30px rgba(0,0,0,.6); transform: translateY(-100%); transition: transform .25s ease .15s; }
-.game .topbar-zone:hover .topbar, .game .topbar-zone:focus-within .topbar { transform: none; transition-delay: 0s; }
-.game .topbar button { background: none; border: 0; padding: 12px 18px 10px; color: #8b8576; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: color .15s, background .15s; }
-.game .topbar button:hover { color: white; }
-.game .topbar button.on { color: #111; background: #e9e7e1; }
-.game .topbar kbd { font: 8.5pt var(--geologica); border: 1px solid currentColor; border-radius: 2px; padding: 0 4px; opacity: .6; }
-.game .topbar button.x { margin-left: auto; padding: 8px 22px; font-size: 16pt; color: #e9e7e1; background: #be3c1c; }
-.game .topbar button.x:hover { background: #d8431c; color: white; }
-
 /* A screen open over the game, the whole frame, with an ✕ in its corner. */
 .game .panel-screen { position: fixed; inset: 0; z-index: 6; overflow-y: auto; animation: panelIn .4s cubic-bezier(.2,.8,.2,1) both; }
 .game .panel-screen.leaving { animation: panelOut .4s ease-in both; }
@@ -265,22 +261,8 @@
 .game .panel-x:hover, .game .cabinet-screen .panel-x:hover { background: #be3c1c; border-color: #be3c1c; color: white; }
 @keyframes cabIn { from { opacity: 0; } }
 
-/* Your skill points, top left of the character panel. */
-.game .char-points { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 26px 48px 6px; font: 400 10.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; color: #c5c9b5; }
-.game .char-points .label { background: #e9e7e1; color: #111; font: 600 18pt var(--geologica); letter-spacing: .5px; padding: 6px 18px 4px; }
-.game .char-points .saved { text-transform: none; letter-spacing: 0; color: #6d685d; }
-
-
-
-
 /* Who speaks: a slider per skill under the character's cards, and one in a thought's panel. */
 .game .who-speaks { max-width: 1180px; margin: 0 auto; padding: 8px 48px 64px; font-family: var(--geologica); color: #c9c2b2; }
-.game .who-speaks header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #3a352f; }
-.game .who-speaks h3 { margin: 0; background: #e9e7e1; color: #111; font: 600 18pt var(--geologica); letter-spacing: .5px; text-transform: uppercase; padding: 6px 18px 4px; }
-.game .who-speaks header p { flex: 1; margin: 0; font: italic 300 12pt var(--font-spectral), serif; color: #8b8576; }
-.game .who-speaks header button { background: none; border: 1px solid #be3c1c; color: #e9e7e1; padding: 5px 14px 4px; font: 400 9pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
-.game .who-speaks header button:hover { background: #be3c1c; }
-.game .who-speaks .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px 34px; }
 .game .who-speaks h4 { margin: 0 0 4px; font: 400 9.5pt var(--geologica); letter-spacing: 2.5px; text-transform: uppercase; }
 .game .who-speaks .weight { display: grid; grid-template-columns: 1fr 110px 74px; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid #1d1a17; cursor: pointer; }
 .game .who-speaks .weight .who { font: 400 10pt var(--geologica); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -310,12 +292,6 @@
 
 /* Under the chat box: how full the context sent to SubQ is, and how far from compaction. */
 /* Under the input: a full-width hairline that fills towards compaction, the numbers on it. */
-.game .chat .ctx { margin-top: 16px; cursor: default; }
-.game .chat .ctx .bar { display: block; height: 2px; background: #221e1b; overflow: hidden; }
-.game .chat .ctx .bar i { display: block; height: 100%; background: linear-gradient(90deg, #3e7d82, #6cc6ce); transition: width .6s ease; }
-.game .chat .ctx .bar i.near { background: linear-gradient(90deg, #8d331a, #be3c1c); }
-.game .chat .ctx .nums { display: flex; justify-content: space-between; margin-top: 6px; font: 400 8pt var(--geologica); letter-spacing: 1.5px; text-transform: uppercase; color: #4d4943; }
-.game .chat .ctx b { font-weight: 400; color: #8b8576; letter-spacing: .5px; }
 
 /* Where a turn's time went: a quiet fold at its end, each step with its seconds. */
 .game details.timing { margin: .4em 0 1em; font: 400 8.5pt var(--geologica); letter-spacing: 1.5px; text-transform: uppercase; color: #4d4943; }
@@ -395,3 +371,249 @@
 .game .settings .env-clear { background: none; border: 0; color: #8b8576; font: 400 9pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
 .game .settings .env-clear:hover { color: #e9e7e1; }
 .game .settings .env-save .act:disabled { opacity: .35; cursor: default; }
+
+/* The skill you've picked, on the character page (character/SkillPanel.tsx). */
+.game .skill-panel { width: min(400px, 88%); margin: 0 auto; color: #c9c2b2; font-size: 12.5pt; line-height: 1.4; }
+.game .editor .skill-panel button { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.game .editor .skill-panel button:focus-visible { outline: 1px solid #e9e7e1; outline-offset: 2px; }
+.game .sp-pick { display: flex; justify-content: center; gap: 7px; margin-bottom: 8px; text-transform: uppercase; }
+.game .editor .skill-panel .sp-pick button { text-transform: uppercase; }
+.game .editor .skill-panel .sp-pick button:hover { color: #fff; }
+.game .sp-pick b { background: #e9e7e1; color: #111; padding: 0 6px; font-weight: 400; }
+.game .sp-pick i { font-style: normal; color: #5d584f; }
+.game .sp-picture { position: relative; height: 270px; overflow: hidden; }
+.game .sp-picture .sp-face { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; }
+.game .sp-picture.dark .sp-face { filter: brightness(.18); }
+.game .sp-picture .crown { position: absolute; top: 0; left: 50%; width: 170px; height: auto; transform: translateX(-50%); }
+.game .sp-picture .guide { position: absolute; inset: 0; overflow-y: auto; padding: 14px 18px; color: #e9e7e1; }
+.game .sp-picture .guide p { margin: 0 0 12px; }
+.game .editor .skill-panel #panel-skill-title { margin: 0; padding: 5px 0 3px; text-align: center; color: #1b1917; font-size: 21pt; line-height: 1.2; }
+.game .sp-line { margin: 10px 0 6px; color: #e9e7e1; }
+.game .sp-sum { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.game .sp-sum ul { list-style: none; margin: 0; padding: 0; color: #8b8576; }
+.game .sp-sum b { color: #e9e7e1; font-weight: 600; }
+.game .sp-total { flex: none; text-align: center; font-size: 10.5pt; text-transform: uppercase; }
+.game .sp-total span { display: block; }
+.game .sp-total b { display: block; min-width: 46px; padding: 0 8px; background: #e9e7e1; color: #111; font-size: 32pt; line-height: 1.1; }
+.game .sp-fold { border-top: 1px solid #2b2723; }
+.game .sp-fold:last-child { border-bottom: 1px solid #2b2723; }
+.game .editor .skill-panel .sp-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0 7px; text-align: left; text-transform: uppercase; letter-spacing: .5px; }
+.game .editor .skill-panel .sp-head:hover, .game .editor .skill-panel .sp-fold.open .sp-head { color: #fff; }
+.game .sp-head .tw { flex: none; border-left: 5px solid var(--c); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .2s; }
+.game .sp-fold.open .tw { transform: rotate(90deg); }
+.game .sp-head .aside { margin-left: auto; color: #8b8576; white-space: nowrap; }
+.game .skill-panel .mini { display: inline-flex; gap: 6px; padding-right: 2px; }
+.game .skill-panel .mini i, .game .sp-points i { display: block; width: 7px; height: 7px; border: 1px solid #6d685d; transform: rotate(45deg); transition: background .15s, border-color .15s; }
+.game .skill-panel .mini i.on, .game .sp-points .on i { background: var(--c); border-color: var(--c); }
+.game .sp-body { padding: 2px 0 14px 15px; animation: spIn .25s ease-out both; }
+@keyframes spIn { from { opacity: 0; transform: translateY(-4px); } }
+.game .sp-body p { margin: 0 0 8px; }
+.game .sp-body b { color: #fff; font-weight: 600; }
+.game .sp-body h5 { margin: 12px 0 5px; color: var(--c); font: inherit; font-size: 11pt; letter-spacing: .5px; text-transform: uppercase; }
+.game .sp-body ul { margin: 0; padding: 0 0 0 16px; list-style: square; }
+.game .sp-body li { margin-bottom: 4px; }
+.game .sp-body li::marker { color: var(--c); }
+.game .sp-body blockquote { margin: 0 0 9px; padding-left: 11px; border-left: 2px solid var(--c); color: #e9e7e1; overflow-wrap: anywhere; }
+.game .sp-body cite { display: block; font-style: normal; font-size: 10.5pt; color: #8b8576; }
+.game .sp-body .rolled.win b { color: #3fbf8a; }
+.game .sp-body .rolled.lose b { color: #ee6a45; }
+.game .sp-points { display: flex; justify-content: center; margin: 2px 0 4px -15px; }
+.game .editor .skill-panel .sp-points button { display: grid; place-items: center; width: 46px; height: 38px; }
+.game .skill-panel .sp-points i { width: 17px; height: 17px; }
+.game .skill-panel .sp-points button:hover i { border-color: #fff; }
+.game .sp-body .all { margin: 0 0 0 -15px; text-align: center; color: #8b8576; }
+.game .editor .skill-panel .all button { color: #c9c2b2; }
+.game .editor .skill-panel .all button:hover { color: #fff; text-decoration: underline; }
+
+/* A check you failed, shut until the skill is higher; and what a roll cost or won. */
+.game p.choice.shut { padding: 4px 8px; margin: 6px 0 6px -20px; text-indent: 0; background: #211d1a; border-left: 3px solid #5d584f; }
+.game p.choice.shut a, .game p.choice.shut .n, .game p.choice.shut a span { color: #8b8576; }
+.game p.choice.shut:hover a, .game p.choice.shut:hover a span { color: #e9e7e1; }
+.game p.choice em { display: block; font-size: 11.5pt; font-style: italic; }
+.game p.choice.shut em { color: #d8653f; }
+.game .roll .sum, .game .roll .effect { font: 400 11.5pt var(--geologica); letter-spacing: 1px; color: #e9e7e1; text-shadow: 0 1px 6px #000, 0 0 2px #000; animation: spIn .4s .35s ease-out both; }
+.game .roll .effect { font-size: 13pt; letter-spacing: 2px; text-transform: uppercase; animation-delay: .7s; }
+.game .roll.win .effect { color: #8ff0c9; }
+.game .roll.lose .effect { color: #ff9a78; }
+
+/* Ctrl+K: the keyboard controls. */
+.game .keys-screen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: start center; padding: 11vh 20px 20px; background: rgba(6,5,4,.66); animation: keysFade .16s ease-out both; }
+@keyframes keysFade { from { opacity: 0; } }
+.game .keys { display: flex; flex-direction: column; width: min(660px, 100%); max-height: 76vh; background: #12100e; border: 1px solid #3a352f; border-top: 3px solid #be3c1c; box-shadow: 0 30px 80px #000; color: #c9c2b2; animation: spIn .2s ease-out both; }
+.game .keys header { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid #2b2723; }
+.game .keys h2 { margin: 0; background: #e9e7e1; color: #111; padding: 4px 13px 2px; font: 600 15pt var(--geologica); text-transform: uppercase; }
+.game .keys input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: 15pt var(--spectral); }
+.game .keys input::placeholder { color: #8b8576; font-style: italic; }
+.game .keys .list { overflow-y: auto; padding: 4px 8px 12px; }
+.game .keys h3 { margin: 14px 12px 4px; color: #d8653f; font: 400 9.5pt var(--geologica); letter-spacing: 2px; text-transform: uppercase; }
+.game .keys .list button { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; padding: 6px 12px; background: none; border: 0; border-left: 3px solid transparent; color: #c9c2b2; font: 14pt/1.3 var(--spectral); text-align: left; cursor: pointer; }
+.game .keys .list button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game .keys .list button.on { background: #26201c; border-color: #be3c1c; color: #fff; }
+.game .keys .list button:disabled { color: #8b8576; cursor: default; }
+.game .keys .combo { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.game .keys .combo i { font-style: normal; color: #8b8576; }
+.game .keys kbd, .game .keys-hint kbd { display: inline-block; min-width: 24px; box-sizing: border-box; padding: 3px 7px 2px; border: 1px solid #5d584f; border-bottom-width: 2px; border-radius: 3px; background: #1d1916; color: #e9e7e1; font: 400 9.5pt/1.2 var(--geologica); text-align: center; }
+.game .keys .none { margin: 18px 12px; font: italic 13pt var(--spectral); color: #8b8576; }
+.game .keys footer { display: flex; gap: 20px; padding: 9px 20px; border-top: 1px solid #2b2723; color: #8b8576; font: 400 9.5pt var(--geologica); }
+.game .keys-hint { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; padding: 0; background: none; border: 0; color: #8b8576; font: 400 9pt var(--geologica); letter-spacing: 1px; cursor: pointer; }
+.game .keys-hint:hover { color: #fff; }
+.game .keys-hint kbd { min-width: 0; padding: 2px 5px 1px; font-size: 8pt; }
+
+/* INFO: what your messages say around the skill (character/SkillAround.tsx). */
+.game .sp-around { padding-left: 0; }
+.game .sp-wait { margin: 14px 0; color: #8b8576; }
+.game .sp-around .months { display: flex; align-items: flex-end; gap: 5px; margin: 10px 0 4px; }
+.game .sp-around .months span { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.game .sp-around .months i { width: 100%; background: var(--c); opacity: .5; }
+.game .sp-around .months .peak i, .game .sp-around .months span:hover i { opacity: 1; }
+.game .sp-around .months em { height: 20px; font-style: normal; font-size: 10.5pt; white-space: nowrap; color: #e9e7e1; }
+.game .sp-around .months small { margin-top: 3px; font-size: 10pt; color: #8b8576; }
+.game .sp-around .who { padding: 0; list-style: none; }
+.game .sp-around .who li { display: flex; justify-content: space-between; gap: 14px; color: #e9e7e1; }
+.game .sp-around .who li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game .sp-around .who li span:last-child { flex: none; color: #8b8576; }
+
+/* The character sheet, as the game lays it out: four rows of an attribute and its six
+   skills, filling the screen's height, and the picked skill down the right. */
+.game .editor.sheet { display: flex; overflow: hidden; background: linear-gradient(100deg, #0b1114 0%, #10191c 55%, #0a0d0e 100%); font-family: var(--geologica); color: #e9e7e1; }
+.game .editor .diamonds { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: .5em; font-size: 10px; }
+.game .editor .diamonds i { width: .85em; height: .85em; margin: .15em; box-sizing: border-box; border: 1px solid #e9e7e1; transform: rotate(45deg); }
+.game .editor .diamonds i.on { background: #fff; border-color: #fff; }
+.game .editor.sheet .grid { flex: 1; min-width: 0; display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; padding: clamp(16px, 4vh, 44px) clamp(10px, 1.2vw, 24px) clamp(14px, 3vh, 34px); box-sizing: border-box; height: 100%; }
+.game .editor.sheet .grid section { display: grid; grid-template-columns: minmax(96px, 1.25fr) repeat(6, minmax(0, 1fr)); gap: clamp(5px, .6vw, 12px); min-height: 0; }
+.game .editor.sheet .grid header { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1vh; min-width: 0; }
+.game .editor.sheet .grid header > b { font: 600 clamp(38px, 11vh, 118px)/.9 var(--geologica); color: #fff; }
+.game .editor.sheet .grid header .diamonds { font-size: clamp(10px, 1.5vh, 16px); }
+.game .editor.sheet .grid .attr { font: 400 clamp(11px, 2.4vh, 25px)/1 var(--geologica); text-transform: uppercase; }
+.game .editor.sheet .grid .tag { position: absolute; right: 0; top: 74%; width: 26%; max-width: 40px; height: 12px; background: var(--c); }
+.game .editor.sheet .grid .set { display: flex; gap: 6px; }
+.game .editor.sheet .grid .set button { width: 34px; height: 24px; padding: 0; border: 0; border-radius: 0; background: var(--c); color: #0d0c0b; font: 600 13pt/1 var(--geologica); cursor: pointer; }
+.game .editor.sheet .grid .set button:hover:not(:disabled) { background: #fff; }
+.game .editor.sheet .grid .set button:disabled { opacity: .3; cursor: default; }
+.game .editor.sheet .card { position: relative; min-width: 0; height: 100%; padding: 0; overflow: hidden; border: 1px solid #3d4544; border-radius: 0; background: #0a0a0a; color: #fff; cursor: pointer; }
+.game .editor.sheet .card > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; transition: filter .25s; }
+.game .editor.sheet .card.grey > img:first-child { filter: grayscale(1) brightness(.72); }
+.game .editor.sheet .card:hover { border-color: #a7adab; }
+.game .editor.sheet .card:hover > img:first-child { filter: brightness(1.12); }
+.game .editor.sheet .card.grey:hover > img:first-child { filter: grayscale(1) brightness(1); }
+.game .editor.sheet .card.on, .game .editor.sheet .card:focus-visible { border-color: #fff; outline: 3px solid #fff; outline-offset: 0; }
+.game .editor.sheet .card .crown { position: absolute; top: 4%; left: 50%; width: 46%; height: auto; transform: translateX(-50%); }
+.game .editor.sheet .card .foot { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: .7vh; padding: 5vh 4px 5px; background: linear-gradient(transparent, rgba(0,0,0,.88) 62%); }
+.game .editor.sheet .card .diamonds { font-size: clamp(7px, 1.15vh, 12px); }
+.game .editor.sheet .card .line { display: flex; align-items: center; gap: 4px; width: 100%; }
+.game .editor.sheet .card .name { flex: 1; min-width: 0; font: 400 clamp(7.5px, min(.78vw, 1.55vh), 16px)/1.08 var(--geologica); text-transform: uppercase; text-align: center; overflow-wrap: anywhere; hyphens: manual; }
+.game .editor.sheet .card.on .name { background: #fff; color: #111; padding: 2px 1px; }
+.game .editor.sheet .card .line b { flex: none; min-width: 1.35em; padding: .14em .12em; background: #fff; color: #111; font: 600 clamp(11px, 2.3vh, 24px)/1 var(--geologica); text-align: center; clip-path: polygon(3% 4%, 97% 0, 100% 95%, 92% 100%, 0 97%); }
+/* A point to spend: the next diamond it would fill glows. */
+.game .editor.sheet .card.open .diamonds i.next { border-color: #ff7a3d; box-shadow: 0 0 6px #ff7a3d; }
+
+.game .editor.sheet .side { position: relative; flex: none; display: flex; flex-direction: column; width: clamp(300px, 26vw, 500px); min-height: 0; background: rgba(9,8,7,.72); }
+.game .editor.sheet .side h2 { flex: none; margin: 0; padding: .5em 64px .42em 1em; background: #ecebe7; color: #111; font: 600 clamp(15px, 1.7vw, 32px)/1 var(--geologica); text-transform: uppercase; text-align: center; clip-path: polygon(0 0, 100% 0, 100% 92%, 72% 100%, 31% 94%, 0 100%); }
+.game .editor.sheet .panel-x { top: 6px; right: 8px; width: 34px; height: 34px; border: 0; background: transparent; color: #111; }
+.game .editor.sheet .panel-x:hover { background: #be3c1c; color: #fff; }
+.game .editor.sheet .skill-panel { flex: 1; min-height: 0; box-sizing: border-box; width: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px clamp(14px, 1.4vw, 26px) 28px; scrollbar-width: thin; scrollbar-color: #5d584f transparent; }
+.game .editor.sheet .sp-picture { height: clamp(150px, 38vh, 440px); }
+.game .editor .sp-picture > .diamonds { position: absolute; left: 0; right: 0; bottom: 14px; gap: .6em; font-size: 19px; }
+.game .editor.sheet .skill-panel #panel-skill-title { background: #ecebe7; font: 400 clamp(15px, 1.55vw, 28px)/1.2 var(--geologica); clip-path: polygon(0 5%, 100% 0, 99.4% 100%, .5% 95%); }
+.game .editor.sheet .sp-line { padding-bottom: 8px; border-bottom: 1px solid #3a352f; font: 400 13pt/1.35 var(--spectral); }
+.game .editor.sheet .sp-sum { align-items: flex-start; }
+.game .editor.sheet .sp-sum li { font: 400 13pt/1.4 var(--spectral); }
+.game .editor.sheet .spend { margin: 16px 0 18px; font: 500 11.5pt/1.4 var(--geologica); }
+.game .editor.sheet .spend p { margin: 0 0 2px; text-transform: uppercase; }
+.game .editor.sheet .spend p:only-of-type { text-transform: none; font-weight: 400; color: #c9c2b2; }
+.game .editor.sheet .spend .points { display: flex; align-items: center; gap: 10px; }
+.game .editor.sheet .spend .points .diamonds { font-size: 15px; }
+.game .editor.sheet .skill-panel .levelup { display: inline-flex; align-items: stretch; margin-top: 10px; background: #d8431c; color: #fff; font: 400 15pt/1 var(--geologica); text-transform: uppercase; }
+.game .editor.sheet .skill-panel .levelup span { padding: 10px 18px 9px; }
+.game .editor.sheet .skill-panel .levelup i { display: grid; place-items: center; width: 40px; background: rgba(0,0,0,.24); font-style: normal; }
+.game .editor.sheet .skill-panel .levelup:hover:not(:disabled) { background: #f05a30; }
+.game .editor.sheet .skill-panel .levelup:disabled { background: #4a4a48; color: #a09d96; cursor: default; }
+.game .editor.sheet .side footer { flex: none; padding: 12px clamp(14px, 1.4vw, 26px) 16px; background: #0d0b0a; border-top: 1px solid #3a352f; }
+.game .editor.sheet .side footer p { margin: 0 0 9px; font: 400 12.5pt/1.35 var(--spectral); color: #e9e7e1; }
+.game .editor.sheet .side footer p.bad { color: #ff8a63; }
+.game .editor.sheet .side footer div { display: flex; gap: 6px; }
+.game .editor.sheet .side footer button { padding: 10px 12px 9px; border: 0; border-radius: 0; font: 500 11pt/1.1 var(--geologica); text-transform: uppercase; cursor: pointer; }
+.game .editor.sheet .side footer .accept { flex: 1; background: #a8240f; color: #fff; }
+.game .editor.sheet .side footer .accept:hover:not(:disabled) { background: #cf3718; }
+.game .editor.sheet .side footer .revert { background: #2f2b28; color: #e9e7e1; }
+.game .editor.sheet .side footer .revert:hover:not(:disabled) { background: #48423d; }
+.game .editor.sheet .side footer button:disabled { opacity: .4; cursor: default; }
+/* On a phone: a page that scrolls, the skill under the cards. */
+@media (max-width: 899px) {
+  .game .editor.sheet { display: block; overflow-y: auto; }
+  .game .editor.sheet .grid { display: block; height: auto; padding: 56px 10px 10px; }
+  .game .editor.sheet .grid section { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
+  .game .editor.sheet .grid header { grid-column: 1 / -1; flex-direction: row; gap: 12px; }
+  .game .editor.sheet .grid header > b { font-size: 34px; }
+  .game .editor.sheet .grid .tag { display: none; }
+  .game .editor.sheet .card { aspect-ratio: 368 / 512; height: auto; }
+  .game .editor.sheet .card .name { font-size: 9px; }
+  .game .editor.sheet .side { width: 100%; }
+  .game .editor.sheet .side footer { position: sticky; bottom: 0; }
+  .game .editor.sheet .panel-x { position: fixed; background: #ecebe7; z-index: 13; }
+}
+
+/* A notice, as the game floats them: low in the middle of the scene, clear of the text. Sizes
+   and timings from footage of the game (Notices.tsx). */
+.game .notice { position: fixed; z-index: 25; left: min(45vw, calc(96vw - 620px - 24vh)); bottom: calc(var(--hud) + 2vh); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2.6vh; pointer-events: none; color: #fffdf4; text-align: center; white-space: nowrap; }
+.game .notice svg { width: 16.4vh; height: 15.2vh; overflow: visible; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px rgba(255,244,205,.75)); animation: noticeIcon .16s linear both; }
+.game .notice .words { display: flex; flex-direction: column; align-items: center; -webkit-mask: linear-gradient(90deg, #000 46%, transparent 54%) 0 0 / 220% 100% no-repeat; mask: linear-gradient(90deg, #000 46%, transparent 54%) 0 0 / 220% 100% no-repeat; animation: noticeWords .13s linear both; }
+.game .notice .strip { padding: .16em 1.5em .12em; background: #000; font: 400 2.7vh/1.2 var(--geologica); text-transform: uppercase; clip-path: polygon(1.2% 9%, 7% 0, 30% 5%, 62% 0, 97% 4%, 100% 22%, 98.6% 46%, 99.6% 78%, 96% 100%, 70% 95%, 38% 100%, 5% 96%, 0 74%, 1.4% 48%); }
+.game .notice .strip.title { padding: .14em 1.3em .1em; font-size: 3.7vh; }
+.game .notice.leaving svg { animation: noticeIconOut .3s linear forwards; }
+.game .notice.leaving .words { animation: noticeWordsOut .3s ease-in forwards; }
+@keyframes noticeIcon { from { opacity: 0; } }
+@keyframes noticeWords { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes noticeIconOut { to { opacity: 0; } }
+@keyframes noticeWordsOut { from { transform: none; } to { transform: translateX(-46%); -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@media (max-width: 899px) { .game .notice { left: 50%; } }
+
+/* The game's bottom bar (Hud.tsx): along the foot of the painting, from the left edge to
+   the text, and right across under the other screens. Everything on it is sized from its height. */
+.game { --hud: clamp(56px, min(8.4vh, 5vw), 92px); }
+.game .hud { position: fixed; z-index: 3; left: 0; bottom: 0; width: calc(96vw - 620px); display: flex; align-items: flex-end; height: var(--hud); font: 400 calc(var(--hud) * .18)/1 var(--geologica); color: #b9b6ae; }
+.game .hud.wide { z-index: 8; width: 100%; }
+.game .hud .ctx { flex: 1; min-width: 0; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: calc(var(--hud) * .13) calc(var(--hud) * .22); height: 100%; padding: calc(var(--hud) * .05) calc(var(--hud) * .35) 0; white-space: nowrap; cursor: default; background: linear-gradient(#3b3a42 0 calc(var(--hud) * .035), transparent 0), linear-gradient(95deg, #0f1114, #14171b 40%, #1a1211); }
+.game .hud .ctx .xp { font-size: 2em; }
+.game .hud .ctx .xp small { font-size: .52em; }
+.game .hud .ctx .sent { text-align: right; color: #8b8576; }
+/* How full it is, as the marks on a strip of film. */
+.game .hud .gauge { height: calc(var(--hud) * .2); background: #35322e; -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 7px); }
+.game .hud .gauge i { display: block; min-width: 2px; height: 100%; background: #d8d4c8; transition: width .6s ease; }
+.game .hud .ctx.near .gauge i { background: #f26a00; }
+.game .hud button { border: 0; border-radius: 0; color: inherit; font: inherit; cursor: pointer; }
+.game .hud button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.game .hud .film { display: flex; height: 100%; padding: 0 calc(var(--hud) * .3); background: linear-gradient(#3b3a42 0 calc(var(--hud) * .035), transparent 0), linear-gradient(95deg, #101317, #14171b 45%, #1a1211 80%, #0f1114); }
+.game .hud .film button { position: relative; display: grid; place-items: center; width: calc(var(--hud) * 1.35); padding: calc(var(--hud) * .08) 0 0; background: none; }
+.game .hud .film svg { width: calc(var(--hud) * .56); height: calc(var(--hud) * .52); overflow: visible; }
+.game .hud .film button:hover, .game .hud .film button.on { color: #fff; }
+.game .hud .film button.on svg { filter: drop-shadow(0 0 5px rgba(255,244,205,.6)); }
+.game .hud .film button.new { color: #e2561b; }
+.game .hud .film button.new::after { content: ''; position: absolute; top: 20%; left: calc(50% + var(--hud) * .2); width: calc(var(--hud) * .2); height: calc(var(--hud) * .2); border-radius: 50%; background: #f26a00; }
+.game .hud .plate { display: flex; flex-direction: column; justify-content: center; gap: 13%; height: 128%; min-width: calc(var(--hud) * 2.5); padding: 4px calc(var(--hud) * .3) 0; text-align: left; background: linear-gradient(#4a4744 0 6%, transparent 6%), linear-gradient(100deg, #26231f, #1d1816 55%, #171312); clip-path: polygon(0 0, 100% 5%, 100% 100%, 0 100%); }
+.game .hud .plate:hover { color: #fff; }
+.game .hud.wide .plate { height: 100%; } /* flush, so it's never over a screen's own buttons */
+.game .hud .xp { font-size: 2.5em; font-weight: 300; font-variant-numeric: tabular-nums; color: #a9a59c; white-space: nowrap; }
+.game .hud .xp small { font-size: .42em; }
+.game .hud .plate:hover .xp { color: #fff; }
+.game .hud .points { display: flex; align-items: center; gap: .5em; white-space: nowrap; }
+.game .hud .diamonds { display: inline-flex; gap: .5em; font-size: .85em; }
+.game .hud .diamonds i { width: .8em; height: .8em; background: #f26a00; transform: rotate(45deg); }
+/* The bar stays with a screen open, so the screens end where it starts. */
+.game .panel-screen:not(.journal):not(.settings-screen), .game.panel-open .cabinet-screen { bottom: var(--hud); }
+@media (max-width: 899px) { .game { --hud: 58px; } }
+@media (max-width: 2099px) { .game .hud .film { padding: 0 6px; } .game .hud .film button { width: calc(var(--hud) * .92); } .game .hud .plate { min-width: 0; } }
+@media (max-width: 1439px) { .game .hud .ctx { padding: 0 calc(var(--hud) * .2); } }
+/* Too little painting left for one strip: the context goes on its own row over the rest. */
+@media (max-width: 1339px) {
+  .game .hud:not(.wide) { flex-wrap: wrap; height: auto; }
+  .game .hud:not(.wide) .film { flex: 1; height: var(--hud); padding: 0; }
+  .game .hud:not(.wide) .film button { flex: 1; width: auto; }
+  .game .hud:not(.wide) .plate { height: var(--hud); padding: 0 12px; }
+  .game .hud:not(.wide) .ctx { order: -1; flex: 0 0 100%; height: 66px; padding: 0 14px; }
+  }
+@media (max-width: 899px) { .game .hud:not(.wide) { width: 100%; } .game .column { padding-bottom: calc(var(--hud) + 66px + 8vh); } }
+@media (max-width: 699px) { .game .hud.wide .ctx { display: none; } .game .hud.wide .film { flex: 1; } .game .hud.wide .film button { flex: 1; width: auto; } }
+/* The menu comes up over the bar, not under it. */
+.game .menu { bottom: calc(var(--hud) * 1.28 + 14px); }
+@media (max-width: 1339px) { .game .menu { bottom: calc(var(--hud) + 82px); } }

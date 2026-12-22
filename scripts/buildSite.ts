@@ -67,6 +67,9 @@ if (existsSync(join(game, 'data/thoughts.json'))) {
   mkdirSync(join(site, 'assets/data'), { recursive: true });
   writeFileSync(join(site, 'assets/data/cast.json'), JSON.stringify(lines));
   writeFileSync(join(site, 'assets/data/beats.json'), JSON.stringify(loadBeats(gameDb, skillsList)));
+  // The exchanges each turn shape was read from (engine/constants/shapes.ts).
+  const { loadBits } = await import('../engine/cast/bits.ts');
+  writeFileSync(join(site, 'assets/data/bits.json'), JSON.stringify(loadBits(gameDb)));
   // The game's scenes, for how a moment unfolds: up to six per conversation, the ones with
   // choices and more skills first, to keep the download light.
   const { loadScenes } = await import('../engine/cast/scenes.ts');

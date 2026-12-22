@@ -5,7 +5,9 @@
 
 type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
-  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead' | 'remember' | 'rememberInk';
+  | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead' | 'remember' | 'rememberInk'
+  | 'experience' | 'levelUp' | 'taskGained' | 'taskDone' | 'journal' | 'page' | 'accept'
+  | 'open' | 'close' | 'fold' | 'pointUp' | 'pointDown';
 
 const SETS: Record<SetName, string[]> = {
   type: ['soona-type-01', 'soona-type-02', 'soona-type-03', 'soona-type-04', 'soona-type-05', 'soona-type-06'],
@@ -30,10 +32,27 @@ const SETS: Record<SetName, string[]> = {
   // A fact written into the ledger: a snap, then the typewriter strikes it in.
   remember: ['finger-snap'],
   rememberInk: ['evrarts-typewriter-05'],
+  // The floating notices; the journal's buckle, its pages, a task struck off; and the
+  // character sheet's ACCEPT.
+  experience: ['hover-special-01'],
+  levelUp: ['horsehead-twist-success-01'],
+  taskGained: ['evrarts-typewriter-05', 'evrarts-typewriter-06'],
+  taskDone: ['finger-snap'],
+  journal: ['buckle-01'],
+  page: ['swip-01', 'swip-03'],
+  accept: ['closed-door-01'],
+  // The menus: a screen sweeping in and out, a row unfolding, a point spent and taken back.
+  open: ['swip-02'],
+  close: ['swip-03'],
+  fold: ['cigarette-box-01'],
+  pointUp: ['orb-lamp-switch-01'],
+  pointDown: ['buckle-01'],
 };
 const VOLUME: Record<SetName, number> = {
   type: 0.25, line: 0.45, voice: 0.5, hover: 0.35, pick: 0.6, roll: 0.7, success: 0.7, failure: 0.7,
   restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5, continue: 0.4, checkAhead: 0.35, remember: 0.9, rememberInk: 0.8,
+  experience: 0.6, levelUp: 0.7, taskGained: 0.8, taskDone: 0.7, journal: 0.6, page: 0.45, accept: 0.6,
+  open: 0.5, close: 0.4, fold: 0.5, pointUp: 0.6, pointDown: 0.5,
 };
 
 // Ambience: three long beds looping under everything, each slowly swelling and receding,
@@ -250,28 +269,56 @@ async function awake(en: Engine) {
   return en.ctx.state === 'running';
 }
 
-// Is a line being spoken right now?
-export const lineSounding = () => !!speaking;
+// The newest call to speak or stop: a voice still loading when you stop it, or ask for
+// another, never starts.
+let call = 0;
+let coming = false;
+
+// Is a line being spoken right now, or about to be?
+export const lineSounding = () => !!speaking || coming;
 
 // Stop the line being spoken now, if any.
 export function stopLine() {
+  call++;
+  coming = false;
   try {
     speaking?.stop();
   } catch {}
   speaking = null;
 }
 
-export async function speakLine(url: string) {
+// A line's voice, fetched and decoded ahead, so its sound starts with its text.
+const voicesReady = new Map<string, Promise<AudioBuffer | null>>();
+export function loadLine(url: string): Promise<AudioBuffer | null> {
   const en = e();
-  if (!en || !(await awake(en))) return;
-  const buf = await fetch(url)
+  if (!en) return Promise.resolve(null);
+  const had = voicesReady.get(url);
+  if (had) return had;
+  const made = fetch(url)
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((b) => (b ? en.ctx.decodeAudioData(b) : null))
     .catch(() => null);
-  if (!buf) return;
-  try {
-    speaking?.stop();
-  } catch {}
+  voicesReady.set(url, made);
+  void made.then((b) => { if (!b) voicesReady.delete(url); }); // failed: the next ask tries again
+  if (voicesReady.size > 24) voicesReady.delete(voicesReady.keys().next().value!);
+  return made;
+}
+
+// Says a line, to its end or until it's stopped. false: it couldn't be played at all.
+export async function speakLine(url: string): Promise<boolean> {
+  stopLine();
+  const mine = call;
+  coming = true;
+  const en = e();
+  if (!en || !(await awake(en))) {
+    if (mine !== call) return true;
+    coming = false;
+    return false;
+  }
+  const buf = await loadLine(url);
+  if (mine !== call) return true;
+  coming = false;
+  if (!buf) return false;
   const src = en.ctx.createBufferSource();
   src.buffer = buf;
   // Softened: it fades in over a quarter second, and a gentle shelf takes the hard top off.
@@ -291,6 +338,7 @@ export async function speakLine(url: string) {
       done();
     };
   });
+  return true;
 }
 
 export async function playSkill(skill: string) {
