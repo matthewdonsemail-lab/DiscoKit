@@ -14,6 +14,8 @@
 //
 // and his open messages on Telegram and X (messages.ts): messages_waiting, messages_with.
 //
+// and reload (reload.ts): DiscoKit restarting itself on code it has just changed.
+//
 // The pieces: definitions.ts (what SubQ is offered), scope.ts (where they reach), files.ts,
 // bash.ts, treg.ts and mcp.ts (the tools themselves), describe.ts (a call in plain words).
 import { createScope } from './scope.ts';
@@ -22,6 +24,7 @@ import { createBashTool, refusal } from './bash.ts';
 import { web_search, web_read, treg_search, treg_get, treg_call } from './treg.ts';
 import { createMcp } from './mcp.ts';
 import { createMessageTools } from './messages.ts';
+import { createReloadTool } from './reload.ts';
 import type { LifeTools, ToolResult, ToolRunners } from './types.ts';
 
 export type * from './types.ts';
@@ -58,6 +61,7 @@ export function createTools(repo: string): LifeTools {
     mcp_call: (args) => mcp.call(args),
     messages_waiting: messages.waiting,
     messages_with: messages.with,
+    reload: createReloadTool(repo),
   };
 
   // Run one tool call; always answers with text, never throws.

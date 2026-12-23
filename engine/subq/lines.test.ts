@@ -174,3 +174,38 @@ test('it asks for little reasoning, and drops that if the API refuses it', async
   assert.equal(asked.at(-2)!.reasoning_effort, 'low');
   assert.equal(asked.at(-1)!.reasoning_effort, undefined);
 });
+
+test('a reply with options but no lines is asked for again, never taken as an answer', async () => {
+  const none = JSON.stringify({ lines: [], options: [{ text: 'Fine.' }], thought: null });
+  const r = await ask(whole(none), whole(REPLY));
+  assert.deepEqual(r.texts, texts);
+  assert.equal(r.failed.length, 1);
+  assert.match(String(asked[1].messages.at(-1)!.content), /no lines in it/);
+  assert.match(String((await ask(whole(none), whole(none))).error), /send it again/);
+});
+
+test('when the voices can open the talk themselves, it keeps the options and does not ask twice', async () => {
+  answers.push(whole(JSON.stringify({ options: [{ text: 'Fine.' }] })));
+  asked.length = 0;
+  let kept = 0;
+  const messages: ChatMessage[] = [{ role: 'user', content: 'hello' }];
+  const send = (m: ChatMessage[]) => (onText: Parameters<typeof subq.savant>[4]) => subq.savant(m, 100, null, null, onText);
+  const { reply } = await subq.streamLines({ messages, ask: send(messages), again: (m, t) => send(m)(t), onLine: () => assert.fail('there was none'), onFail: () => void kept++, linesMust: false });
+  assert.deepEqual([reply.lines, reply.options?.length, kept, asked.length], [[], 1, 1, 1]);
+});
+
+test('a line in the wrong wrapping is still a line', async () => {
+  const want = [['Logic', 'One.'], ['Drama', 'Two: sire.']];
+  for (const body of [
+    { lines: ['LOGIC — One.', 'DRAMA [Easy: Success] — Two: sire.'] },
+    { lines: ['**Logic**: One.', 'Drama -- Two: sire.'] },
+    { lines: [{ who: 'Logic', line: 'One.' }, { voice: 'Drama', text: 'Two: sire.' }] },
+    { lines: [{ Logic: 'One.' }, { Drama: 'Two: sire.' }] },
+    { voices: [{ skill: 'Logic', text: 'One.' }, { skill: 'Drama', text: 'Two: sire.' }] },
+    { lines: 'LOGIC — One.\nDRAMA — Two: sire.' },
+  ]) {
+    const r = await ask(whole(JSON.stringify({ ...body, options: [] })));
+    assert.deepEqual(r.reply?.lines?.map((l) => [String(l.skill).toLowerCase(), l.text]), want.map(([a, b]) => [a.toLowerCase(), b]), JSON.stringify(body));
+    assert.equal(r.said.length, 2);
+  }
+});

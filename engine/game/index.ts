@@ -22,6 +22,7 @@ import { contextNow } from './history.ts';
 import { voicedThought, thoughtRefs } from './thoughtVoice.ts';
 import { skillInfo } from './skillInfo.ts';
 import { runTurn, type TurnDeps } from './turn/index.ts';
+import { sayReloaded } from './turn/reloaded.ts';
 import { currentThread, closeThreads, listThreads, markTask, newThread, openThread, readJournal } from './store/index.ts';
 import { computeStats, skillAround } from '../stats/index.ts';
 import { discoveredIn } from '../thoughts/discovered.ts';
@@ -134,6 +135,7 @@ export function createLifeGame(opts: GameOptions) {
     // One turn; emit(event) gets each event as it happens (check, thinking, voice, audio, thought, options, error).
     async turn(body: TurnRequest, emit: Emit): Promise<void> {
       try {
+        if (body?.reload) return await sayReloaded(deps, current(), body.reload, emit);
         if (body?.opening) {
           const thread = current();
           if (thread.turns.length) return emit({ type: 'opened' }); // opened already

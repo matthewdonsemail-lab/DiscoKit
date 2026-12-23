@@ -16,9 +16,9 @@ const staticSite = demo || web;
 const nextConfig: NextConfig = {
   devIndicators: false, // its badge sits on the game's own buttons on a phone
   ...(staticSite ? { output: 'export' as const, pageExtensions: ['tsx'], env: web ? { NEXT_PUBLIC_DISCOKIT_WEB: '1' } : { NEXT_PUBLIC_DISCOKIT_DEMO: '1' } } : {}),
-  // The local models (transformers.js, onnxruntime) and the MCP client run as plain Node
+  // The local models (transformers.js, onnxruntime) the MCP client and pi's agents run as plain Node
   // packages on the server, not bundled.
-  serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk'],
+  serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk', '@earendil-works/pi-agent-core', '@earendil-works/pi-ai'],
   // Every route here reads live data (your messages, the thread), nothing to prerender.
   cacheComponents: false,
   turbopack: {

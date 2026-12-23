@@ -17,8 +17,11 @@ export type TurnEvent =
   | { type: 'thinking'; stage: 'ranked'; ranking: RankedSpeaker[]; speakers: RankedSpeaker[]; thoughts: RankedSpeaker[] }
   | { type: 'thinking'; stage: 'remembered'; count: number }
   | { type: 'thinking'; stage: 'planning' | 'writing' }
-  | { type: 'tool'; stage: 'call'; id: string; name: string | undefined; args: Record<string, unknown>; what: string; doing: string }
-  | { type: 'tool'; stage: 'result'; id: string; name: string | undefined; result: string; size: number }
+  | { type: 'tool'; stage: 'call'; id: string; name: string | undefined; args: Record<string, unknown>; what: string; doing: string; who?: PlanSpeaker }
+  | { type: 'tool'; stage: 'result'; id: string; name: string | undefined; result: string; size: number; who?: PlanSpeaker }
+  // What a voice made while the others talked, for his page (game/turn/room.ts). A tool event
+  // with a who is that voice's own.
+  | { type: 'work'; text: string; who: PlanSpeaker }
   | { type: 'plan'; text: string; who: PlanSpeaker[] }
   // Facts and his positions this turn settled, written into the thread's ledger (prompt/settled.ts).
   | { type: 'remembered'; items: string[] }

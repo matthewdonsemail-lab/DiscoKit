@@ -54,6 +54,21 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
         ))}
       </details>
     );
+  // A voice off doing something by itself, while the others talk.
+  if (line.kind === 'job') {
+    const { who, call } = line;
+    return (
+      <details className={`line job${call.result ? ' done' : ''}${grey}${fresh}`} style={style}>
+        <summary>
+          <img src={portrait(who.id)} alt='' />
+          <span><b className={who.cls}>{who.name.toUpperCase()}</b> {call.doing}</span>
+        </summary>
+        <p className='cmd'>{call.what}</p>
+        {call.result && <p className='out'>{call.result}{(call.size ?? 0) > call.result.length ? '\n…' : ''}</p>}
+      </details>
+    );
+  }
+  if (line.kind === 'made') return <Work text={line.text} by={line.who} className={`line work${grey}${fresh}`} style={style} />;
   // Written into the ledger: what this turn settled, announced.
   if (line.kind === 'remembered')
     return (
@@ -82,7 +97,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
 
 // What he asked for, done: the turn's finished work, open on the page above the voices. Each
 // "- " line is one item, its name first; a drafted message under it, set apart to be read.
-function Work({ text, className, style }: { text: string; className: string; style?: React.CSSProperties }) {
+function Work({ text, by, className, style }: { text: string; by?: { name: string; cls: string }; className: string; style?: React.CSSProperties }) {
   if (!text || /^\(?none\b/i.test(text)) return null;
   const items: string[] = [];
   for (const raw of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
@@ -91,13 +106,13 @@ function Work({ text, className, style }: { text: string; className: string; sty
   }
   return (
     <div className={className} style={style}>
-      <span className='head'>Done for you</span>
+      <span className='head'>Done for you{by && <> by <b className={by.cls}>{by.name}</b></>}</span>
       {items.map((x, i) => {
         const [said, draft] = x.split(/\s*\bDraft:\s*/);
         const name = /^(.{2,90}?)\s*(\((?:Telegram|X|Twitter|Discord|Instagram|Slack|LinkedIn|Reddit|Facebook|Gmail)\b[^)]*\))\s*:\s*/.exec(said!);
         return (
           <div key={i} className='item'>
-            {name && <span className='who'><b>{name[1]}</b> {name[2]!.slice(1, -1)}</span>}
+            {name && <span className='who'><b>{name[1]!.replace(/\*\*/g, '')}</b> {name[2]!.slice(1, -1)}</span>}
             <span className='said'><RichText text={name ? said!.slice(name[0].length) : said!} /></span>
             {draft && <span className='draft'><RichText text={draft.replace(/^["“]|["”]\.?$/g, '')} /></span>}
           </div>
@@ -188,11 +203,13 @@ type Step = { label: string; ms: number; detail?: string; voice?: boolean; who?:
 function TimingTree({ total, steps, className, style }: { total: number; steps: Step[]; className: string; style?: React.CSSProperties }) {
   const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   type Node = { step: Step; kids: Step[] };
-  const ready: Step[] = [], voices: Step[] = [], writing: Step[] = [], page: Step[] = [], untimed: Step[] = [];
+  const ready: Step[] = [], floor: Step[] = [], jobs: Step[] = [], voices: Step[] = [], writing: Step[] = [], page: Step[] = [], untimed: Step[] = [];
   const rounds: Node[] = [];
   let thinkingAll: Step | null = null;
   for (const x of steps) {
     if (x.page) page.push(x);
+    else if (x.label.startsWith('Job: ')) jobs.push(x);
+    else if (x.label.startsWith('The open floor')) floor.push(x);
     else if (x.label === 'Unaccounted for') untimed.push(x);
     else if (x.voice || /^Voice \d/.test(x.label)) voices.push(x);
     else if (/^(Thinking|SubQ), round \d/.test(x.label)) rounds.push({ step: x, kids: [] });
@@ -224,7 +241,7 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
     return null;
   };
   const named = (x: Step) => {
-    const label = x.label.replace(/^Lookup:\s*/, '').replace(/^Voice \d+:\s*/, '');
+    const label = x.label.replace(/^(?:Lookup|Job):\s*/, '').replace(/^Voice \d+:\s*/, '');
     if (!x.who) return label;
     const at = label.lastIndexOf(x.who.name);
     return at < 0 ? label : <>{label.slice(0, at)}<b className='nm' style={{ color: ATTR_COLOR[x.who.cls] }}>{x.who.name.toUpperCase()}</b>{label.slice(at + x.who.name.length)}</>;
@@ -261,6 +278,7 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
               : leaf({ ...r.step, label: r.step.label.replace(/^(Thinking|SubQ), /, '') }, `r${i}`),
           ), 'think', true)}
         {writing.length > 0 && folder('Writing the lines', writing.reduce((n, x) => n + x.ms, 0), writing.map(leaf), 'write', true)}
+        {floor.length > 0 && folder('The voices on their own', floor.reduce((n, x) => n + x.ms, 0), [...floor, ...jobs].map(leaf), 'floor')}
         {voices.length > 0 && folder('The voices', lastVoice, voices.map(leaf), 'voices', true)}
         {untimed.map(leaf)}
       </ul>

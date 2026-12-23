@@ -4,11 +4,14 @@
 // the passive checks rolled, and the writing pass performs it in the skills' voices, and the lines, their audio, your options and any
 // thought follow down the stream.
 import { taskOf } from '../journal.ts';
+import { readReload } from '../../reload/index.ts';
+import { reloadForPrompt } from '../../prompt/reload.ts';
+import { inBackground } from '../../utils/background.ts';
 import { ASKS, ORDERS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.ts';
 import { dealBeliefs } from '../../constants/beliefs.ts';
 import { SHAPES_ONE, SHAPES_PLAY, SHAPES_QUIET, dealShape } from '../../constants/shapes.ts';
 import { storySoFar } from '../../prompt/compact.ts';
-import { onRateWait, parseReply, savant } from '../../subq/index.ts';
+import { onRateWait } from '../../subq/index.ts';
 import { FULL_PROMPT, SCENE_TOKENS } from '../../constants/context.ts';
 import { stepClock, uncovered } from './clock.ts';
 import { speakersLines, turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, recentVoices, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled, delivery, shapesForPlan, toneOf, beliefsForPlan, beliefsIn, politics, nowForPrompt, raisedRest, withoutNags, situationsForPlan, situationIn, situationForWriter, situationScenes, failureForWriter, choicesForPlan, choicesForWriter, repliesForWriter, moveIn, movesOf, reckoning, standingOdds, isErrand, voicePast, pastForPrompt } from '../../prompt/index.ts';
@@ -25,7 +28,9 @@ import { chooseSpeakers, classOf, speakerList } from './speakers.ts';
 import { thinkItThrough } from './plan.ts';
 import { writeLines } from './write.ts';
 import { createSpeaker } from './voices.ts';
-import { allowanceOf, maySpeakAgain, mostLines } from './allowance.ts';
+import { openRoom } from './room.ts';
+import { guardSends } from './sends.ts';
+import { bySpeaker, FLOOR_PLAN } from '../../prompt/floor.ts';
 import { readTranscript } from './transcript.ts';
 import { callback, callbackForPlan, marksForPrompt, marksOf } from '../marks.ts';
 import { toOptions } from './options.ts';
@@ -110,7 +115,8 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const circling = lastYours.length >= 3 && lastYours.every((t) => ABOUT_ME.test(t) && !ASKS.test(t));
 
   // What time it is for him, and what he's done here so far.
-  const now = nowForPrompt(thread.turns, started);
+  // And that the game itself has just changed and restarted, when it has.
+  const now = [nowForPrompt(thread.turns, started), reloadForPrompt(readReload(ctx.repo), thread.turns, started)].filter(Boolean).join('\n\n');
   const marks = marksOf(thread.turns);
   // Who his choices have been making him, and what he could have said this time.
   const movesBefore = movesOf(thread.turns, skills);
@@ -154,7 +160,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     const cast = fixed
       ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.`
       : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t), spokeLately, tune);
-    plan = await thinkItThrough(ctx, { thread, message: said, memories, cabinetNow: cabinetLines, cast, shapes: fixed ? '' : [shapesForPlan(play, quiet), beliefsForPlan(believers)].filter(Boolean).join('\n\n'), ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, now, situations: fixed ? '' : situationsForPlan(near, bits), callback: fixed ? '' : callbackForPlan(callback(marks, turnNo)), choices: fixed ? '' : choicesForPlan(said, offered, movesBefore), settled: settledForPrompt(thread.settled), lost, circling, asked }, emit, timing);
+    plan = await thinkItThrough(ctx, { thread, message: said, memories, cabinetNow: cabinetLines, cast, shapes: fixed ? '' : [shapesForPlan(play, quiet), beliefsForPlan(believers), FLOOR_PLAN].filter(Boolean).join('\n\n'), ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, now, situations: fixed ? '' : situationsForPlan(near, bits), callback: fixed ? '' : callbackForPlan(callback(marks, turnNo)), choices: fixed ? '' : choicesForPlan(said, offered, movesBefore), settled: settledForPrompt(thread.settled), lost, circling, asked }, emit, timing);
     if (plan) console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
     const chose = plan && !fixed ? parseCast(plan, candidates, forced, thoughtOptions.map((r) => r.t)) : null;
     if (chose) {
@@ -234,11 +240,13 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // Those speaking bring every line they have in the game, unless the prefix holds them all.
   if (!FULL_PROMPT) messages.push({ role: 'system', content: speakersLines(ctx.init().cast, speakers.map((s) => s.id)) });
   messages.push({ role: 'system', content: brief });
+  let shownPlan: string | null = null;
   if (plan) {
     // Who the plan is for, so the page can put each one's picture by its point, and the
     // scenes the writer follows, under it, so you can see how the turn was shaped.
     const planWho = speakerList(speakers, thinking, clsOf);
     const shown = scenes.length ? `${plan}\n${scenesShown(scenes, fullText, ledger, sceneOutline)}` : plan;
+    shownPlan = shown;
     emit({ type: 'plan', text: shown, who: planWho });
     // What this turn settled, announced as it's written into the ledger.
     if (added.length) emit({ type: 'remembered', items: added });
@@ -248,9 +256,11 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   }
   // Last, nearest the writing: how to play it.
   const taken = tone === 'play' ? beliefsIn(plan, believers, speakers.map((s) => s.id)) : [];
-  // Each voice's own room this turn, from its level: the shape's line count is a floor, not
-  // a fixed cast, and the strongest voice may come back once.
-  messages.push({ role: 'system', content: `EACH VOICE'S LENGTH: ${speakers.map((s) => `${s.name} up to ${allowanceOf(me.levelOf(s.id))} words`).join(', ')}. The shape's count is a floor, not the whole: a voice can speak twice in this round, and the strongest one gets one more turn after the others, to answer what they said rather than start again.` });
+  // These are only the opening lines: after them the floor is open, and each voice decides for
+  // itself whether to come back, and with how much (floor.ts).
+  if (!fixed && speakers.length > 1) messages.push({ role: 'system', content: "HOW LONG EACH LINE IS: nothing sets it but what that voice has to say this time. One with a real thought follows it to its end, up to 90 words; a jab is three. These lines OPEN the talk. After them each voice hears the others and decides for itself whether to come back in, so don't close it, sum it up or tie it off: leave something said that somebody would have to answer." });
+  // He wants it fought out: the opening is each one's case, not the voices on themselves.
+  if (!fixed && bySpeaker(plan, 'THE CASES', speakers.map((s) => s.name)).size > 1) messages.push({ role: 'system', content: "HE WANTS THIS FOUGHT OUT. The subject is what HE should do, and THE CASES in the plan say what each voice stands for. Each opening line puts its own case, as a thing he could do, in its own way, and goes for the one before it on its merits. As loud, rude and flamboyant as he asked for. Never about the voices, who won last time, this argument, the game or its code." });
   messages.push({ role: 'system', content: delivery({ tone, shape, bits: bits[shape.id] ?? [], politics: politics(taken, bits), situation: [situationForWriter(situation, bits), check && !check.success ? failureForWriter(bits) : ''].filter(Boolean).join('\n\n'), now, choices: said && !fixed ? choicesForWriter(moves, offered, skills, speakers.map((s) => s.id)) : '', replies: repliesForWriter({ seed: thread.id, turnNo, quiet: tone === 'quiet', asked, tipped: !!tipped, bits }), spoke: spoke.slice(-40).map((t) => t.text), direct, voices: names.length }) });
   console.log(`[life] played: ${tone}, ${shape.id}${situation ? `, ${situation.id}` : ''}${taken.map((b) => `, ${b.id}`).join('')}${moves.at(-1)?.self ? `; being ${moves.at(-1)!.self!.id}${tipped ? ' (the reckoning)' : ''}` : ''}`);
 
@@ -259,23 +269,25 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const restful = (fixed && !opening) || raisedRest(said);
   const tidy = (text: string) => (restful ? text : withoutNags(text));
   const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, turn: turnNo, thinking, passives, check, streamed, emit, timing });
-  const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say });
-  // The turn after: the strongest voice that spoke hears the round it was part of and decides
-  // for itself whether it has another turn in it -- its own length, its own line, answering
-  // what the others said instead of starting again. One only, and only while the round is short.
-  const strongest = [...speakers].sort((a, b) => me.levelOf(b.id) - me.levelOf(a.id))[0];
-  if (strongest && maySpeakAgain({ level: me.levelOf(strongest.id), spoken: speaker.voices.filter((v) => v.id === strongest.id).length, round: speaker.voices.length, most: mostLines(shape.lines) })) {
-    const at = Date.now();
-    try {
-      const again = await savant([...messages, { role: 'system', content: `THE TURN AFTER. The round is written. ${strongest.name} has heard every line of it and gets one more turn: at most ${allowanceOf(me.levelOf(strongest.id))} words, building on the last line -- agreeing with it and pushing further, or refusing it -- not starting again, not summarising, not naming anyone else's line. JSON only, the same shape as before: {"lines":[{"skill":"${strongest.name}","text":"..."}],"options":[]}.` }], Math.max(600, allowanceOf(me.levelOf(strongest.id)) * 8), null, null);
-      for (const l of (parseReply(again.text).lines ?? []).slice(0, 1)) speaker.say({ ...l, skill: strongest.name });
-      timing.push({ label: `${strongest.name} takes another turn`, ms: Date.now() - at, detail: `decided after the round: ${speaker.voices.length} lines in, ${again.usage?.completion_tokens ?? 0} tokens out` });
-    } catch (e) {
-      timing.push({ label: `${strongest.name} takes another turn`, ms: Date.now() - at, detail: `nothing written: ${message(e)}` });
-    }
+  const together = !fixed && speakers.length > 1;
+  const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say, linesMust: fixed });
+  // Then the floor is open: each voice is an agent of its own (room.ts), hears what was said and
+  // decides for itself whether it comes in, to whom, how long it takes, and whether to go and
+  // look something up or do something first. Written while the lines before
+  // are being spoken, so there's no waiting for it.
+  // If the writer sent no lines that could be said, they open the talk themselves.
+  if (together || (!fixed && !speaker.voices.length)) {
+    await openRoom({
+      ctx, speakers, names, speaker, turns: thread.turns, about, plan: shownPlan ?? plan, asked, now, tone, emit, timing,
+      failed: (id) => passives.get(id)?.success === false || (check?.id === id && !check.success),
+      call: guardSends(ctx.tools, thread.turns, about),
+      onPlan: (p) => { if (mine != null) db.prepare('update turns set plan = ? where id = ?').run(p, mine); },
+    });
   }
   seq = speaker.seq();
   const { voices, spoken } = speaker;
+  // Never only options, as if that were an answer.
+  if (!voices.length) throw new Error('none of the voices got a line out; your message is saved and back in the box, send it again');
   if (voices.length) me.saidRaised();
 
   const fresh = toOptions(reply.options ?? [], skills, me.levelOf, { marks: marksOf(thread.turns.concat(said ? [{ who: 'You', text: said, check }] : [])), standing: standingOdds(moves), restful, errands: asked || tipped ? 1 : 0 });
@@ -293,7 +305,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   seq = settledThoughts.seq;
   // The thoughts take in what he's just said, while the voices are made. One that came or
   // finished is told once it's his, but never keeps his next reply waiting on it.
-  const shaping = cabinet.own.shape();
+  const shaping = inBackground(cabinet.own.shape());
 
   const task = mine != null ? taskOf(plan) : null;
   if (task) emit({ type: 'task', title: task.title });
@@ -317,6 +329,6 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   if (settledThoughts.waiting()) await Promise.race([shaping, new Promise((ok) => setTimeout(ok, THOUGHT_WAIT))]);
   settledThoughts.tell(emit);
   // Enough of it said: the older lines are folded away while you read.
-  if (played.id === thread.id) void compact(ctx, played).catch((e: unknown) => console.error('[life] compaction failed:', message(e)));
+  if (played.id === thread.id) void inBackground(compact(ctx, played)).catch((e: unknown) => console.error('[life] compaction failed:', message(e)));
   return { voices, check, options, ranking };
 }

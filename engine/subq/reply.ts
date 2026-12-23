@@ -15,5 +15,5 @@ export function keepFailed(out: SavantResult, err: Error): void {
     mkdirSync(dir, { recursive: true });
     writeFileSync(resolve(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.txt`), `finish: ${out.finish}\nerror: ${err.message}\n\n${out.text}`);
   } catch {}
-  console.error('[life] reply did not parse:', out.finish, err.message);
+  console.error('[life] reply could not be used:', out.finish, err.message);
 }

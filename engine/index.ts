@@ -9,6 +9,8 @@ export { loadStats, computeStats } from './stats/index.ts';
 export { logSearch, toHit, skillQuery } from './search/index.ts';
 export { embed, indexOf } from './embed/index.ts';
 export { overused } from './prompt/index.ts';
+export { readReload, goingDown, cameBack, type ReloadNote } from './reload/index.ts';
+export { backgroundDone } from './utils/background.ts';
 export { localEnv } from './utils/env.ts';
 export { ENV_SETTINGS, readEnvSettings, writeEnvSettings, type EnvSetting, type EnvValue } from './config/envFile.ts';
 export { logStatus, startSignIn, finishSignIn, signOut, type LogStatus, type PendingSignIn } from './logAccess/index.ts';

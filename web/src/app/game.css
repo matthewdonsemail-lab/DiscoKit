@@ -335,6 +335,22 @@
 .game details.ptree .leaf.who > img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
 .game details.ptree .leaf.who b { font: 500 8.5pt var(--geologica); letter-spacing: 1.3px; margin-right: 3px; }
 
+/* A voice off doing something by itself while the others talk: its face, its name, what it's at. */
+.game details.job { margin: 10px 0 10px -20px; padding: 6px 12px; border-left: 2px solid #6cc6ce66; background: #1b171580; text-indent: 0; }
+.game details.job * { text-indent: 0; }
+.game details.job > summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; font: italic 400 12.5pt/1.35 var(--spectral); color: #a49c8a; overflow-wrap: anywhere; }
+.game details.job > summary::-webkit-details-marker { display: none; }
+.game details.job > summary img { flex: none; width: 26px; height: 34px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
+.game details.job > summary b { margin-right: 5px; font: 500 9pt var(--geologica); letter-spacing: 1.3px; }
+.game details.job > summary::after { content: '✓'; margin-left: auto; font-style: normal; color: #6cc6ce; }
+.game details.job:not(.done) > summary::after { content: '…'; animation: job-away 1.2s ease-in-out infinite; }
+.game details.job > summary:hover { color: #d3ccb8; }
+.game details.job .cmd { margin: 6px 0 0; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; overflow-wrap: anywhere; }
+.game details.job .out { max-height: 220px; overflow: auto; margin: 6px 0 4px; padding: 8px 10px; background: rgba(0,0,0,.35); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 9pt/1.45 var(--geologica); color: #8b8576; }
+.game .line.work .head b { font: inherit; font-weight: 600; letter-spacing: inherit; }
+@keyframes job-away { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .game details.job:not(.done) > summary::after { animation: none; } }
+
 /* Links in the lines: the red of a red check. People: their picture inline, before the name. */
 .game a.link { color: #d8431c; text-decoration: underline; text-decoration-color: #d8431c66; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color .2s, text-decoration-color .2s; word-break: break-word; }
 .game a.link:hover { color: #ff6a3d; text-decoration-color: #ff6a3d; }

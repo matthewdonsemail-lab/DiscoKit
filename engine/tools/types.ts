@@ -16,13 +16,15 @@ export type ToolName =
   | 'mcp_call'
   | 'web_read'
   | 'messages_waiting'
-  | 'messages_with';
+  | 'messages_with'
+  | 'reload';
 
 // One parameter of a tool, in JSON Schema.
 export type ToolProperty = {
   type: string;
   description?: string;
   additionalProperties?: boolean;
+  items?: { type: string };
 };
 
 export type ToolParameters = {
@@ -70,6 +72,8 @@ export interface McpCallArgs extends About { server?: string; tool?: string; arg
 export interface MessagesWaitingArgs extends About { platform?: string; limit?: number }
 export interface MessagesWithArgs extends About { platform?: string; who?: string; limit?: number }
 
+export interface ReloadArgs extends About { title?: string; changes?: string[]; voice?: string; line?: string }
+
 export interface ToolArgs {
   read: ReadArgs;
   write: WriteArgs;
@@ -85,6 +89,7 @@ export interface ToolArgs {
   web_read: WebReadArgs;
   messages_waiting: MessagesWaitingArgs;
   messages_with: MessagesWithArgs;
+  reload: ReloadArgs;
 }
 
 // What one tool answers: always text, sometimes later.

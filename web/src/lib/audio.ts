@@ -11,7 +11,7 @@ type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
   | 'tick' | 'lamp' | 'passivePass' | 'passiveFail' | 'continue' | 'checkAhead' | 'remember' | 'rememberInk'
   | 'experience' | 'levelUp' | 'taskGained' | 'taskDone' | 'journal' | 'page' | 'accept'
-  | 'open' | 'close' | 'fold' | 'pointUp' | 'pointDown';
+  | 'open' | 'close' | 'fold' | 'pointUp' | 'pointDown' | 'reloading' | 'reloaded' | 'reloadedRing';
 
 const SETS: Record<SetName, string[]> = {
   type: ['soona-type-01', 'soona-type-02', 'soona-type-03', 'soona-type-04', 'soona-type-05', 'soona-type-06'],
@@ -51,12 +51,17 @@ const SETS: Record<SetName, string[]> = {
   fold: ['cigarette-box-01'],
   pointUp: ['orb-lamp-switch-01'],
   pointDown: ['buckle-01'],
+  // DiscoKit restarting on its own change: time slows to a stop, then runs back up and rings.
+  reloading: ['cutscene-slowdown-01'],
+  reloaded: ['cutscene-slowdown-revers-01'],
+  reloadedRing: ['horsehead-twist-success-01'],
 };
 const VOLUME: Record<SetName, number> = {
   type: 0.25, line: 0.45, voice: 0.5, hover: 0.35, pick: 0.6, roll: 0.7, success: 0.7, failure: 0.7,
   restart: 0.6, tick: 0.4, lamp: 0.75, passivePass: 0.45, passiveFail: 0.5, continue: 0.4, checkAhead: 0.35, remember: 0.9, rememberInk: 0.8,
   experience: 0.6, levelUp: 0.7, taskGained: 0.8, taskDone: 0.7, journal: 0.6, page: 0.45, accept: 0.6,
   open: 0.5, close: 0.4, fold: 0.5, pointUp: 0.6, pointDown: 0.5,
+  reloading: 0.7, reloaded: 0.7, reloadedRing: 0.8,
 };
 
 // Ambience: three long beds looping under everything, each slowly swelling and receding,

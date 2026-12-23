@@ -8,8 +8,9 @@
 import type { AppStore } from '~/store';
 import { game } from '~/store/gameSlice';
 import { runTurn, PAGE, followed, sounding } from './turn';
+import { justReloaded, type Reload } from './reload';
 
-type LiveTurn = { id: string; from: number; body: { say?: string; option?: never; opening?: boolean; page?: string } };
+type LiveTurn = { id: string; from: number; body: { say?: string; option?: never; opening?: boolean; reload?: string; page?: string } };
 type Saved = { id: number; turns: { who: string; text: string }[] };
 // How the page lays a saved thread out (Game.tsx has the way, for its first load).
 export type Lay = (saved: Saved, live: LiveTurn | null) => void;
@@ -27,6 +28,8 @@ export function followGame(store: AppStore, lay: Lay): () => void {
   let thread: number | null = null;
   let typedAt = 0;
   let over = false;
+  let waiting: Reload | null = null; // it has changed itself, and restarts when it's quiet here
+  let back: Reload | null = null; // it has just come back, to be announced
 
   const free = () => { const s = store.getState().game; return !document.hidden && !s.busy && !s.loading; };
 
@@ -56,23 +59,44 @@ export function followGame(store: AppStore, lay: Lay): () => void {
   }
 
   function refresh() {
-    if (!stale || !free() || sounding() || Date.now() - typedAt < TYPING) return;
+    // Mid-restart, the new page the moment there's one to be had.
+    if (stale && store.getState().game.reload?.stage === 'down') return location.reload();
+    if (!stale || waiting || !free() || sounding() || Date.now() - typedAt < TYPING) return;
     location.reload(); // what's in the box is kept (ChatBox)
+  }
+
+  // Quiet here: the voices are done and you aren't in the middle of typing. The server restarts
+  // once every screen says so (server/reload.ts).
+  function settle() {
+    if (!free() || sounding() || store.getState().game.reload) return;
+    if (back && !stale) {
+      const reload = back;
+      back = null;
+      if (justReloaded(reload)) store.dispatch(game.setReload({ stage: 'back', ...reload }));
+    } else if (waiting && Date.now() - typedAt >= TYPING) {
+      void fetch('/api/reload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quiet: PAGE }) }).catch(() => {});
+    }
   }
 
   function open() {
     if (source || over || document.hidden) return;
     heardAt = Date.now();
-    const es = (source = new EventSource('/api/live'));
+    const es = (source = new EventSource(`/api/live?page=${PAGE}`));
     es.onmessage = (m) => {
       heardAt = Date.now();
-      const e = JSON.parse(m.data) as { type: string; boot?: string; version?: number };
+      const e = JSON.parse(m.data) as { type: string; boot?: string; version?: number; reload?: Reload | null };
       if (e.type === 'hello') {
         first ??= { boot: e.boot!, version: e.version! };
         if (first.boot !== e.boot || first.version !== e.version) stale = true;
+        waiting = e.reload?.state === 'ready' ? e.reload : null;
+        if (e.reload?.state === 'back') back = e.reload;
         void catchUp();
       } else if (e.type === 'version') stale = true;
-      else if (e.type === 'turn' || e.type === 'moved') void catchUp();
+      else if (e.type === 'reload') waiting = e.reload ?? null;
+      else if (e.type === 'reloading' && e.reload) {
+        waiting = null;
+        store.dispatch(game.setReload({ stage: 'down', ...e.reload }));
+      } else if (e.type === 'turn' || e.type === 'moved') void catchUp();
     };
   }
   function close() {
@@ -96,6 +120,7 @@ export function followGame(store: AppStore, lay: Lay): () => void {
     open();
     if (again) void catchUp();
     refresh();
+    settle();
   }, 1000);
   return () => {
     over = true;

@@ -1,6 +1,7 @@
 // The game screen: the thread's lines, your options, and what's on screen around them
 // while a turn plays (the deciding block, the check card, the roll, the portrait).
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { Reload } from '~/lib/reload';
 
 export type Panel = 'cabinet' | 'character' | 'journal' | 'settings' | null;
 export type Cls = 'int' | 'psy' | 'fys' | 'mot' | 'thought' | string;
@@ -30,6 +31,9 @@ export type Line =
   | { key: number; kind: 'note'; text: string; greyed?: boolean }
   // What the writer looked up before writing the turn (its tool calls), kept in the turn.
   | { key: number; kind: 'context'; calls: ToolCall[]; greyed?: boolean }
+  // One thing a voice went off and did by itself while the others talked, and what it made.
+  | { key: number; kind: 'job'; who: PlanWho; call: ToolCall; greyed?: boolean }
+  | { key: number; kind: 'made'; who: PlanWho; text: string; greyed?: boolean }
   // Where the turn's time went, step by step (shown folded at the end of the turn).
   | { key: number; kind: 'timing'; total: number; steps: TimingStep[]; greyed?: boolean }
   // How the turn was thought through before the skills spoke (the plain thinking pass).
@@ -71,6 +75,7 @@ type GameState = {
   keys: boolean; // the keyboard controls (Ctrl+K) are up
   focusSkill: string | null; // the skill your character should open on
   newTask: boolean; // a task gained since the journal was last open
+  reload: (Reload & { stage: 'down' | 'back' }) | null; // DiscoKit restarting on its own change, and back
   notices: Notice[]; // floating over the screen, one at a time
   panel: Panel; // a screen open over the game: the Thought Cabinet or your character
   continue: boolean; // CONTINUE is showing under the line just said
@@ -94,6 +99,7 @@ const initialState: GameState = {
   keys: false,
   focusSkill: null,
   notices: [],
+  reload: null,
   newTask: false,
   panel: null,
   continue: false,
@@ -131,6 +137,9 @@ const gameSlice = createSlice({
       state.notices.push(keyed(a.payload));
       if (a.payload.kind === 'task') state.newTask = true;
     },
+    setReload(state, a: PayloadAction<GameState['reload']>) {
+      state.reload = a.payload;
+    },
     journalSeen(state) {
       state.newTask = false;
     },
@@ -143,6 +152,9 @@ const gameSlice = createSlice({
     setLineAudio(state, a: PayloadAction<{ key: number; audio: string }>) {
       const l = state.lines.find((x) => x.key === a.payload.key);
       if (l && l.kind === 'voice') l.audio = a.payload.audio;
+    },
+    jobDone(state, a: PayloadAction<{ id: string; result: string; size: number }>) {
+      for (const l of state.lines) if (l.kind === 'job' && l.call.id === a.payload.id) Object.assign(l.call, a.payload);
     },
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));

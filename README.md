@@ -108,6 +108,20 @@ Settings also shows how the game reads your life (log on this computer, or signe
 
 ---
 
+### The voices run the talk
+
+The opening lines are written together, then the floor is open. Each voice is an agent of its own, on [pi](https://github.com/earendil-works/pi)'s agent library, with the game's tools: it hears what was just said and decides for itself whether to come back in, who to answer and how long to go on. The one that needs it most speaks, the rest hear that, and it goes round again until nobody has more to say.
+
+A voice can also go off and do something first: read your messages, open a database, search the web. The others talk on, it's told what they say, and it comes back with what it found. Each trip shows in the talk with the voice's face; open it to see what it ran and what came back. Any voice can look; only one the turn gave a job to can change anything, one change at a time, and a message is only ever drafted until you say to send it. Ask them what you should do and each one stands for a different thing, they fight it out, and the one the others give it to has the last word.
+
+[engine/agents/](engine/agents) (a voice, SubQ behind it, the shared tools), [engine/game/turn/room.ts](engine/game/turn/room.ts) and [floor.ts](engine/game/turn/floor.ts), [engine/prompt/floor.ts](engine/prompt/floor.ts). The turn's timing shows who went where and what it took.
+
+### It changes itself
+
+Ask for something about DiscoKit to be different (how the voices talk, what the page looks like, what it can do) and it edits its own code during the turn, then calls its `reload` tool. That runs the typechecks and tests first; a change that fails goes back to be fixed, and nothing restarts on it. Once you've heard the turn, the whole process stops and starts again (about 8 seconds), the page says **DiscoKit has Reloaded** with a sound and what changed, and the voice the change touched most says something about it. For your next two messages every voice knows what's different about it.
+
+Anything else on this computer that edits the code can ask for the same: `POST /api/reload` with `{ title, changes, voice, line }` and the game's own `Origin`. It works under `npm --prefix web run dev` ([engine/reload/](engine/reload), [web/src/server/reload.ts](web/src/server/reload.ts)).
+
 ### On your phone
 
 <p>
@@ -152,6 +166,7 @@ Everything is TypeScript. `npm run typecheck` checks the engine, the scripts, th
 | `engine/game/store/` | `data/life.db`: threads, their lines and the cabinet |
 | `engine/prompt/` | What the writer is told: the cached prefix, each turn's brief, the thinking pass, the house style |
 | `engine/subq/` | SubQ Savant: the key, pacing under the rate limit, the call, the tool loop, parsing the reply |
+| `engine/reload/` | DiscoKit changing itself: the checks before a restart, and the note the new process reads |
 | `engine/voice/` | The voices: Pocket TTS cloning, queueing in order, mastering (and Inworld) |
 | `engine/tools/` | SubQ's tools (bash, files, the web, treg), and the bridge to your MCP servers |
 | `data/music/` | Your music: drop songs in and they play in the background, one after another (kept out of git) |

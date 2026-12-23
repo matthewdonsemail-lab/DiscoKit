@@ -151,6 +151,8 @@ export interface TurnRequest {
   say?: string;
   option?: Option | null;
   opening?: boolean;
+  // DiscoKit has restarted itself: the id of its note, whose first line is to be said.
+  reload?: string;
 }
 
 export interface TurnResult {

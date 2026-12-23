@@ -68,7 +68,7 @@ export function castAsk(candidates: SkillRank[], cards: SkillCards | null | unde
 
 // The plan's headings (prompt/plan.ts). Only these end a section: a belief, a situation or a
 // self is named in capitals too, often alone on its line.
-const HEADINGS = new Set(["WHAT HE'S REALLY ASKING", "WHAT'S TRUE", 'THE WORK', 'STILL OWED', 'THE ANSWER', 'WHAT WOULD HELP', 'THE TASK', "WHAT'S SETTLED", "WHO HE'S BEING", 'SIDED WITH', 'SHUT DOWN', 'THE SITUATION', 'THE TONE', "WHAT'S FUNNY", 'THE POLITICS', 'WHO SPEAKS', 'THE THOUGHT', 'THE BEAT', 'THE EXCHANGE', 'SCENES FROM THE GAME']);
+const HEADINGS = new Set(["WHAT HE'S REALLY ASKING", "WHAT'S TRUE", 'THE WORK', 'STILL OWED', 'THE ANSWER', 'WHAT WOULD HELP', 'THE TASK', "WHAT'S SETTLED", "WHO HE'S BEING", 'SIDED WITH', 'SHUT DOWN', 'THE SITUATION', 'THE TONE', "WHAT'S FUNNY", 'THE POLITICS', 'WHO SPEAKS', 'THE CASES', 'THE JOBS', 'THE THOUGHT', 'THE BEAT', 'THE EXCHANGE', 'SCENES FROM THE GAME']);
 
 // The text under one of the plan's headings, up to the next heading.
 export function sectionOf(plan: string, head: string): string {
@@ -83,6 +83,15 @@ export function sectionOf(plan: string, head: string): string {
     out.push(l);
   }
   return out.join('\n').trim();
+}
+
+// The plan with one section's text put in place of what was there (added at the end if it had none).
+export function withSection(plan: string, head: string, text: string): string {
+  const lines = plan.split(/\r?\n/);
+  const at = lines.findIndex((l) => new RegExp(`^[\\s#*]*${head}\\s*[*]*\\s*(?::|$)`, 'i').test(l));
+  if (at < 0) return `${plan}\n${head}:\n${text}`;
+  const next = lines.findIndex((l, i) => i > at && HEADINGS.has(/^\s*#*\s*([A-Z][A-Z' ]{3,40}?)\s*(?::|$)/.exec(l.replace(/\*\*/g, '').replace(/’/g, "'"))?.[1] ?? ''));
+  return [...lines.slice(0, at), `${head}:`, text, '', ...(next < 0 ? [] : lines.slice(next))].join('\n').trimEnd();
 }
 
 // Who the plan chose, in its order, the ones that must speak first; null if it named none.

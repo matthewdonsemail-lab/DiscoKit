@@ -2,7 +2,7 @@
 // finished it, while it's still writing the next. A line shown is never taken back or shown
 // twice, even when the reply breaks and is asked for again (plans/engine/subq/stream_lines.md).
 // Pure: runs on a computer and in a browser.
-import { parseReply, type Reply, type ReplyLine } from './parse.ts';
+import { linesOf, parseReply, type Reply, type ReplyLine } from './parse.ts';
 import { StreamCut, type OnText } from './stream.ts';
 import type { ChatMessage, SavantResult } from '../types/index.ts';
 
@@ -47,16 +47,21 @@ export interface LineRequest {
   again: (messages: ChatMessage[], onText: OnText, first: SavantResult) => Promise<SavantResult>;
   onLine: (line: ReplyLine) => void;
   onFail?: (out: SavantResult, why: Error) => void;
+  // A reply with no lines in it is kept (onFail) and asked for again, unless the voices can
+  // open the talk without it.
+  linesMust?: boolean;
 }
 
-export async function streamLines({ messages, ask, again, onLine, onFail }: LineRequest): Promise<{ reply: Reply; out: SavantResult }> {
+export async function streamLines({ messages, ask, again, onLine, onFail, linesMust = true }: LineRequest): Promise<{ reply: Reply; out: SavantResult }> {
   let said = 0; // lines already on the page
   const attempt = async (send: (onText: OnText) => Promise<SavantResult>): Promise<{ out: SavantResult; reply?: Reply; why?: Error }> => {
     let n = 0;
-    const show = (line: ReplyLine) => {
-      if (n++ < said) return; // the first reply already said it
-      said++;
-      onLine(line);
+    const show = (raw: ReplyLine) => {
+      for (const line of linesOf(raw)) {
+        if (n++ < said) continue; // the first reply already said it
+        said++;
+        onLine(line);
+      }
     };
     let out: SavantResult;
     try {
@@ -70,6 +75,11 @@ export async function streamLines({ messages, ask, again, onLine, onFail }: Line
       for (const line of (reply.lines ?? []).slice(said)) {
         said++;
         onLine(line);
+      }
+      if (!said) {
+        const why = new Error('it had no lines in it');
+        if (linesMust) return { out, why };
+        onFail?.(out, why);
       }
       return { out, reply };
     } catch (e) {
@@ -85,7 +95,7 @@ export async function streamLines({ messages, ask, again, onLine, onFail }: Line
   const retry: ChatMessage[] = [
     ...(first.out.convo ?? messages),
     { role: 'assistant', content: first.out.text || '(empty)' },
-    { role: 'system', content: `That reply wasn't valid JSON (${wrong}). Send the whole reply again as valid JSON only, shorter if it needs to be, with no bare double quotes inside strings.${kept}` },
+    { role: 'system', content: `That reply can't be used (${wrong}). "lines" needs what each voice says, as {"skill":"...","text":"..."}. Send the whole reply again as valid JSON only, shorter if it needs to be, with no bare double quotes inside strings.${kept}` },
   ];
   let second: Awaited<ReturnType<typeof attempt>>;
   try {

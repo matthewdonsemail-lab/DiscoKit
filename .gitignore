@@ -22,6 +22,9 @@ data/weights.json
 data/logAuth.json
 # The phones let in (Settings, Your phone): never committed
 data/phone.json
+# What DiscoKit last changed about itself (engine/reload), and every dialogue as it was said
+data/reload.json*
+data/transcripts/
 data/voice/
 # Your music, played in the background: never committed
 data/music/

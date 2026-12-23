@@ -25,6 +25,7 @@ import RollOverlay from './RollOverlay';
 import Menu from './Menu';
 import Journal from '~/components/journal/Journal';
 import Notices from './Notices';
+import Reloaded from './Reloaded';
 import Hud from './Hud';
 import Keys from './Keys';
 import Skeleton from './Skeleton';
@@ -270,6 +271,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       <DemoBadge />
       {panel !== 'settings' && <Hud />}
       <Notices />
+      <Reloaded />
     </div>
   );
 }

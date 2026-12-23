@@ -5,7 +5,7 @@
 // together and it speaks through before the next. Click or Space moves on sooner.
 import { logReady } from './log';
 import { onboarding } from '~/store/onboardingSlice';
-import type { PlanWho } from '~/store/gameSlice';
+import type { PlanWho, ToolCall } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
 import { character } from '~/store/characterSlice';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
@@ -45,8 +45,9 @@ type Event =
   | { type: 'thinking'; stage: 'planning' }
   | { type: 'plan'; text: string; who?: PlanWho[] }
   | { type: 'remembered'; items: string[] }
-  | { type: 'tool'; stage: 'call'; id: string; name: string; what: string; doing?: string }
-  | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number };
+  | { type: 'tool'; stage: 'call'; id: string; name: string; what: string; doing?: string; who?: PlanWho }
+  | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number; who?: PlanWho }
+  | { type: 'work'; text: string; who: PlanWho };
 
 // This page, so the server can say which screen a turn is being played on; and the turns it has
 // picked up from another (lib/screens.ts).
@@ -105,9 +106,11 @@ async function backWithUs(step: Step) {
 const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
 // What CONTINUE is waiting on (and whose portrait to show), or null when it's ready.
 export type Waiting = { text: string; id: string | null };
+// The voice that's off doing something while the others talk, and what: the newest of them.
+const away = new Map<string, Waiting>();
 const waitingOn = (): Waiting | null => {
   const next = pending ?? reveal[0];
-  if (!next) return { text: 'The voices are still writing…', id: null };
+  if (!next) return [...away.values()].at(-1) ?? { text: 'The voices are still writing…', id: null };
   if (next.instant || !next.ready || next.ready()) return null;
   return { text: `${next.who?.name ?? 'The next voice'} is clearing its throat…`, id: next.who?.id ?? null };
 };
@@ -306,7 +309,8 @@ export function toolLabel(name: string, what: string) {
   if (name === 'web_search') return 'searching the web';
   if (name === 'web_read') return 'reading a page';
   if (name === 'read') return 'reading a file';
-  if (name === 'write' || name === 'edit') return 'making a note';
+  if (name === 'write' || name === 'edit') return 'changing a file';
+  if (name === 'reload') return 'checking the change before reloading';
   if (/\blog search\b/.test(what)) return 'searching your messages';
   if (/\bsqlite3\b/.test(what)) return 'reading a database';
   if (/\bgh\b/.test(what)) return 'checking GitHub';
@@ -335,7 +339,7 @@ function showRoll(store: AppStore, c: Check) {
 }
 
 // true once it's been answered; false if it never was, so what you said isn't lost.
-export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean }, { resume = false, quiet = false, id = '' } = {}): Promise<boolean> {
+export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean; reload?: string }, { resume = false, quiet = false, id = '' } = {}): Promise<boolean> {
   const { dispatch } = store;
   if (store.getState().game.busy) return false;
   // No log to read your life from: the sign-in opens instead, and nothing is sent.
@@ -361,7 +365,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   autoAfter = () => (store.getState().settings.pace === 'auto' ? AUTO_AFTER : null);
   countdown = (at) => dispatch(game.setAutoAt(at == null ? null : Date.now()));
   setThermal(true); // the painting goes thermal for the turn, and back once it's over
-  if (!body.opening) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
+  if (!body.opening && !body.reload) dispatch(game.addLine({ dim: true, line: o?.skill ? { kind: 'you', text: o.text, check: { skill: o.skill, difficulty: o.difficulty!, target: o.target!, cls: o.cls! }, greyed: true } : { kind: 'you', text: body.say ?? o?.text ?? '', greyed: true } }));
   if (body.say && !body.opening) yours = store.getState().game.lines.at(-1)!.key;
   setMood('thinking');
 
@@ -373,6 +377,8 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
     const strike = () => { play('type', { volume: 0.35 }); keys = setTimeout(strike, 180 + Math.random() * 650); };
     keys = setTimeout(strike, 400);
   };
+  const jobs = new Map<string, ToolCall>(); // what the voices went off to do
+  away.clear();
   const stage = (segs: Segment[], sound: 'line' | null = 'line') => {
     dispatch(game.thinkStage(segs));
     if (sound) play(sound, { volume: 0.5 });
@@ -443,6 +449,29 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       return;
     }
     // A tool call: said in the thinking line as it goes out, its answer kept for the turn.
+    // A voice's own: it went off to do something while the others talk. Shown in the talk, where
+    // it went, with what it found inside.
+    if (ev.type === 'tool' && ev.who) {
+      const { who, id } = ev;
+      if (ev.stage === 'call') {
+        const doing = ev.doing || toolLabel(ev.name, ev.what);
+        const call: ToolCall = { id, name: ev.name, what: ev.what, doing };
+        jobs.set(id, call);
+        away.set(id, { text: `${who.name}: ${doing}…`, id: who.id });
+        return void enqueue(() => {
+          dispatch(game.addLine({ line: { kind: 'job', who, call: { ...call } } }));
+          if (!call.result) stage([{ text: who.name, cls: who.cls }, { text: `: ${doing}…` }]);
+        }, 0);
+      }
+      away.delete(id);
+      const found = { id, result: ev.result || '(nothing came back)', size: ev.size };
+      Object.assign(jobs.get(id) ?? {}, found); // it may be done before its line is up
+      return void dispatch(game.jobDone(found));
+    }
+    if (ev.type === 'work') {
+      const { who, text } = ev;
+      return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'made', who, text } })); }, 0);
+    }
     if (ev.type === 'tool') {
       if (ev.stage === 'call') {
         // Never a blank step: the server's words, else worked out here from the call.

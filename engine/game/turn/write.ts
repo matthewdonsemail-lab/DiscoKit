@@ -9,7 +9,7 @@ import { REPLY_TOKENS } from '../../constants/context.ts';
 import type { GameContext } from '../context.ts';
 import type { ChatMessage, Emit, SavantResult, TimingStep } from '../../types/index.ts';
 
-export async function writeLines(ctx: GameContext, messages: ChatMessage[], { plan, asked, emit, timing, onLine }: { plan: string | null; asked: boolean; emit: Emit; timing: TimingStep[]; onLine: (line: ReplyLine) => void }): Promise<{ reply: Reply; out: SavantResult }> {
+export async function writeLines(ctx: GameContext, messages: ChatMessage[], { plan, asked, emit, timing, onLine, linesMust }: { linesMust: boolean; plan: string | null; asked: boolean; emit: Emit; timing: TimingStep[]; onLine: (line: ReplyLine) => void }): Promise<{ reply: Reply; out: SavantResult }> {
   emit({ type: 'thinking', stage: 'writing' });
   const at = Date.now();
   let lineMs = 0; // when the first line was finished
@@ -36,5 +36,6 @@ export async function writeLines(ctx: GameContext, messages: ChatMessage[], { pl
       onLine(line);
     },
     onFail: keepFailed,
+    linesMust,
   });
 }

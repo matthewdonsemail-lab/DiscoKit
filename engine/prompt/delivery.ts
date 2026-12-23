@@ -74,7 +74,7 @@ export function delivery({ tone, shape, bits, spoke, direct, voices, politics = 
     situation,
     politics,
     voices > 1
-      ? `Lengths: the whole scene runs ${tone === 'play' ? '130 to 220' : '90 to 150'} words. Most lines are 15 to 30 words, two or three sentences, so a voice gets to have a thought, follow it and be itself. One or two run to 45. One or two are a few words, and land because the others weren't. Never a row of clipped one-liners. Longer means more of that voice, what it wants, notices and gets wrong; it never means explaining, repeating or listing facts.`
+      ? `Lengths: the whole scene runs ${tone === 'play' ? '130 to 220' : '90 to 150'} words. Most lines are 15 to 30 words, two or three sentences, so a voice gets to have a thought, follow it and be itself. One, when it has a real thought to follow, runs as long as that takes, up to 90. One or two are a few words, and land because the others weren't. Never a row of clipped one-liners. Longer means more of that voice, what it wants, notices and gets wrong; it never means explaining, repeating or listing facts.`
       : 'Keep it short.',
     tone === 'play'
       ? `It's a comedy scene, and nobody in it knows that. Each voice wants something out of this moment, for itself, and says so. The comedy is in how seriously they take it and in what is true about ${PLAYER}'s situation, never in cleverness: no puns, no wisecracks, no aphorisms, no commenting on the joke. The joke is on the voices, not on him.`

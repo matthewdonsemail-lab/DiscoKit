@@ -2,6 +2,7 @@
 // audio, thought, options, error), so the page can show each the moment it's ready.
 // GET picks the turn in progress up again after a reload: what's happened so far, then the rest.
 import { runLive, attach, liveTurn, playing } from '~/server/live';
+import { lineUp } from '~/server/reload';
 import { logStatus } from '../../../../../engine/index.ts';
 import { game, repo } from '~/server/game';
 
@@ -13,6 +14,8 @@ export async function POST(request: Request) {
   // No log yet (not installed here, not signed in): nothing to read your life from. The page
   // asks you to sign in with log, and nothing is sent to SubQ.
   if (logStatus(repo).mode === 'none') return new Response(JSON.stringify({ type: 'needLog' }) + '\n', { headers: HEADERS });
+  // The first line after a restart, already being said on another screen: it's followed there.
+  if (playing() && body.reload) return new Response('', { headers: HEADERS });
   if (playing()) return new Response(JSON.stringify({ type: 'error', error: 'a turn is already playing on your other screen.' }) + '\n', { headers: HEADERS });
   const stream = new ReadableStream({
     async start(controller) {
@@ -27,6 +30,7 @@ export async function POST(request: Request) {
         }
       });
       if (open) controller.close();
+      lineUp(); // it may have changed itself: it restarts once this has been heard
     },
   });
   return new Response(stream, { headers: HEADERS });

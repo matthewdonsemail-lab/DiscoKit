@@ -33,6 +33,7 @@ export async function savantWithTools(
   let nudged = false;
   let empties = 0;
   let looked = 0; // rounds that looked something up
+  let working = false; // it's changing things, not only looking
   for (let round = 0; ; round++) {
     // The tools stay on offer every round (a conversation holding tool calls needs them);
     // once the rounds are spent it's told to write, and anything it still calls isn't run.
@@ -47,7 +48,8 @@ export async function savantWithTools(
     add(out.usage);
     const calls = out.message.tool_calls ?? [];
     // Asked to look something up but it answered without looking: told once, firmly, to call.
-    if (!calls.length && mustUse && !nudged && round === 0) {
+    // (Unless it gave the work to the voices: they do it themselves, game/turn/room.ts.)
+    if (!calls.length && mustUse && !nudged && round === 0 && !/^\W*THE JOBS\W*(?!none\b|THE )\w/im.test(out.text)) {
       nudged = true;
       console.log('[life] tools: asked to look something up but no tool was called; nudging once');
       convo.push({ role: 'system', content: `You answered without calling a tool, but ${PLAYER} asked you to look something up or do something. Do not write the lines yet. Call the tools now (bash, read, web_search or web_read) to get the real answer.` });
@@ -83,6 +85,9 @@ export async function savantWithTools(
         answers.push(Promise.resolve({ role: 'tool', tool_call_id: c.id, content: 'Not run: you have made this exact call twice already. Write the reply now from what you found.' }));
         continue;
       }
+      // Something was changed: checking the same thing again after it isn't going in circles.
+      if (name === 'write' || name === 'edit') for (const k of [...seen.keys()]) if (!/^(write|edit)\|/.test(k)) seen.delete(k);
+      if (!onlyReads(name ?? '', args)) working = true;
       const said = describeCall(name ?? '', args);
       emit({ type: 'tool', stage: 'call', id: c.id, name, args, what: said.what, doing: said.doing });
       const calledAt = Date.now();
@@ -97,7 +102,8 @@ export async function savantWithTools(
     }
     convo.push(...(await Promise.all(answers)));
     // Never stopped, only asked: each further round is another ten seconds or so of waiting.
-    if (!last && ++looked >= 2) convo.push({ role: 'system', content: `That was round ${looked} of looking things up, and ${PLAYER} is waiting. If what you have answers it, write the reply now; saying what the record doesn't hold is an answer too. If something it can't do without is still missing, ask for all of it in one go.` });
+    // Not while it's in the middle of making something: half a change is worse than a wait.
+    if (!last && ++looked >= 2 && !working) convo.push({ role: 'system', content: `That was round ${looked} of looking things up, and ${PLAYER} is waiting. If what you have answers it, write the reply now; saying what the record doesn't hold is an answer too. If something it can't do without is still missing, ask for all of it in one go.` });
     if (last && calls.length) return { ...out, usage: sum, convo };
   }
 }

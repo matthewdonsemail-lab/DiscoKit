@@ -39,7 +39,7 @@ export function plainBash(cmd: string): string {
 }
 
 export function describeCall(name: string, args: CallArgs = {}): CallDescription {
-  const raw = /^mcp_/.test(name) ? `${args.server ?? ''}${args.tool ? `.${args.tool}` : ''}${args.filter ? ` "${args.filter}"` : ''}${args.arguments ? ` ${JSON.stringify(args.arguments)}` : ''}` : name === 'bash' ? String(args.command ?? '') : name === 'web_search' || name === 'treg_search' ? String(args.query ?? '') : name === 'web_read' ? String(args.url ?? '') : /^treg_/.test(name) ? `${args.id ?? ''}${args.query ? ` ${JSON.stringify(args.query)}` : ''}${args.body ? ` ${JSON.stringify(args.body)}` : ''}` : /^messages_/.test(name) ? [args.who, args.platform ?? 'telegram and x'].filter(Boolean).join(', ') : String(args.path ?? '');
+  const raw = /^mcp_/.test(name) ? `${args.server ?? ''}${args.tool ? `.${args.tool}` : ''}${args.filter ? ` "${args.filter}"` : ''}${args.arguments ? ` ${JSON.stringify(args.arguments)}` : ''}` : name === 'bash' ? String(args.command ?? '') : name === 'web_search' || name === 'treg_search' ? String(args.query ?? '') : name === 'web_read' ? String(args.url ?? '') : /^treg_/.test(name) ? `${args.id ?? ''}${args.query ? ` ${JSON.stringify(args.query)}` : ''}${args.body ? ` ${JSON.stringify(args.body)}` : ''}` : name === 'reload' ? String(args.title ?? '') : /^messages_/.test(name) ? [args.who, args.platform ?? 'telegram and x'].filter(Boolean).join(', ') : String(args.path ?? '');
   let doing: string;
   if (args.about && String(args.about).trim()) doing = String(args.about).trim().replace(/\.$/, '');
   else if (name === 'bash') doing = plainBash(raw);
@@ -54,6 +54,7 @@ export function describeCall(name: string, args: CallArgs = {}): CallDescription
   else if (name === 'web_search') doing = `searching the web for ${quote(raw)}`;
   else if (name === 'web_read') doing = `reading ${(() => { try { return new URL(raw).hostname.replace(/^www\./, ''); } catch { return 'a page'; } })()}`;
   else if (name === 'read') doing = `reading ${base(raw)}`;
-  else doing = 'making a note to remember';
+  else if (name === 'reload') doing = 'checking the change holds up, before reloading';
+  else doing = /data[\\/]agent[\\/]/.test(raw) ? 'making a note to remember' : `changing ${base(raw)}`;
   return { what: raw, doing: cap(doing) };
 }

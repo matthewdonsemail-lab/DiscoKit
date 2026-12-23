@@ -48,3 +48,14 @@
   .card-go:active { background: #6f210e; }
 }
 @media (prefers-reduced-motion: reduce) { .card-screen, .card-film { animation: none; } }
+
+/* DiscoKit restarting on its own change (Reloaded.tsx). */
+.reload-card .card-text { margin-bottom: 16px; font-size: 17pt; color: #f3ece4; }
+.reload-changes { list-style: none; margin: 0 0 20px; padding: 0; overflow-y: auto; scrollbar-width: none; font: 400 13.5pt/1.35 var(--font-spectral), serif; }
+.reload-changes li { position: relative; padding: 5px 0 5px 24px; text-wrap: pretty; animation: reloadChange .3s ease-out both; }
+.reload-changes li::before { content: ''; position: absolute; left: 3px; top: .82em; width: 9px; height: 9px; background: #cc4320; transform: rotate(45deg) scale(.8); }
+.reload-card.down .reload-changes li::before { background: none; box-shadow: inset 0 0 0 1.5px #a39b88; }
+.reload-note { margin: 0 0 16px; color: #a39b88; font: italic 400 12.5pt/1.3 var(--font-spectral), serif; text-align: center; font-variant-numeric: tabular-nums; }
+.reload-card.down .reload-note { margin-bottom: 0; }
+@keyframes reloadChange { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) { .reload-changes li { animation: none; } }
