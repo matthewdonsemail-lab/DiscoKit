@@ -8,7 +8,7 @@ import { ASKS, ORDERS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/pa
 import { dealBeliefs } from '../../constants/beliefs.ts';
 import { SHAPES_ONE, SHAPES_PLAY, SHAPES_QUIET, dealShape } from '../../constants/shapes.ts';
 import { storySoFar } from '../../prompt/compact.ts';
-import { onRateWait } from '../../subq/index.ts';
+import { onRateWait, parseReply, savant } from '../../subq/index.ts';
 import { FULL_PROMPT, SCENE_TOKENS } from '../../constants/context.ts';
 import { stepClock, uncovered } from './clock.ts';
 import { speakersLines, turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, recentVoices, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled, delivery, shapesForPlan, toneOf, beliefsForPlan, beliefsIn, politics, nowForPrompt, raisedRest, withoutNags, situationsForPlan, situationIn, situationForWriter, situationScenes, failureForWriter, choicesForPlan, choicesForWriter, repliesForWriter, moveIn, movesOf, reckoning, standingOdds, isErrand, voicePast, pastForPrompt } from '../../prompt/index.ts';
@@ -25,6 +25,7 @@ import { chooseSpeakers, classOf, speakerList } from './speakers.ts';
 import { thinkItThrough } from './plan.ts';
 import { writeLines } from './write.ts';
 import { createSpeaker } from './voices.ts';
+import { allowanceOf, maySpeakAgain, mostLines } from './allowance.ts';
 import { readTranscript } from './transcript.ts';
 import { callback, callbackForPlan, marksForPrompt, marksOf } from '../marks.ts';
 import { toOptions } from './options.ts';
@@ -247,6 +248,9 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   }
   // Last, nearest the writing: how to play it.
   const taken = tone === 'play' ? beliefsIn(plan, believers, speakers.map((s) => s.id)) : [];
+  // Each voice's own room this turn, from its level: the shape's line count is a floor, not
+  // a fixed cast, and the strongest voice may come back once.
+  messages.push({ role: 'system', content: `EACH VOICE'S LENGTH: ${speakers.map((s) => `${s.name} up to ${allowanceOf(me.levelOf(s.id))} words`).join(', ')}. The shape's count is a floor, not the whole: a voice can speak twice in this round, and the strongest one gets one more turn after the others, to answer what they said rather than start again.` });
   messages.push({ role: 'system', content: delivery({ tone, shape, bits: bits[shape.id] ?? [], politics: politics(taken, bits), situation: [situationForWriter(situation, bits), check && !check.success ? failureForWriter(bits) : ''].filter(Boolean).join('\n\n'), now, choices: said && !fixed ? choicesForWriter(moves, offered, skills, speakers.map((s) => s.id)) : '', replies: repliesForWriter({ seed: thread.id, turnNo, quiet: tone === 'quiet', asked, tipped: !!tipped, bits }), spoke: spoke.slice(-40).map((t) => t.text), direct, voices: names.length }) });
   console.log(`[life] played: ${tone}, ${shape.id}${situation ? `, ${situation.id}` : ''}${taken.map((b) => `, ${b.id}`).join('')}${moves.at(-1)?.self ? `; being ${moves.at(-1)!.self!.id}${tipped ? ' (the reckoning)' : ''}` : ''}`);
 
@@ -256,6 +260,20 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const tidy = (text: string) => (restful ? text : withoutNags(text));
   const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, turn: turnNo, thinking, passives, check, streamed, emit, timing });
   const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say });
+  // The turn after: the strongest voice that spoke hears the round it was part of and decides
+  // for itself whether it has another turn in it -- its own length, its own line, answering
+  // what the others said instead of starting again. One only, and only while the round is short.
+  const strongest = [...speakers].sort((a, b) => me.levelOf(b.id) - me.levelOf(a.id))[0];
+  if (strongest && maySpeakAgain({ level: me.levelOf(strongest.id), spoken: speaker.voices.filter((v) => v.id === strongest.id).length, round: speaker.voices.length, most: mostLines(shape.lines) })) {
+    const at = Date.now();
+    try {
+      const again = await savant([...messages, { role: 'system', content: `THE TURN AFTER. The round is written. ${strongest.name} has heard every line of it and gets one more turn: at most ${allowanceOf(me.levelOf(strongest.id))} words, building on the last line -- agreeing with it and pushing further, or refusing it -- not starting again, not summarising, not naming anyone else's line. JSON only, the same shape as before: {"lines":[{"skill":"${strongest.name}","text":"..."}],"options":[]}.` }], Math.max(600, allowanceOf(me.levelOf(strongest.id)) * 8), null, null);
+      for (const l of (parseReply(again.text).lines ?? []).slice(0, 1)) speaker.say({ ...l, skill: strongest.name });
+      timing.push({ label: `${strongest.name} takes another turn`, ms: Date.now() - at, detail: `decided after the round: ${speaker.voices.length} lines in, ${again.usage?.completion_tokens ?? 0} tokens out` });
+    } catch (e) {
+      timing.push({ label: `${strongest.name} takes another turn`, ms: Date.now() - at, detail: `nothing written: ${message(e)}` });
+    }
+  }
   seq = speaker.seq();
   const { voices, spoken } = speaker;
   if (voices.length) me.saidRaised();
