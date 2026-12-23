@@ -35,5 +35,10 @@ export function openLifeDb(dataDir: string): DatabaseSync {
   if (!hasColumn(db, 'cabinet', 'own')) db.exec('alter table cabinet add column own text');
   // The journal's tasks you've marked done, by the task's key (game/journal.ts).
   db.exec('create table if not exists tasksDone (key text primary key, doneAt text not null)');
+  // The task list itself (engine/tasks/): what's to do, when it's due, who it's for, what came of it.
+  db.exec(`create table if not exists tasks (
+    id integer primary key, title text not null, detail text not null default '', at text not null,
+    dueAt text, voice text, status text not null default 'open', claimedAt text, doneAt text, result text);
+    create index if not exists tasksByStatus on tasks(status, dueAt);`);
   return db;
 }

@@ -33,7 +33,8 @@ export function mcpServers(repo: string): McpServers {
   const root = isRecord(j) ? j : {};
   // Each entry is taken as ~/.claude.json writes it; only its being an object is checked.
   const servers = (v: unknown): McpServers => (isRecord(v) ? (v as McpServers) : {});
-  const all: McpServers = { ...servers(root.mcpServers) };
+  // The game's own task list, as a server like any other (scripts/tasksMcp.ts, engine/tasks/).
+  const all: McpServers = { tasks: { command: process.execPath, args: [resolve(repo, 'scripts/tasksMcp.ts')] }, ...servers(root.mcpServers) };
   for (const [path, p] of Object.entries(isRecord(root.projects) ? root.projects : {})) if (/log-cli$/i.test(path)) Object.assign(all, servers(isRecord(p) ? p.mcpServers : undefined));
   const skip = new Set(String(localEnv(repo, 'LIFE_MCP_SKIP') ?? process.env.LIFE_MCP_SKIP ?? 'bhw').split(',').map((s) => s.trim()).filter(Boolean));
   for (const name of skip) delete all[name];

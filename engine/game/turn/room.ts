@@ -11,6 +11,7 @@ import { ATTR_CLASS } from '../../constants/checks.ts';
 import { FLOOR_TOKENS, JOB_TOKENS } from '../../constants/context.ts';
 import { words } from '../../utils/text.ts';
 import { openFloor, type FloorResult } from './floor.ts';
+import { dueTasks, finishTask, jobText, releaseTask } from '../../tasks/index.ts';
 import type { Speaker } from './voices.ts';
 import type { GameContext } from '../context.ts';
 import type { CallTool, Emit, PlanSpeaker, SkillRank, TimingStep, Turn } from '../../types/index.ts';
@@ -44,7 +45,12 @@ export async function openRoom({ ctx, speakers, names, speaker, turns, about, pl
   const { cast, cards, skills } = ctx.init();
   const own = speakers.map((s) => s.name);
   const cases = bySpeaker(plan, 'THE CASES', own);
-  const jobs = asked ? bySpeaker(plan, 'THE JOBS', own) : new Map<string, string>();
+  const jobs = new Map(asked ? bySpeaker(plan, 'THE JOBS', own) : []);
+  // The task list outlives the turn: whatever is due is handed to a voice as its job, and
+  // closed with what came of it. Anything not finished goes back on the list for next time.
+  const db = ctx.init().db;
+  const taskJobs = dueTasks(db, own.filter((n) => !jobs.has(n)));
+  for (const [voice, t] of taskJobs) jobs.set(voice, jobText(t));
   const facts = plan ? aboutHim(["WHAT HE'S REALLY ASKING", "WHAT'S TRUE", 'THE WORK', 'THE ANSWER'].map((h) => sectionOf(plan, h)).filter(Boolean).join('\n'), about).slice(0, 6000) : '';
   const before = turns.filter((t) => t.who === 'You').slice(-4).map((t) => t.text.slice(0, 600));
   const used = { in: 0, out: 0 };
@@ -105,6 +111,8 @@ export async function openRoom({ ctx, speakers, names, speaker, turns, about, pl
     say: (name, line) => speaker.say({ skill: name, text: line }),
     done: (name, work) => {
       done++;
+      const task = taskJobs.get(name);
+      if (task) { finishTask(db, task.id, work); taskJobs.delete(name); }
       emit({ type: 'work', text: work, who: who(name) });
       if (kept != null) onPlan((kept = addWork(kept, work)));
     },
@@ -125,6 +133,7 @@ export async function openRoom({ ctx, speakers, names, speaker, turns, about, pl
       console.error(`[life] ${won.who} had no last word:`, message(e));
     }
   }
+  for (const t of taskJobs.values()) releaseTask(db, t.id);
   const back = floor.lines.map((l) => l.who).join(', ');
   timing.push({ label: 'The open floor: each voice deciding for itself', ms: Date.now() - at, detail: `${back ? `${back} came back in` : 'nobody came back in'}${floor.worked.length ? `; ${floor.worked.join(', ')} went off to do something` : ''}${won ? `; ${won.who} won it, given by ${won.by.join(', ')}` : ''}; asked ${floor.asked} times, until ${floor.ended}; ${used.in.toLocaleString()} tokens in, ${used.out.toLocaleString()} out` });
   console.log(`[life] open floor: ${floor.lines.length} more (${back}), ${floor.worked.length} went off, ${done} came back with work${won ? `, ${won.who} won` : ''}; asked ${floor.asked} times, until ${floor.ended}`);
