@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:character": "node scripts/build-character.ts",
-    "test": "node --test engine/voice/live.test.ts web/src/server/phone.test.ts engine/modelServer/modelServer.test.ts engine/subq/lines.test.ts engine/prompt/delivery.test.ts engine/prompt/politics.test.ts engine/prompt/now.test.ts engine/prompt/choices.test.ts engine/prompt/ownThoughts.test.ts engine/game/turn/clock.test.ts engine/game/turn/sends.test.ts engine/tools/messages.test.ts engine/prompt/situations.test.ts engine/game/marks.test.ts web/src/lib/dictate.test.ts web/src/lib/prism.test.ts web/src/lib/soundLevels.test.ts web/src/lib/fewAtOnce.test.ts web/src/lib/queue.test.ts",
+    "test": "node --test engine/voice/live.test.ts web/src/server/phone.test.ts engine/modelServer/modelServer.test.ts engine/subq/lines.test.ts engine/prompt/delivery.test.ts engine/prompt/politics.test.ts engine/prompt/now.test.ts engine/prompt/choices.test.ts engine/prompt/ownThoughts.test.ts engine/game/turn/clock.test.ts engine/game/turn/sends.test.ts engine/tools/messages.test.ts engine/prompt/situations.test.ts engine/prompt/repeat.test.ts engine/prompt/past.test.ts engine/game/turn/transcript.test.ts engine/game/marks.test.ts web/src/lib/dictate.test.ts web/src/lib/prism.test.ts web/src/lib/soundLevels.test.ts web/src/lib/fewAtOnce.test.ts web/src/lib/queue.test.ts",
     "typecheck": "tsc -p . && tsc -p discoelysiumgame && tsc -p web --noEmit",
     "deploy:site": "npx --yes wrangler@4 pages deploy site --project-name discokit --branch main",
     "build:site": "node scripts/buildSite.ts",

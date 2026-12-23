@@ -8,6 +8,8 @@ import { unbracket, words } from '../../utils/text.ts';
 import { addTurn } from '../store/index.ts';
 import { thoughtRefs, thoughtVoice } from '../thoughtVoice.ts';
 import { passiveLabel, type Passive } from '../checks.ts';
+import { repeats } from '../../prompt/repeat.ts';
+import { appendTranscript } from './transcript.ts';
 import type { ReplyLine } from '../../subq/index.ts';
 import type { TurnDeps } from './deps.ts';
 import type { Check, Emit, SpeakerClass, Thought, TimingStep, VoiceLine, VoiceRef } from '../../types/index.ts';
@@ -15,6 +17,8 @@ import type { Check, Emit, SpeakerClass, Thought, TimingStep, VoiceLine, VoiceRe
 export interface VoicesInput {
   threadId: number;
   seq: number;
+  // Which exchange in the dialogue this is, kept with each line in the transcript.
+  turn: number;
   thinking: Thought | null;
   passives: Map<string, Passive>;
   check: Check | null;
@@ -35,7 +39,7 @@ export interface Speaker {
   seq: () => number;
 }
 
-export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passives, check, streamed, emit, timing, seq, tidy = (t) => t }: VoicesInput): Speaker {
+export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking, passives, check, streamed, emit, timing, seq, tidy = (t) => t }: VoicesInput): Speaker {
   const { skills, db, cast } = ctx.init();
   const { voice } = ctx;
   const voices: VoiceLine[] = [];
@@ -73,6 +77,16 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passi
     );
   };
 
+  // Every line goes into the dialogue's transcript as it's made (transcript.ts), with what it
+  // said again from the lines before it -- the repeat check, kept rather than the line dropped.
+  const record = (v: VoiceLine, row: number): void => {
+    const again = repeats(v.text, voices.filter((o) => o !== v).map((o) => o.text));
+    if (again.length) voice.log(`${v.skill} says again "${again[0].phrase}" -- before: ${again[0].said.slice(0, 70)}`);
+    if (!appendTranscript(ctx.repo, { at: new Date().toISOString(), thread: threadId, turn, seq: row, who: v.skill, id: v.id, check: v.check, text: v.text, ...(again.length ? { repeats: again.map((r) => r.phrase) } : {}) })) {
+      voice.log(`transcript: could not write ${v.skill}'s line`);
+    }
+  };
+
   const say = (l: ReplyLine): void => {
     wroteAt ||= Date.now();
     const skill = skills.find((s) => s.name.toLowerCase() === String(l.skill ?? '').toLowerCase());
@@ -86,6 +100,7 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passi
       voices.push(v);
       const row = addTurn(db, threadId, seq++, { who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text });
       emit({ type: 'voice', voice: v });
+      record(v, row);
       speak(thinking.name, thoughtVoice(ctx, thinking), tagged, thoughtRefs(ctx, thinking), THOUGHT_DELIVERY, row, v.id, 'thought');
       return;
     }
@@ -103,6 +118,7 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, thinking, passi
     voices.push(v);
     const row = addTurn(db, threadId, seq++, { who: v.skill, id: v.id, cls: v.cls, check: v.check, text: v.text });
     emit({ type: 'voice', voice: v });
+    record(v, row);
     // Spoken in the game's own voice: this skill's closest original lines lend their clips.
     const own = cast.get(skill.id)!;
     const scores = own.score(words(v.text));

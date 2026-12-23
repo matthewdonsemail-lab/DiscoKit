@@ -45,9 +45,11 @@ export interface BriefInput {
   scenes: string;
   // What he's done here that could move a check's odds (game/marks.ts), or ''.
   marks?: string;
+  // The transcript behind each voice speaking, dated (prompt/past.ts), or ''.
+  past?: string;
 }
 
-export function turnBrief({ opening, names, lately, check, spent = null, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, lost, circling, direct, tone, lines, ownLately, phrases, tics, stats, raised = [], skills, pairs, memories, cabinetNow, asked, scenes, marks = '' }: BriefInput): string {
+export function turnBrief({ opening, names, lately, check, spent = null, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, lost, circling, direct, tone, lines, ownLately, phrases, tics, stats, raised = [], skills, pairs, memories, cabinetNow, asked, scenes, marks = '', past = '' }: BriefInput): string {
   return [
   opening
     ? `The game is starting. ${names[0]} opens, out of what's been going on in his life lately (his latest messages, newest first):\n${lately.join('\n')}`
@@ -80,6 +82,7 @@ export function turnBrief({ opening, names, lately, check, spent = null, message
   cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}\nLet these colour what the skills say.` : 'His Thought Cabinet is empty.',
   thinking ? `${thinking.name} is a THOUGHT from his Thought Cabinet, not a skill: it speaks last, as the idea itself, obsessive and specific, answering what he just said. Its text: ${thinking.problem}\nThe talk around it in the game (manner only; never its people, places or events):\n${(thinking.lines ?? []).slice(0, 8).map((l) => `- ${l.who}: ${l.text}`).join('\n') || '(none)'}${thinkingEvidence.length ? `\nWhere it turned up in his own messages:\n${thinkingEvidence.slice(0, 3).map((e) => `- ${(e.at ?? '').slice(0, 10)}: ${e.text}`).join('\n')}` : ''}\nWrite its line with "skill": "${thinking.name}".` : '',
   marks,
+  past,
   asked
     ? `${PLAYER} is asking you to look something up or do something. Call the tools now (bash, read, web_search, web_read) and get the real answer before writing a word. The skills then report what you actually found, specific and exact, each in its own voice.`
     : `Tools are there if they'd make the lines truer (bash \`log search "<what>" --limit 8 --json\` for his messages, web_search for the world, read/write data/agent/notes.md for what to remember about him); skip them if you have what you need.`,

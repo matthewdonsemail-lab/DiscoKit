@@ -11,7 +11,7 @@ import { storySoFar } from '../../prompt/compact.ts';
 import { onRateWait } from '../../subq/index.ts';
 import { FULL_PROMPT, SCENE_TOKENS } from '../../constants/context.ts';
 import { stepClock, uncovered } from './clock.ts';
-import { speakersLines, turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, recentVoices, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled, delivery, shapesForPlan, toneOf, beliefsForPlan, beliefsIn, politics, nowForPrompt, raisedRest, withoutNags, situationsForPlan, situationIn, situationForWriter, situationScenes, failureForWriter, choicesForPlan, choicesForWriter, repliesForWriter, moveIn, movesOf, reckoning, standingOdds, isErrand } from '../../prompt/index.ts';
+import { speakersLines, turnBrief, overused, PERFORM_PLAN, scenesForPrompt, sceneOutline, shortlist, castAsk, parseCast, sectionOf, beatOf, recentVoices, ledgerForPlan, scenesWithLedger, updateLedger, fullScenes, scenesShown, runsForPrompt, settledForPrompt, updateSettled, delivery, shapesForPlan, toneOf, beliefsForPlan, beliefsIn, politics, nowForPrompt, raisedRest, withoutNags, situationsForPlan, situationIn, situationForWriter, situationScenes, failureForWriter, choicesForPlan, choicesForWriter, repliesForWriter, moveIn, movesOf, reckoning, standingOdds, isErrand, voicePast, pastForPrompt } from '../../prompt/index.ts';
 import { pairsFor, conversationText } from '../../cast/index.ts';
 import { loadBits } from '../../cast/bits.ts';
 import { latest, memoriesFor } from '../../life/index.ts';
@@ -25,6 +25,7 @@ import { chooseSpeakers, classOf, speakerList } from './speakers.ts';
 import { thinkItThrough } from './plan.ts';
 import { writeLines } from './write.ts';
 import { createSpeaker } from './voices.ts';
+import { readTranscript } from './transcript.ts';
 import { callback, callbackForPlan, marksForPrompt, marksOf } from '../marks.ts';
 import { toOptions } from './options.ts';
 import { cabinetNow, settleThoughts, tickThoughts } from './thoughts.ts';
@@ -215,10 +216,13 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // How it's played. A crisis is always quiet, and so is the turn after he couldn't follow one.
   const tone = (fixed && !opening) || lost ? 'quiet' : toneOf(plan, stakes);
   const shape = names.length < 2 ? dealShape(SHAPES_ONE, thread.id, turnNo) : tone === 'quiet' ? quiet : play;
+  // The transcript behind this round: each voice's own last lines, the round so far and the
+  // dialogue's recent past, dated -- so a line is about now and can still look back.
+  const past = pastForPrompt(voicePast(readTranscript(ctx.repo, thread.id), names, turnNo));
   const brief = turnBrief({
     opening, names, lately, check, spent, message: said, ranking, speakers, cards: ctx.init().cards, passives, levelOf: me.levelOf, meaning,
     thinking, thinkingEvidence: closest?.evidence ?? [], lost, circling, direct, tone, lines: shape.lines, ownLately, phrases, tics,
-    stats: ctx.init().stats, raised: me.raised(), skills, pairs: pairsFor(ctx.root, names), memories, cabinetNow: cabinetLines, asked, scenes: scenesPrompt, marks: marksForPrompt(marksOf(thread.turns.concat(said ? [{ who: 'You', text: said, check }] : []))),
+    stats: ctx.init().stats, raised: me.raised(), skills, pairs: pairsFor(ctx.root, names), memories, cabinetNow: cabinetLines, asked, scenes: scenesPrompt, past, marks: marksForPrompt(marksOf(thread.turns.concat(said ? [{ who: 'You', text: said, check }] : []))),
   });
   const messages: ChatMessage[] = [
     { role: 'system', content: prefixOf(ctx).text },
@@ -250,7 +254,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // A line that sends him to bed or puts it off never reaches him, unless he raised it.
   const restful = (fixed && !opening) || raisedRest(said);
   const tidy = (text: string) => (restful ? text : withoutNags(text));
-  const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, thinking, passives, check, streamed, emit, timing });
+  const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, turn: turnNo, thinking, passives, check, streamed, emit, timing });
   const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say });
   seq = speaker.seq();
   const { voices, spoken } = speaker;
