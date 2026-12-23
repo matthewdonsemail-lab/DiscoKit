@@ -56,7 +56,7 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
   // The tab's rows, under the day each came: what's still open, or what's behind you.
   type Row = { key: string; label: string; at?: string; tag?: string };
   const rows: Row[] =
-    tab === 'tasks' ? (view?.tasks ?? []).filter((t) => !!t.doneAt === done).map((t) => ({ key: t.key, label: t.title, at: t.at }))
+    tab === 'tasks' ? (view?.tasks ?? []).filter((t) => !!t.doneAt === done).map((t) => ({ key: t.key, label: t.title, at: t.at, tag: t.dueAt ? `Due ${when(t.dueAt)}${t.voice ? ` – ${t.voice}` : ''}` : t.voice ?? undefined }))
     : tab === 'checks' ? (view?.checks ?? []).filter((c) => (c.state === 'passed' || c.state === 'lost') === done).map((c) => ({ key: c.key, label: c.text, at: c.at, tag: `${c.skill} – ${status(c)}` }))
     : (view?.notes ?? []).map((n) => ({ key: n.key, label: n.text, at: n.at }));
   const days: [string, Row[]][] = [];
@@ -100,7 +100,7 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
   };
   const p = stats?.progress;
   const title = task?.title ?? check?.text ?? (note && 'Case note');
-  const stamp = task ? (task.doneAt ? `Done – ${when(task.doneAt)}` : `Filled – ${when(task.at)}`) : check ? `${check.red ? 'Red' : 'White'} check – ${check.difficulty} ${check.target}` : note?.at ? `Settled – ${when(note.at)}` : '';
+  const stamp = task ? (task.doneAt ? `Done – ${when(task.doneAt)}` : task.dueAt ? `Due – ${when(task.dueAt)}` : `Filled – ${when(task.at)}`) : check ? `${check.red ? 'Red' : 'White'} check – ${check.difficulty} ${check.target}` : note?.at ? `Settled – ${when(note.at)}` : '';
 
   return (
     <div className={`panel-screen journal${leaving ? ' leaving' : ''}`} style={{ '--brush': `url(${brush.src})` } as React.CSSProperties}>
@@ -167,6 +167,9 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
               <div className='text'>
                 <p><RichText text={task?.text ?? note?.text ?? (check ? about(check) : '')} /></p>
                 {task?.said && <p className='said'>You had said: <RichText text={task.said} /></p>}
+                {task?.voice && <p className='said'>For: <RichText text={task.voice} /></p>}
+                {task?.status && task.status !== 'open' && <p className='said'>On the list: <RichText text={task.status} /></p>}
+                {task?.result && <p className='said'>What came of it: <RichText text={task.result} /></p>}
               </div>
               {task && <button className='act' onClick={() => mark(task.key, !task.doneAt)}>{task.doneAt ? 'Not done after all' : 'Mark as done'}</button>}
               {check?.state === 'locked' && <button className='act' onClick={() => { dispatch(game.focusSkill(check.id)); dispatch(game.openPanel('character')); }}>Open {check.skill}</button>}

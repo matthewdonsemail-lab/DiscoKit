@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { rows } from '../../utils/sqlite.ts';
 import { toTurn } from './turns.ts';
 import { journalOf, type Journal } from '../journal.ts';
+import { finishTask, getTask, listTasks } from '../../tasks/index.ts';
 import type { ThreadRow, TurnRow } from './rows.ts';
 
 export function readJournal(db: DatabaseSync, open: number): Journal {
@@ -15,10 +16,19 @@ export function readJournal(db: DatabaseSync, open: number): Journal {
     settled: JSON.parse(t.settled ?? 'null'),
   }));
   const done = Object.fromEntries(rows<{ key: string; doneAt: string }>(db.prepare('select key, doneAt from tasksDone')).map((r) => [r.key, r.doneAt]));
-  return journalOf(threads, done);
+  // The task list itself, kept in the same database: what's to do, when it's due, what came of it.
+  const list = listTasks(db, { status: 'all', limit: 200 });
+  return journalOf(threads, done, list);
 }
 
 export function markTask(db: DatabaseSync, key: string, done: boolean): void {
+  const onList = /^task:(\d+)$/.exec(key);
+  if (onList) {
+    const id = Number(onList[1]);
+    if (done) finishTask(db, id, getTask(db, id)?.result || 'Marked done in the journal');
+    else db.prepare("update tasks set status = 'open', doneAt = null, claimedAt = null where id = ?").run(id);
+    return;
+  }
   if (done) db.prepare('insert or replace into tasksDone (key, doneAt) values (?, ?)').run(key, new Date().toISOString());
   else db.prepare('delete from tasksDone where key = ?').run(key);
 }

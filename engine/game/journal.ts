@@ -22,7 +22,29 @@ export interface JournalTask {
   said: string; // what you'd said when you got it
   at: string;
   doneAt: string | null;
+  // For one off the task list (life.db, engine/tasks/): the context it carries with it.
+  detail?: string;
+  dueAt?: string | null;
+  voice?: string | null;
+  status?: string;
+  result?: string | null;
 }
+
+// A task off the list, as the journal reads it -- the shape of engine/tasks/'s Task, without
+// importing it, so this file stays usable in a browser.
+export interface JournalListTask {
+  id: number;
+  title: string;
+  detail: string;
+  at: string;
+  dueAt: string | null;
+  voice: string | null;
+  status: string;
+  doneAt: string | null;
+  result: string | null;
+}
+
+export const listKey = (id: number) => `task:${id}`;
 
 export interface JournalCheck {
   key: string;
@@ -55,8 +77,20 @@ export function taskOf(plan: string | null | undefined): { title: string; text: 
 
 const recent = <T extends { at?: string }>(l: T[]) => l.sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')));
 
-export function journalOf(threads: JournalThread[], done: Record<string, string>): Journal {
-  const tasks: JournalTask[] = [];
+export function journalOf(threads: JournalThread[], done: Record<string, string>, list: JournalListTask[] = []): Journal {
+  const tasks: JournalTask[] = list.map((t) => ({
+    key: listKey(t.id),
+    title: t.title,
+    text: t.detail || t.title,
+    said: '',
+    at: t.at,
+    doneAt: t.status === 'done' ? (t.doneAt ?? t.at) : null,
+    detail: t.detail,
+    dueAt: t.dueAt,
+    voice: t.voice,
+    status: t.status,
+    result: t.result,
+  }));
   const checks = new Map<string, JournalCheck>();
   const notes: Journal['notes'] = [];
   for (const th of threads) {
