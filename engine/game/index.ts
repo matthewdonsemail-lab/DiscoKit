@@ -182,10 +182,10 @@ export function createLifeGame(opts: GameOptions) {
       console.log(`[life] heard: ${steps.map((s) => `${s.label} ${(s.ms / 1000).toFixed(1)}s`).join('; ')}`);
     },
     // The journal: tasks, white checks and what's established; and marking a task done.
-    journal: () => readJournal(ctx.init().db, current().id),
+    journal: () => readJournal(ctx.init().db, current().id, ctx.file('data')),
     markTask(key: string, done: boolean) {
       markTask(ctx.init().db, key, done);
-      return readJournal(ctx.init().db, current().id);
+      return readJournal(ctx.init().db, current().id, ctx.file('data'));
     },
     // The Thought Cabinet screen, and researching and forgetting thoughts.
     cabinetView: () => cabinet.view(),

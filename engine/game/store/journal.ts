@@ -4,9 +4,10 @@ import { rows } from '../../utils/sqlite.ts';
 import { toTurn } from './turns.ts';
 import { journalOf, type Journal } from '../journal.ts';
 import { finishTask, getTask, listTasks } from '../../tasks/index.ts';
+import { syncTasks } from '../../tasks/graph.ts';
 import type { ThreadRow, TurnRow } from './rows.ts';
 
-export function readJournal(db: DatabaseSync, open: number): Journal {
+export function readJournal(db: DatabaseSync, open: number, dataDir?: string): Journal {
   const turns = rows<TurnRow & { threadId: number }>(db.prepare("select * from turns where who = 'You' order by threadId, seq, id"));
   const threads = rows<ThreadRow>(db.prepare('select * from threads')).map((t) => ({
     id: Number(t.id),
@@ -16,8 +17,9 @@ export function readJournal(db: DatabaseSync, open: number): Journal {
     settled: JSON.parse(t.settled ?? 'null'),
   }));
   const done = Object.fromEntries(rows<{ key: string; doneAt: string }>(db.prepare('select key, doneAt from tasksDone')).map((r) => [r.key, r.doneAt]));
-  // The task list itself, kept in the same database: what's to do, when it's due, what came of it.
-  const list = listTasks(db, { status: 'all', limit: 200 });
+  // The task list itself: life.db is the record, and with a data folder to put it in the
+  // graph beside it (tasks.rl) is kept up to date and read back -- the list as links, not rows.
+  const list = dataDir ? syncTasks(db, dataDir) : listTasks(db, { status: 'all', limit: 200 });
   return journalOf(threads, done, list);
 }
 

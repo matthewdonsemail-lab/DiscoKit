@@ -64,3 +64,7 @@ data/backup-*/
 
 # Cloudflare's local leftovers
 .wrangler/
+
+# The task graph, built from life.db (engine/tasks/graph.ts)
+data/tasks.rl
+data/tasks.rl-*
