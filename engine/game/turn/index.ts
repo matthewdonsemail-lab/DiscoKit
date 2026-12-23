@@ -4,7 +4,7 @@
 // the passive checks rolled, and the writing pass performs it in the skills' voices, and the lines, their audio, your options and any
 // thought follow down the stream.
 import { taskOf } from '../journal.ts';
-import { ASKS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.ts';
+import { ASKS, ORDERS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.ts';
 import { dealBeliefs } from '../../constants/beliefs.ts';
 import { SHAPES_ONE, SHAPES_PLAY, SHAPES_QUIET, dealShape } from '../../constants/shapes.ts';
 import { storySoFar } from '../../prompt/compact.ts';
@@ -35,6 +35,7 @@ import type { ChatMessage, Check, Emit, Gain, Option, TimingStep, TurnRequest, T
 
 export type { TurnDeps } from './deps.ts';
 
+const THOUGHT_WAIT = 8000; // after the voices are made, the longest a new thought's words are waited for
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function runTurn(deps: TurnDeps, { say, option, opening = false }: TurnRequest, emitTo: Emit | null = null): Promise<TurnResult> {
@@ -99,7 +100,8 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   emit({ type: 'thinking', stage: 'remembered', count: memories.length });
   // Is he asking for something to be looked up or done? Then the first round must use a tool.
   // A reply he picked is talk, unless it's plainly an errand.
-  const asked = !!said && ASKS.test(said) && (!option || isErrand(said));
+  // Something he asked for earlier and still hasn't got counts too, when he types.
+  const asked = !!said && (((ASKS.test(said) || ORDERS.test(said)) && (!option || isErrand(said))) || (!option && !CRISIS.test(said) && !!thread.settled?.owed?.length));
   const lost = !!said && LOST.test(said);
   // Has this been circling? His last three messages all about himself, none asking for anything.
   const lastYours = thread.turns.filter((t) => t.who === 'You').slice(-3).map((t) => t.text);
@@ -158,7 +160,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
       closest = chose.thought ? (thoughtRanking.find((r) => r.id === chose.thought!.id) ?? null) : null;
     }
   }
-  const thinking = closest?.t ?? null;
+  const thinking = closest ? (closest.held && cabinet.his(closest.t).problem ? cabinet.his(closest.t) : closest.t) : null;
   const names = speakers.map((s) => s.name);
   if (thinking) names.push(thinking.name);
   // The speakers step forward now, chosen for what's going on.
@@ -265,7 +267,11 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   emit({ type: 'context', context: contextNow(ctx, played) });
   // The thought the writer offers, or the one that spoke now and has spoken here lately: it keeps coming back.
   const keepsBack = closest && !closest.held && (recent.get(closest.id) ?? 0) >= 1 ? closest.id : '';
-  seq = settleThoughts(deps, { internalized, offeredId: tipped && !cabinet.rows().some((r) => r.thoughtId === tipped.self.id) ? tipped.self.id : String(reply.thought || keepsBack), earned: !!tipped, threadId: thread.id, seq, emit });
+  const settledThoughts = settleThoughts(deps, { internalized, offeredId: tipped && !cabinet.rows().some((r) => r.thoughtId === tipped.self.id) ? tipped.self.id : String(reply.thought || keepsBack), earned: !!tipped, threadId: thread.id, seq });
+  seq = settledThoughts.seq;
+  // The thoughts take in what he's just said, while the voices are made. One that came or
+  // finished is told once it's his, but never keeps his next reply waiting on it.
+  const shaping = cabinet.own.shape();
 
   const task = mine != null ? taskOf(plan) : null;
   if (task) emit({ type: 'task', title: task.title });
@@ -286,6 +292,8 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const sum = (f: (x: TimingStep) => boolean) => timing.filter(f).reduce((n, x) => n + x.ms, 0);
   console.log(`[life] timing: ${(total / 1000).toFixed(1)}s in all; SubQ ${(sum((x) => x.label.startsWith('SubQ')) / 1000).toFixed(1)}s over ${timing.filter((x) => x.label.startsWith('SubQ')).length} rounds; lookups ${(sum((x) => x.label.startsWith('Lookup')) / 1000).toFixed(1)}s; messages ${(sum((x) => x.label.startsWith('Searching')) / 1000).toFixed(1)}s; last voice ready ${(Math.max(0, ...timing.filter((x) => x.voice).map((x) => x.ms)) / 1000).toFixed(1)}s after the first line`);
   console.log(`[life] turn: ${voices.length} voices + ${options.length} options in ${((Date.now() - started) / 1000).toFixed(1)}s, ${(u.prompt_tokens ?? 0).toLocaleString()} prompt tokens (${(u.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached)`);
+  if (settledThoughts.waiting()) await Promise.race([shaping, new Promise((ok) => setTimeout(ok, THOUGHT_WAIT))]);
+  settledThoughts.tell(emit);
   // Enough of it said: the older lines are folded away while you read.
   if (played.id === thread.id) void compact(ctx, played).catch((e: unknown) => console.error('[life] compaction failed:', message(e)));
   return { voices, check, options, ranking };

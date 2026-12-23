@@ -5,18 +5,31 @@
 // to be, its solution and its bonus, comes only once it's internalized.
 import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '~/store/hooks';
+import { Bone, Bones } from '~/components/game/Bone';
 import ThoughtWeight from './ThoughtWeight';
 import { useCabinet } from './useCabinet';
 import { cabinet } from '~/store/cabinetSlice';
 import { thoughtPicture, thoughtType, ATTR_NAME } from '~/lib/thoughts';
 import { ATTR_COLOR } from '~/lib/rules';
 
-export default function ThoughtInfo() {
+export default function ThoughtInfo({ failed }: { failed: boolean }) {
   const { view, selected, tab } = useAppSelector((s) => s.cabinet);
   const dispatch = useAppDispatch();
   const { internalize, forget } = useCabinet();
   const [error, setError] = useState<{ id: string; why: string } | null>(null);
-  if (!view) return <aside className='info' />;
+  if (!view)
+    return (
+      <aside className={`info${failed ? ' nothing' : ''}`} aria-busy={!failed}>
+        {failed ? <p className='text'>The cabinet could not be read. Close it and open it again.</p> : (
+          <div className='info-body'>
+            <div className='art'><Bone h={100} /></div>
+            <h2 className='tname'><Bone w={64} h='.8em' /></h2>
+            <div className='effects'><Bones widths={[46, 72]} /></div>
+            <div className='text'><Bones widths={[94, 100, 88, 97, 52]} /></div>
+          </div>
+        )}
+      </aside>
+    );
   const t = view.thoughts.find((x) => x.id === selected && x.state);
   const words = t ? t.name.toUpperCase().split(' ') : [];
   const half = Math.ceil(words.length / 2);
@@ -66,13 +79,24 @@ export default function ThoughtInfo() {
               Solution
             </button>
           </div>
-          <p className='text'>{tab === 'solution' && done ? t.solution : t.problem}</p>
+          {(() => {
+            const says = tab === 'solution' && done ? t.solution : t.problem;
+            if (says) return <p className='text'>{says}</p>;
+            if (view.writing) return <div className='text' role='status' aria-label='Being put into your words'><Bones widths={[94, 100, 88, 97, 52]} /></div>;
+            return <p className='text'>It has come to you, but not into words yet. It takes them from what you say.</p>;
+          })()}
           {t.state === 'gained' ? (
             <button className='forget research' disabled={!free} title={free ? 'Into a free slot, for four turns' : 'No free slot: open one, or forget a thought'} onClick={() => run(internalize(t.id))}>{free ? 'Internalize' : 'No free slot'}</button>
           ) : (
             <button className='forget' disabled={view.progress.available < 1} title='Frees its slot, for a skill point' onClick={() => run(forget(t.id))}>Forget<span>◆</span></button>
           )}
           {error?.id === t.id && <p className='why'>{error.why}</p>}
+          {!!t.from?.length && (
+            <div className='found'>
+              <h4>From what you said</h4>
+              {t.from.map((q) => <p key={q}>“{q}”</p>)}
+            </div>
+          )}
           {(t.evidence ?? []).length > 0 && (
             <div className='found'>
               <h4>In your messages{t.situations?.length ? `: ${t.situations.join(', ')}` : ''}</h4>

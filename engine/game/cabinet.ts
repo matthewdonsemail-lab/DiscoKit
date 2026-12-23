@@ -1,8 +1,10 @@
 // The Thought Cabinet screen and its actions: the thoughts you've gained, your attributes,
-// health and morale, the bonuses your thoughts give, researching and forgetting.
+// health and morale, the bonuses your thoughts give, researching and forgetting. What each
+// thought says is written from your life (ownThoughts.ts).
 import { INTERNALIZE_TURNS } from '../constants/checks.ts';
 import { discoveredIn } from '../thoughts/discovered.ts';
 import { cabinetRows, startThought, forgetThought as forgetRow } from './store/index.ts';
+import { createOwnThoughts, type OwnThoughts } from './ownThoughts.ts';
 import { ALL_SLOTS } from './sheet.ts';
 import type { CharacterApi, Progress } from './character.ts';
 import type { GameContext } from './context.ts';
@@ -23,6 +25,7 @@ export interface CabinetThought {
   strength: number;
   situations: string[];
   evidence: DiscoveredEvidence[];
+  from: string[]; // what you said that it's made of
 }
 
 export interface CabinetView {
@@ -34,6 +37,7 @@ export interface CabinetView {
   bonuses: { thought: string; bonus?: string; label?: string }[];
   progress: Progress;
   thoughts: CabinetThought[];
+  writing: boolean; // some are still being put into your words
 }
 
 type Result = { ok: boolean; error?: string; progress?: Progress };
@@ -41,6 +45,9 @@ type Result = { ok: boolean; error?: string; progress?: Progress };
 export interface CabinetApi {
   rows(): CabinetRow[];
   thoughtOf(id: string): Thought | undefined;
+  // A thought as it is for him: what it says, his. Empty where that isn't written yet.
+  his(t: Thought): Thought;
+  own: OwnThoughts;
   list(): CabinetEntry[];
   view(): CabinetView;
   research(id: string): Result;
@@ -50,11 +57,16 @@ export interface CabinetApi {
 export function createCabinet(ctx: GameContext, me: CharacterApi): CabinetApi {
   const rows = () => cabinetRows(ctx.init().db);
   const thoughtOf = (id: string) => ctx.init().thoughts.find((t) => t.id === id);
+  const own = createOwnThoughts(ctx, thoughtOf);
+  const his = (t: Thought): Thought => {
+    const o = rows().find((r) => r.thoughtId === t.id)?.own;
+    return { ...t, problem: o?.problem ?? '', solution: o?.solution ?? '' };
+  };
   const inSlots = () => rows().filter((r) => r.state !== 'gained');
   const list = (): CabinetEntry[] =>
     rows().map((r) => {
       const t = thoughtOf(r.thoughtId);
-      return { ...r, name: t?.name, problem: t?.problem, solution: t?.solution, effects: t?.effects ?? [] };
+      return { ...r, name: t?.name, problem: r.own?.problem ?? '', solution: r.own?.solution ?? '', effects: t?.effects ?? [] };
     });
 
   function view(): CabinetView {
@@ -67,7 +79,9 @@ export function createCabinet(ctx: GameContext, me: CharacterApi): CabinetApi {
       const t = thoughtOf(r.thoughtId);
       for (const e of t?.effects ?? []) if (t && e.when === (r.state === 'internalized' ? 'completion' : 'research')) bonuses.push({ thought: t.name, bonus: e.bonus, label: e.label });
     }
+    const writing = own.fill();
     return {
+      writing,
       attributes: me.sheet().attributes,
       slots: { used: inSlots().length, open: me.slots(), all: ALL_SLOTS },
       // In the game health is as deep as your Endurance, morale as deep as your Volition.
@@ -84,7 +98,7 @@ export function createCabinet(ctx: GameContext, me: CharacterApi): CabinetApi {
         const f = found[t.id];
         const done = r.state === 'internalized';
         return [{
-          id: t.id, name: t.name, problem: t.problem, solution: done ? t.solution : undefined, effects: done ? t.effects : t.effects.filter((e) => e.when === 'research'),
+          id: t.id, name: t.name, problem: r.own?.problem ?? '', solution: done ? r.own?.solution ?? '' : undefined, from: r.own?.from ?? [], effects: done ? t.effects : t.effects.filter((e) => e.when === 'research'),
           state: r.state, gainedAt: r.gainedAt, turnsLeft: r.turnsLeft,
           // How far along: 4 turns to internalize.
           percent: done ? 100 : r.state === 'gained' ? 0 : Math.round(((INTERNALIZE_TURNS - r.turnsLeft) / INTERNALIZE_TURNS) * 100),
@@ -101,6 +115,8 @@ export function createCabinet(ctx: GameContext, me: CharacterApi): CabinetApi {
   return {
     rows,
     thoughtOf,
+    his,
+    own,
     list,
     view,
     // Internalize a thought you've gained: into a free slot, for 4 turns. One that hasn't come

@@ -16,6 +16,7 @@ import '../../../../skill-editor/src/styles/globals.css';
 import { ATTRIBUTES, ATTRIBUTE_MAX, ATTRIBUTE_POINTS, capOf, filledOf, levelOn, type Sheet } from '../../../../engine/game/sheet';
 import { ATTR_COLOR } from '~/lib/rules';
 import { play } from '~/lib/audio';
+import { Bone, Bones } from '~/components/game/Bone';
 import SkillPanel from './SkillPanel';
 import Diamonds from './Diamonds';
 
@@ -34,10 +35,11 @@ export default function CharacterPanel({ onClose, leaving = false }: { onClose: 
   const [start, setStart] = useState<Pick<Sheet, 'attributes' | 'signature'> | null>(null); // who you start as, being set
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     dispatch(game.focusSkill(null));
-    fetch('/api/stats').then((r) => r.json()).then((s: Stats | null) => { if (s) dispatch(character.setStats(s)); }).catch(() => {});
+    fetch('/api/stats').then((r) => r.json()).then((s: Stats | null) => { if (s) dispatch(character.setStats(s)); else setFailed(true); }).catch(() => setFailed(true));
   }, [dispatch]);
 
   const saved = stats?.sheet;
@@ -49,7 +51,35 @@ export default function CharacterPanel({ onClose, leaving = false }: { onClose: 
     for (const [id, n] of Object.entries(more)) learned[id] = (learned[id] ?? 0) + n;
     return { ...saved, ...(saved.begun ? {} : start), learned };
   }, [saved, start, more]);
-  if (!stats || !saved || !sheet) return <div className={`panel-screen editor${leaving ? ' leaving' : ''}`}><button className='panel-x' onClick={onClose} aria-label='Close'>✕</button></div>;
+  if (!stats || !saved || !sheet)
+    return (
+      <div className={`panel-screen editor sheet${leaving ? ' leaving' : ''}`} aria-busy={!failed}>
+        <button className='panel-x' onClick={onClose} title='Close (Esc)' aria-label='Close'>✕</button>
+        <div className='grid'>
+          {!failed && ATTRIBUTES.map((a) => (
+            <section key={a} style={{ '--c': ATTR_COLOR[CLS[a]] } as React.CSSProperties}>
+              <header>
+                <b><Bone w='.62em' h='.72em' /></b>
+                <span className='attr'>{a}</span>
+              </header>
+              {Array.from({ length: 6 }, (_, i) => <span key={i} className='card bone' />)}
+            </section>
+          ))}
+        </div>
+        <div className='side'>
+          <h2>Character sheet</h2>
+          <div className='skill-panel'>
+            {failed ? <p className='sp-line'>Your character could not be read. Close this and open it again.</p> : (
+              <>
+                <div className='sp-picture'><Bone h={100} /></div>
+                <Bone w={70} h='26px' className='sp-title-bone' />
+                <Bones widths={[96, 100, 61]} />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
 
   const begun = saved.begun;
   const id = picked && stats.skills[picked] ? picked : sheet.signature;

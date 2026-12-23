@@ -6,9 +6,11 @@
 // game keeps its clock, your experience and the skill points you have to spend. It runs along
 // the foot of the painting, and the same bar right across under your character, the journal
 // and the Thought Cabinet. Settings has the whole window to itself.
+import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '~/store/hooks';
 import { game, type ContextInfo, type Panel } from '~/store/gameSlice';
 import Diamonds from '~/components/character/Diamonds';
+import { Bone } from './Bone';
 import { Notebook, SixCards } from './Notices';
 
 // The Thought Cabinet's: a head in a diamond.
@@ -50,6 +52,12 @@ export default function Hud() {
   const newTask = useAppSelector((s) => s.game.newTask);
   const stats = useAppSelector((s) => s.character.stats);
   const ctx = useAppSelector((s) => s.game.context);
+  const reading = useAppSelector((s) => s.game.loading) && !stats; // your character, still on its way
+  // How full the context is, on load; after that each turn sends it.
+  const [noCtx, setNoCtx] = useState(false);
+  useEffect(() => {
+    fetch('/api/context').then((r) => (r.ok ? r.json() : Promise.reject(new Error('context')))).then((c) => dispatch(game.setContext(c))).catch(() => setNoCtx(true));
+  }, [dispatch]);
   const p = stats?.progress;
   const unset = !!stats?.sheet && !stats.sheet.begun;
   const points = p?.available ?? 0;
@@ -67,11 +75,11 @@ export default function Hud() {
           <Keyboard />
         </button>
       </div>
-      {ctx && <ContextMeter c={ctx} />}
+      {ctx ? <ContextMeter c={ctx} /> : !noCtx && <ContextWaiting />}
       <button className='plate' onClick={() => toggle('character')} title={unset ? 'Set who you start as (C)' : 'Your experience: every 100 is a skill point (C)'}>
-        <span className='xp'>{p ? String(p.into).padStart(2, '0') : '--'}<small>/{p?.next ?? 100} XP</small></span>
+        <span className='xp'>{reading ? <Bone w='1.1em' h='.72em' /> : p ? String(p.into).padStart(2, '0') : '--'}<small>/{p?.next ?? 100} XP</small></span>
         <span className='points'>
-          {unset ? 'Set your character' : points ? <>{points > 6 ? <>{points} <Diamonds filled={1} of={1} /></> : <Diamonds filled={points} of={points} />} to spend</> : 'Experience'}
+          {reading ? <Bone w='6em' /> : unset ? 'Set your character' : points ? <>{points > 6 ? <>{points} <Diamonds filled={1} of={1} /></> : <Diamonds filled={points} of={points} />} to spend</> : 'Experience'}
         </span>
       </button>
     </nav>
@@ -80,6 +88,14 @@ export default function Hud() {
 
 // The thread as SubQ reads it, and how near its older lines are to being summarised.
 const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${Math.round(n / 1000)}k` : `${(n / 1000).toFixed(1)}k`);
+const ContextWaiting = () => (
+  <div className='ctx' role='status' aria-label='Loading'>
+    <span className='xp'><Bone w='2.6em' h='.72em' /></span>
+    <span className='gauge'><i style={{ width: 0 }} /></span>
+    <span>Context</span>
+    <span className='sent'><Bone w='9em' /></span>
+  </div>
+);
 function ContextMeter({ c }: { c: ContextInfo }) {
   const used = Math.min(1, c.turns / c.compactAt);
   const title = `Sent to SubQ each turn: ${c.fixed.toLocaleString()} fixed (your conversations and the skills' lines)${c.summary ? ` + ${c.summary.toLocaleString()} summary of ${c.compacted} earlier lines` : ''} + ${c.turns.toLocaleString()} for this thread's last ${c.turnCount} lines, word for word.${c.lastPrompt ? ` Last turn's biggest request: ${c.lastPrompt.toLocaleString()}.` : ''} Past ${c.compactAt.toLocaleString()} tokens the older lines are folded into the summary, after the turn.`;

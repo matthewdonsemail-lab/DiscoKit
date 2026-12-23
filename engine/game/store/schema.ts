@@ -31,6 +31,8 @@ export function openLifeDb(dataDir: string): DatabaseSync {
   if (!hasColumn(db, 'threads', 'settled')) db.exec('alter table threads add column settled text');
   // The Thought Cabinet: thoughts you've gained, internalizing over a few turns, then held.
   db.exec(`create table if not exists cabinet (thoughtId text primary key, state text not null, gainedAt text not null, turnsLeft integer not null, doneAt text)`);
+  // Each in your own terms (game/ownThoughts.ts).
+  if (!hasColumn(db, 'cabinet', 'own')) db.exec('alter table cabinet add column own text');
   // The journal's tasks you've marked done, by the task's key (game/journal.ts).
   db.exec('create table if not exists tasksDone (key text primary key, doneAt text not null)');
   return db;

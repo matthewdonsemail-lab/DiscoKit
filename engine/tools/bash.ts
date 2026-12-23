@@ -1,8 +1,11 @@
-// bash: a command run in Git Bash from ~/.buzz/REPOS, 30 s at most. Open mode runs it as it
+// bash: a command run in Git Bash from ~/.buzz/REPOS, 90 s at most. Open mode runs it as it
 // is, as pi's bash does; safe mode first checks it, read-only commands only, chained or
 // piped, no redirects, and only "log search" of the log CLI.
 import { execFile } from 'node:child_process';
-import { ALLOWED, BASH, GH_READ, GIT_READ, TOOL_PATH } from './constants.ts';
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ALLOWED, BASH, CAP, GH_READ, GIT_READ, TOOL_PATH } from './constants.ts';
 import { clip } from './clip.ts';
 import type { BashArgs, ToolScope } from './types.ts';
 
@@ -74,12 +77,28 @@ export function refusal(cmd: string): string | null {
   return null;
 }
 
+// Columns lined up with long runs of spaces are drawn in (log's --help is mostly padding), and
+// an answer too long to send back is kept whole in a file it can search, so the part that was
+// cut is never mistaken for something that isn't there.
+let kept = 0;
+export function fitted(raw: string): string {
+  const out = raw.replace(/(\S) {8,}/g, '$1  ');
+  if (out.length <= CAP) return out;
+  try {
+    const file = join(tmpdir(), `discokit-output-${kept++ % 6}.txt`).replace(/\\/g, '/');
+    writeFileSync(file, out);
+    return `${clip(out)}\nTHIS WAS CUT: only the first ${CAP.toLocaleString()} of ${out.length.toLocaleString()} characters are above, so something missing here may well be in the rest. All of it is in ${file}: grep that before saying anything isn't there.`;
+  } catch {
+    return clip(out);
+  }
+}
+
 // Run it: stdout, then stderr marked, cut to size. Never rejects.
 export const runBash = (cmd: string, cwd: string): Promise<string> =>
   new Promise((ok) => {
-    execFile(BASH, ['-c', cmd], { cwd, timeout: 30_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, env: { ...process.env, PATH: TOOL_PATH } }, (err, stdout, stderr) => {
+    execFile(BASH, ['-c', cmd], { cwd, timeout: 90_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true, env: { ...process.env, PATH: TOOL_PATH } }, (err, stdout, stderr) => {
       const out = `${stdout ?? ''}${stderr ? `\n[stderr] ${stderr}` : ''}`.trim();
-      ok(clip(err && !out ? `Failed: ${err.message}` : out || '(no output)'));
+      ok(fitted(err && !out ? `Failed: ${err.message}` : out || '(no output)'));
     });
   });
 

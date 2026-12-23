@@ -3,6 +3,7 @@
 // Settings › Environment: the keys and choices kept in .env.local, changed from here. A
 // secret only ever shows as set or not; typing replaces it, Clear removes it.
 import { useEffect, useState } from 'react';
+import { Bone } from '~/components/game/Bone';
 import { play } from '~/lib/audio';
 
 type Setting = { key: string; label: string; note: string; secret: boolean; choices?: string[]; restart?: boolean };
@@ -42,6 +43,12 @@ export default function EnvSettings() {
 
   return (
     <>
+      {!settings.length && !note && [24, 38, 30, 44].map((w) => (
+        <div key={w} className='row env' role='status' aria-label='Loading'>
+          <span className='name'><Bone w={w} /><small><Bone w={w + 40} /></small></span>
+          <Bone h='30px' />
+        </div>
+      ))}
       {settings.map((s) => {
         const v = values[s.key];
         const current = s.key in draft ? draft[s.key] : (v?.value ?? '');

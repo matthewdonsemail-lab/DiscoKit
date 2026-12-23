@@ -4,6 +4,8 @@
 export const EXCLUDE = /suicid|kill (?:my|your|him|her)self|self[- ]?harm|end (?:it all|my life|your life)|shoot (?:my|your)self|hang (?:my|your)self|iron barrel|oblivion|overdos|slit (?:my|your)/i;
 // A message asking for something to be looked at, found or done: a turn that must use the tools.
 export const ASKS = /\b(look(?:\s+(?:at|in|up|into|through))?|open|check|read|find|search|google|count|how many|list|pull|show|tell me what|what(?:'s| is) in|go through|dig|query|scan|grep|fetch|download|summari[sz]e|compare)\b|\.(?:db|json|md|ts|js|py|csv)\b|\brepos?\b|\bgithub\b|https?:\/\//i;
+// A message giving an order that isn't a look-up: build, remove, send, draft, and his inbox.
+export const ORDERS = /\b(build|fix|remove|delete|draft|reply to|answer (?:them|him|her|everyone)|send (?:it|them|him|her|that|this|those|the|a)|set up|sign (?:in|me in)|outbound|inbox|unopened|unread|who (?:was|is|has|have|'?s) (?:been )?messag\w+|messag(?:es|ing) me)\b/i;
 // Only an outright statement of wanting to die. "I don't want to be here" is about a place, not about dying.
 export const CRISIS = /\b(?:want(?:ing)? to die|wanna die|kill(?:ing)? myself|end(?:ing)? my life|suicid|jump(?:ing)? off (?:the |a )?bridge)/i;
 // A line that says this never reaches you.

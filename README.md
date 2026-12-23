@@ -154,6 +154,7 @@ Everything is TypeScript. `npm run typecheck` checks the engine, the scripts, th
 | `engine/subq/` | SubQ Savant: the key, pacing under the rate limit, the call, the tool loop, parsing the reply |
 | `engine/voice/` | The voices: Pocket TTS cloning, queueing in order, mastering (and Inworld) |
 | `engine/tools/` | SubQ's tools (bash, files, the web, treg), and the bridge to your MCP servers |
+| `data/music/` | Your music: drop songs in and they play in the background, one after another (kept out of git) |
 | `engine/cast/`, `engine/life/` | The game's lines from `disco.db`; your conversations from `log.db` |
 | `engine/embed/`, `engine/search/`, `engine/stats/` | The local MiniLM embeddings, log's search, your skill levels |
 | `engine/types/`, `engine/constants/`, `engine/utils/` | Shared types, fixed tables and patterns, small helpers |

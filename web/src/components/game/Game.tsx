@@ -8,13 +8,16 @@ import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { game, type NewLine, type Option } from '~/store/gameSlice';
 import { settings, readSettings } from '~/store/settingsSlice';
 import { character } from '~/store/characterSlice';
-import { initAudio, applySettings, play } from '~/lib/audio';
+import { initAudio, warmSounds, applySettings, play } from '~/lib/audio';
 import { skip, runTurn, stepLine, playTurn, stopReplay } from '~/lib/turn';
 import { showSpeaker } from '~/lib/turn';
+import { followGame } from '~/lib/screens';
+import { follow as toEnd } from '~/lib/follow';
 import { setCabinetOpen, setGameCovered } from '~/lib/prism';
 import { feelTaps, PHONE } from '~/lib/touch';
 import Prism from './Prism';
 import CheckFx from './CheckFx';
+import NowPlaying from './NowPlaying';
 import Portrait from './Portrait';
 import Column from './Column';
 import OddsCard from './OddsCard';
@@ -30,6 +33,7 @@ import CharacterPanel from '~/components/character/CharacterPanel';
 import SettingsPanel from '~/components/settings/SettingsPanel';
 import Onboarding from '~/components/onboarding/Onboarding';
 import DemoBadge from '~/components/onboarding/DemoBadge';
+import { STATIC_SITE } from '~/lib/demo/flag';
 import { onboarded } from '~/store/onboardingSlice';
 import { refreshLog } from '~/lib/log';
 import type { Panel, TimingStep } from '~/store/gameSlice';
@@ -133,7 +137,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
         // Lay out in the final fonts, so text doesn't reflow when they arrive.
         document.fonts.ready,
         // A turn still being written when the page (re)loaded: it's picked up again below.
-        fetch('/api/turn?peek=1', { cache: 'no-store' }).then((r) => r.json()).catch(() => null) as Promise<{ body: Parameters<typeof runTurn>[1]; from: number } | null>,
+        fetch('/api/turn?peek=1', { cache: 'no-store' }).then((r) => r.json()).catch(() => null) as Promise<{ id: string; body: Parameters<typeof runTurn>[1]; from: number } | null>,
       ]);
       if (cancelled) return;
       dispatch(character.setStats(stats));
@@ -147,8 +151,9 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
       await new Promise((ok) => setTimeout(ok, 350 + 13 * 30));
       if (cancelled) return;
       dispatch(game.arrived());
+      void warmSounds();
       // A new thread: its opening streams in like any turn, a voice and then your options.
-      if (live) runTurn(store, live.body, { resume: true });
+      if (live) runTurn(store, live.body, { resume: true, id: live.id });
       else if (!turns.length) {
         openingWaits.current = true;
         if (onboarded()) openWhenReady();
@@ -159,24 +164,18 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     };
   }, [dispatch, store, openWhenReady]);
 
-  // Back to this page after playing on your phone (or the computer): the thread moved on
-  // there, so it's read again.
+  // Open on more than one screen: they all show the same game, live (lib/screens.ts).
   useEffect(() => {
-    const back = async () => {
-      const now = store.getState().game;
-      if (document.hidden || now.busy || now.loading) return;
-      const [saved, turn] = await Promise.all([
-        fetch('/api/session?open=0').then((r) => r.json()).catch(() => null) as Promise<{ turns?: SavedTurn[] } | null>,
-        fetch('/api/turn?peek=1', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-      ]);
-      if (document.hidden || store.getState().game.busy) return;
-      const last = saved?.turns?.findLast((t) => t.who !== 'Thought');
-      const here = new Set(store.getState().game.lines.map((l) => ('text' in l ? l.text : '')));
-      if (turn || (last && !here.has(last.text))) location.reload();
-    };
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
-  }, [store]);
+    if (STATIC_SITE) return; // the website has no server to hear from
+    return followGame(store, (saved, live) => {
+      const s = saved as unknown as { turns: SavedTurn[]; options?: Option[] };
+      dispatch(game.loaded({ lines: withTimings(s.turns), options: live ? [] : (s.options ?? []) }));
+      const last = [...s.turns].reverse().find((t) => t.id && t.who !== 'Thought');
+      showSpeaker(store, last?.id ?? 'volition', last?.cls ?? 'psy');
+      toEnd();
+      void fetch('/api/stats').then((r) => r.json()).then((x) => { if (x) dispatch(character.setStats(x)); }).catch(() => {});
+    });
+  }, [dispatch, store]);
 
   // Keys, like the game: a number picks that option; Space or Enter moves on; left and right step
   // through the spoken lines.
@@ -245,7 +244,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
   }, [panel, keysUp]);
   const over = useRef<Element | null>(null);
   const onMouseOver = (e: React.MouseEvent) => {
-    const at = (e.target as HTMLElement).closest('.panel-screen button:not(:disabled), .hud button, .keys .list button:not(:disabled)');
+    const at = (e.target as HTMLElement).closest('.panel-screen button:not(:disabled), .hud button, .music button, .keys .list button:not(:disabled)');
     if (at && at !== over.current) play('hover', { volume: 0.6 });
     over.current = at;
   };
@@ -254,6 +253,7 @@ export default function Game({ initialPanel = null }: { initialPanel?: Panel }) 
     <div className={`game${panel ? ' panel-open' : ''}${panel === 'cabinet' ? ' in-cabinet' : panel === 'journal' ? ' in-journal' : ''}`} onMouseOver={onMouseOver}>
       <Prism lut='/luts/thermograph_orange.cube' game />
       <Portrait />
+      {!STATIC_SITE && <NowPlaying />}
       <Column columnRef={columnRef} />
       <OddsCard />
       <RollOverlay />

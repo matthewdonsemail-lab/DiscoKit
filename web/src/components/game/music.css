@@ -1,0 +1,118 @@
+/* The music, over the painting's top left (NowPlaying.tsx), and opened up into its queue
+   (MusicQueue.tsx): the game's film between steel rails, as in card.css and the Journal. */
+.game .music { --rail: 9px; --pad: 14px; position: fixed; z-index: 3; top: 18px; left: 18px; box-sizing: border-box; width: min(400px, calc(96vw - 660px)); padding: 0 var(--rail); color: #e9e4d8; transition: opacity .45s ease, filter .45s ease;
+  background:
+    linear-gradient(90deg, #6f7a86, #9aa3ad 45%, #8b949e 75%, #4f5862) left / var(--rail) 100% no-repeat,
+    linear-gradient(90deg, #4f5862, #8b949e 25%, #9aa3ad 60%, #747e89) right / var(--rail) 100% no-repeat,
+    linear-gradient(rgba(38,20,17,.72), rgba(18,13,11,.88) 45%, rgba(9,8,8,.95)),
+    url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") center top / 260% auto,
+    #120e0c;
+  box-shadow: 0 10px 34px rgba(0,0,0,.55); }
+.game.panel-open > .music { opacity: 0; filter: blur(6px); pointer-events: none; }
+.game .music button { display: grid; place-items: center; width: 32px; height: 36px; padding: 0; background: none; border: 0; border-radius: 0; color: #a9a294; cursor: pointer; transition: color .15s, background .15s; }
+.game .music button:hover, .game .music button:focus-visible { color: #fff; }
+.game .music button:focus-visible { outline: 1px solid #f26a00; outline-offset: -1px; }
+.game .music button:disabled { opacity: .35; cursor: default; }
+.game .music svg { width: 16px; height: 16px; fill: currentColor; }
+
+/* What's playing. It stays put when the rest opens under it. */
+.game .music .now { display: flex; align-items: center; gap: 12px; height: 66px; padding-right: 10px; }
+.game .music .now > .song:first-child { padding-left: var(--pad); }
+.game .music .cover { flex: none; width: 66px; height: 66px; object-fit: cover; animation: song-in .5s ease; }
+.game .music .song, .game .music .pick-song { justify-items: normal; }
+.game .music .song { display: block; flex: 1; width: auto; height: auto; min-width: 0; color: inherit; text-align: left; animation: song-in .5s ease; }
+.game .music button.song:disabled { opacity: 1; }
+.game .music .song b, .game .music .song small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.game .music .song b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font: 500 13pt/1.15 var(--spectral); color: #fff; }
+.game .music .song small { margin-top: 3px; font: 400 8.5pt/1.3 var(--geologica); letter-spacing: .3px; color: #a9a294; }
+.game .music .keys-row { display: flex; flex: none; align-items: center; gap: 2px; }
+.game .music .go { width: 36px; background: #a8361a; color: #f3ece4; }
+.game .music .go:hover, .game .music .go:focus-visible { background: #c8431f; }
+.game .music .bar { position: absolute; left: var(--rail); right: var(--rail); bottom: 0; height: 2px; background: #cc4320; transform: scaleX(0); transform-origin: left; }
+@keyframes song-in { from { opacity: 0; transform: translateX(-8px); } }
+
+/* Opened up. */
+.game .music.open { z-index: 6; display: flex; flex-direction: column; max-height: calc(100vh - var(--hud) - 36px); box-shadow: 0 24px 70px rgba(0,0,0,.8); }
+.game .music.open .now { flex: none; padding-left: var(--pad); }
+.game .music.open .now > .song:first-child { padding-left: 0; }
+.game .music.open .cover, .game .music.open .bar { display: none; } /* both are bigger below */
+.game .music .more { display: flex; flex-direction: column; min-height: 0; animation: more-in .18s ease-out; }
+@keyframes more-in { from { opacity: 0; transform: translateY(-6px); } }
+.game .music .more > :not(ol) { flex: none; }
+
+/* The cover across the film, its album painted over the bottom of it. */
+.game .music .art { position: relative; height: clamp(110px, 21vh, 200px); margin-bottom: 14px; }
+.game .music .art.none { height: 46px; }
+.game .music .art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; }
+.game .music .art::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 46px rgba(9,7,6,.75); pointer-events: none; }
+.game .music .art p { position: absolute; z-index: 1; left: 0; bottom: -10px; box-sizing: border-box; max-width: 94%; margin: 0; padding: 7px 20px 6px var(--pad); background: linear-gradient(94deg, #b03417, #cc4320 30%, #be3a1a 62%, #a92f14); color: #fff; font: 600 10pt/1.2 var(--geologica); letter-spacing: .3px; text-transform: uppercase; text-wrap: balance;
+  clip-path: polygon(0 5%, 19% 2%, 37% 0, 58% 5%, 79% 0, 96% 3%, 99% 9%, 98.2% 38%, 100% 66%, 98.6% 95%, 88% 100%, 66% 96%, 45% 100%, 22% 95%, 7% 100%, 0 95%); }
+
+.game .music input[type=range] { flex: 1; min-width: 0; height: 24px; margin: 0; appearance: none; background: linear-gradient(90deg, #cc4320 calc(var(--v) * 100%), #4a423a 0) center / 100% 3px no-repeat; cursor: pointer; }
+.game .music input[type=range]::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; background: #f4efe2; transform: rotate(45deg); }
+.game .music input[type=range]::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 0; background: #f4efe2; transform: rotate(45deg); }
+.game .music input[type=range]:focus-visible { outline: 1px solid #f26a00; outline-offset: 2px; }
+.game .music .seek, .game .music .loud { display: flex; align-items: center; gap: 12px; padding: 0 var(--pad); font: 400 9pt/1 var(--geologica); font-variant-numeric: tabular-nums; color: #b9b2a3; }
+
+.game .music .more header { display: flex; align-items: center; gap: 12px; padding: 10px var(--pad) 8px 0; }
+.game .music h3 { margin: 0; padding: 5px 16px 4px var(--pad); background: #e9e7e1; color: #0b0b0b; font: 600 12pt/1.1 var(--geologica); text-transform: uppercase; clip-path: polygon(0 4%, 40% 0, 97% 6%, 100% 45%, 97.5% 100%, 55% 94%, 0 100%); }
+.game .music header small { flex: 1; font: 400 9pt/1 var(--geologica); color: #a9a294; }
+.game .music .word { width: auto; height: 28px; font: 400 10pt/1 var(--geologica); letter-spacing: .5px; text-transform: uppercase; color: #de5530; }
+.game .music .word + .word { padding-left: 12px; border-left: 2px solid #f4efe2; height: 14px; }
+
+/* The queue: numbered, and a number turns into its handle under the mouse. */
+.game .music ol { position: relative; flex: 0 1 auto; min-height: 114px; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: #8b949e transparent; }
+.game .music li { position: relative; display: flex; align-items: center; height: 38px; padding-right: 8px; }
+.game .music ol.dragging { user-select: none; }
+.game .music ol.dragging li { transition: transform .14s ease; }
+.game .music .grip { flex: none; width: 44px; height: 100%; color: #857e70; font: 400 9pt/1 var(--geologica); font-variant-numeric: tabular-nums; cursor: grab; touch-action: none; }
+.game .music .grip span { display: grid; }
+.game .music .grip span svg { width: 13px; height: 13px; }
+.game .music .grip > svg { display: none; }
+.game .music li.on .pick-song { font-weight: 500; }
+.game .music .pick-song { display: block; flex: 1; width: auto; height: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: #ded8c9; font: 400 13pt/38px var(--spectral); }
+.game .music .long { flex: none; padding: 0 8px; font: 400 9pt/1 var(--geologica); font-variant-numeric: tabular-nums; color: #958e80; }
+.game .music .does { display: none; flex: none; }
+.game .music li:not(.on):hover, .game .music li:not(.on):focus-within { background: linear-gradient(90deg, rgba(204,67,32,.3), rgba(204,67,32,.06)); }
+/* The one playing: the white band, torn at its edges. */
+.game .music li.on { background: #e9e7e1; clip-path: polygon(0 5%, 22% 2%, 48% 6%, 71% 1%, 97% 5%, 98.4% 30%, 97.4% 62%, 98.6% 93%, 76% 98%, 51% 94%, 24% 99%, 0 95%); }
+.game .music li.on button, .game .music li.on .long { color: #0b0b0b; }
+.game .music li.on button:hover { color: #a92d10; }
+.game .music li.held { z-index: 1; box-shadow: 0 8px 22px rgba(0,0,0,.7); }
+.game .music li.held:not(.on) { background: #4a1d10; }
+.game .music ol.dragging li.held { transition: none; }
+.game .music .held .grip { cursor: grabbing; }
+.game .music .loud { padding: 9px var(--pad) 10px; border-top: 1px solid #3a322b; }
+.game .music .loud span { min-width: 1.6em; text-align: right; }
+@media (hover: hover) {
+  .game .music ol:not(.dragging) li:hover .grip > span, .game .music .held .grip > span, .game .music .grip:focus-visible > span { display: none; }
+  .game .music ol:not(.dragging) li:hover .grip > svg, .game .music .held .grip > svg, .game .music .grip:focus-visible > svg { display: block; }
+  .game .music ol:not(.dragging) li:hover .does, .game .music li:focus-within .does { display: flex; }
+  .game .music ol:not(.dragging) li:hover .long, .game .music li:focus-within .long { display: none; }
+}
+/* With no mouse: the handle and what it does are always there, and big enough for a thumb. */
+@media (hover: none) {
+  .game .music li { height: 46px; }
+  .game .music .pick-song { line-height: 46px; }
+  .game .music .grip > span, .game .music .long { display: none; }
+  .game .music .grip > svg { display: block; }
+  .game .music .does { display: flex; }
+  .game .music .does button { width: 38px; height: 46px; }
+  .game .music .word { height: 40px; }
+  .game .music .word + .word { height: 16px; }
+}
+
+@media (max-width: 1039px) { .game .music:not(.open) { width: max(220px, calc(96vw - 660px)); } .game .music.open { width: 360px; } }
+/* No room over the painting: up beside THREADS. */
+@media (max-width: 899px) {
+  .game .music { --rail: 6px; z-index: 4; top: calc(env(safe-area-inset-top) + 8px); left: auto; right: 10px; }
+  .game .music:not(.open) { width: auto; max-width: min(64vw, 300px); }
+  .game .music:not(.open) .now { gap: 8px; height: 46px; padding-right: 3px; }
+  .game .music .cover { width: 46px; height: 46px; }
+  .game .music:not(.open) .song b { -webkit-line-clamp: 1; word-break: break-all; font-size: 11pt; }
+  .game .music:not(.open) .song small { margin-top: 1px; font-size: 7.5pt; }
+  .game .music .keys-row button { width: 40px; height: 40px; }
+  .game .music:not(.open) .keys-row button:first-child { display: none; }
+  .game .music.open { width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - var(--hud) - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .game .music .more, .game .music .song, .game .music .cover { animation: none; } }

@@ -1,9 +1,11 @@
 // Sound, from your own sfx/Sound Effects folder (served at /assets/sfx/). Browsers only
 // allow sound after a click or key press, so everything waits for that.
-// Three buses into the master: ambience, interaction effects, and spoken lines.
+// Four buses into the master: ambience, interaction effects, spoken lines and your music.
 // Volumes and mute live in the store (settingsSlice); AudioSync applies them here.
 
 import { STATIC_SITE } from './demo/flag';
+import { fewAtOnce } from './fewAtOnce';
+import { createSoundLevels, type Levels } from './soundLevels';
 
 type SetName =
   | 'type' | 'line' | 'voice' | 'hover' | 'pick' | 'roll' | 'success' | 'failure' | 'restart'
@@ -96,20 +98,23 @@ const SKILL_SOUNDS: Record<string, { names: string[]; volume: number }> = {
   'Pain Threshold': { names: ['bone-crack'], volume: 0.3 },
 };
 
-export type Volumes = { master: number; ambience: number; effects: number };
+export type Volumes = { master: number; ambience: number; effects: number; music: number };
 
 type Engine = {
   ctx: AudioContext;
   out: GainNode;
   fx: GainNode;
   amb: GainNode;
+  music: GainNode;
+  dip: GainNode;
+  musicTap: AnalyserNode;
+  ambTap: AnalyserNode;
   voiceTap: AnalyserNode;
-  voiceBuf: Float32Array<ArrayBuffer>;
   buffers: Map<string, Promise<AudioBuffer | null>>;
 };
 
 let engine: Engine | null = null;
-let volumes: Volumes = { master: 0.5, ambience: 0.35, effects: 0.6 };
+let volumes: Volumes = { master: 0.5, ambience: 0.35, effects: 0.6, music: 0.4 };
 let muted = false;
 let speaking: { stop(): void } | null = null;
 let ambienceOn = false;
@@ -132,13 +137,23 @@ function e(): Engine | null {
   const amb = ctx.createGain();
   fx.connect(out);
   amb.connect(out);
+  const music = ctx.createGain();
+  const dip = ctx.createGain();
+  music.connect(dip).connect(out);
+  // Listened to for the painting (soundLevels), before their sliders.
+  const musicTap = ctx.createAnalyser();
+  musicTap.fftSize = 1024;
+  musicTap.smoothingTimeConstant = 0;
+  const ambTap = ctx.createAnalyser();
+  ambTap.fftSize = 1024;
   const voiceTap = ctx.createAnalyser();
   voiceTap.fftSize = 512;
   voiceTap.connect(out);
-  engine = { ctx, out, fx, amb, voiceTap, voiceBuf: new Float32Array(voiceTap.fftSize), buffers: new Map() };
+  engine = { ctx, out, fx, amb, music, dip, musicTap, ambTap, voiceTap, buffers: new Map() };
   out.gain.value = muted ? 0 : volumes.master;
   fx.gain.value = volumes.effects;
   amb.gain.value = volumes.ambience;
+  music.gain.value = volumes.music;
   // Sound starts on a click or key, as browsers require; and any click, key or return to the
   // tab wakes it again if it was paused since (a reload, a new audio device, a sleeping tab).
   const unlock = () => {
@@ -152,9 +167,10 @@ function e(): Engine | null {
   addEventListener('keydown', unlock);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
   ctx.addEventListener('statechange', () => {
-    if (ctx.state === 'running') dispatchEvent(new CustomEvent('life:sound', { detail: { blocked: false } }));
+    if (ctx.state !== 'running') return;
+    void startAmbient(); // here too: some browsers allow sound without a click
+    dispatchEvent(new CustomEvent('life:sound', { detail: { blocked: false } }));
   });
-  [...Object.values(SETS).flat(), ...BEDS.map((b) => b.name), ...DISTANT.map((d) => d.name)].forEach(load);
   return engine;
 }
 
@@ -174,6 +190,31 @@ function load(name: string): Promise<AudioBuffer | null> {
 }
 
 export const initAudio = () => void e();
+
+// The sounds, fetched ahead so each is ready when it's wanted: two at a time, and only once
+// your conversation is on screen (Game.tsx). They're 60 MB, and all at once they held up
+// everything else the page was loading. One that's wanted sooner is fetched there and then.
+let warmed = false;
+export async function warmSounds() {
+  if (warmed) return;
+  warmed = true;
+  const names = [...new Set([...Object.values(SETS).flat(), ...BEDS.map((b) => b.name), ...DISTANT.map((d) => d.name)])];
+  const some = async () => { for (let n = names.shift(); n; n = names.shift()) await load(n); };
+  await Promise.all([some(), some()]);
+}
+
+// Your music (lib/music.ts) plays through its own bus, once the browser allows sound.
+export const musicBus = (el: HTMLAudioElement) => {
+  const en = e();
+  if (!en) return;
+  const src = en.ctx.createMediaElementSource(el);
+  src.connect(en.music);
+  src.connect(en.musicTap);
+};
+export const soundReady = () => e()?.ctx.state === 'running';
+
+// The music dips under a spoken line, and comes back slowly, so it doesn't pump between lines.
+const dipMusic = (down: boolean) => engine?.dip.gain.setTargetAtTime(down ? 0.35 : 1, engine.ctx.currentTime, down ? 0.15 : 1.2);
 
 // Play one sound from a set, picked at random, slightly varied so repeats don't sound identical.
 export async function play(set: SetName, { volume = 1, delay = 0 } = {}) {
@@ -212,6 +253,7 @@ async function startAmbient() {
     lfo.connect(depth).connect(g.gain);
     lfo.start();
     src.connect(g).connect(en.amb);
+    g.connect(en.ambTap);
     src.start(0, Math.random() * buf.duration);
   }
   distant();
@@ -242,6 +284,7 @@ async function distant() {
     g.gain.setValueAtTime(vol, now + len - fade);
     g.gain.linearRampToValueAtTime(0, now + len);
     src.connect(far).connect(pan).connect(g).connect(en.amb);
+    g.connect(en.ambTap);
     src.start(now, from, len);
   }
   setTimeout(distant, 7000 + Math.random() * 16000);
@@ -256,16 +299,39 @@ export function applySettings(v: Volumes, m: boolean) {
   en.out.gain.setTargetAtTime(m ? 0 : v.master, en.ctx.currentTime, 0.05);
   en.amb.gain.setTargetAtTime(v.ambience, en.ctx.currentTime, 0.05);
   en.fx.gain.setTargetAtTime(v.effects, en.ctx.currentTime, 0.05);
+  en.music.gain.setTargetAtTime(v.music, en.ctx.currentTime, 0.05);
 }
 
-// The speaking voice's loudness now, about 0 (silent) to 1: the painting follows it.
-export function voiceLevel(): number {
-  const en = engine;
-  if (!en || !speaking) return 0;
-  en.voiceTap.getFloatTimeDomainData(en.voiceBuf);
+// Everything playing now, as levels for the painting to move by (soundLevels.ts): asked once
+// for each frame it draws, dt seconds since the last.
+const follow = createSoundLevels();
+const wave = new Float32Array(1024);
+const pitches = new Float32Array(512);
+function loudness(tap: AnalyserNode): number {
+  tap.getFloatTimeDomainData(wave);
   let sum = 0;
-  for (const x of en.voiceBuf) sum += x * x;
-  return Math.min(1, Math.sqrt(sum / en.voiceBuf.length) * 5);
+  for (let i = 0; i < tap.fftSize; i++) sum += wave[i] * wave[i];
+  return Math.sqrt(sum / tap.fftSize);
+}
+// How much of the music is between two pitches, in steps of 43 Hz.
+function band(from: number, to: number): number {
+  let sum = 0;
+  for (let i = from; i <= to; i++) sum += 10 ** (pitches[i] / 10); // silence is -Infinity: nothing
+  return Math.sqrt(sum);
+}
+export function soundLevels(dt: number): Levels {
+  const en = engine;
+  const heard = { bass: 0, body: 0, air: 0, room: 0, voice: 0 };
+  if (en && en.ctx.state === 'running' && !muted && volumes.master > 0) {
+    en.musicTap.getFloatFrequencyData(pitches);
+    const under = en.dip.gain.value; // under a voice the music steps back here too
+    heard.bass = band(1, 4) * under;
+    heard.body = band(6, 46) * under;
+    heard.air = band(93, 280) * under;
+    heard.room = loudness(en.ambTap);
+    if (speaking) heard.voice = loudness(en.voiceTap) * 5;
+  }
+  return follow(heard, { music: volumes.music, room: volumes.ambience }, dt);
 }
 
 // A skill's line spoken aloud. One at a time: a new line cuts off the last.
@@ -294,16 +360,18 @@ export function stopLine() {
     speaking?.stop();
   } catch {}
   speaking = null;
+  dipMusic(false);
 }
 
 // A line's voice, fetched and decoded ahead, so its sound starts with its text.
 // One still being made comes as a LiveLine, ready once there's enough of it to start on.
 type LiveLine = { pieces: AudioBuffer[]; done: boolean; more: () => Promise<void> };
 const voicesReady = new Map<string, Promise<AudioBuffer | LiveLine | null>>();
+const voiceQueue = fewAtOnce(2); // the voices for later lines, two at a time
 const HEAD_START = 0.7; // seconds in hand before it starts
 
 // Reads a line's sound as it arrives (16 bit stereo) into pieces to play one after another.
-function liveLine(en: Engine, url: string, body: ReadableStream<Uint8Array>): Promise<LiveLine | null> {
+function liveLine(en: Engine, url: string, body: ReadableStream<Uint8Array>, over: () => void): Promise<LiveLine | null> {
   let tell: (() => void)[] = [];
   const told = () => { const t = tell; tell = []; t.forEach((f) => f()); };
   const l: LiveLine = { pieces: [], done: false, more: () => (l.done ? Promise.resolve() : new Promise((ok) => tell.push(ok))) };
@@ -347,6 +415,7 @@ function liveLine(en: Engine, url: string, body: ReadableStream<Uint8Array>): Pr
       voicesReady.delete(url); // broken off: what came is played, and the next ask gets the file
     }
     l.done = true;
+    over();
     told();
   })();
   return (async () => {
@@ -355,18 +424,32 @@ function liveLine(en: Engine, url: string, body: ReadableStream<Uint8Array>): Pr
   })();
 }
 
-export function loadLine(url: string): Promise<AudioBuffer | LiveLine | null> {
+// now: it's about to be heard, so it doesn't wait behind the others.
+export function loadLine(url: string, now = false): Promise<AudioBuffer | LiveLine | null> {
   const en = e();
   if (!en) return Promise.resolve(null);
   const had = voicesReady.get(url);
-  if (had) return had;
-  const made = fetch(!STATIC_SITE && url.startsWith('/api/voice/') ? `${url}?live` : url)
-    .then((r): Promise<AudioBuffer | LiveLine | null> | null => {
+  if (had) {
+    if (now) voiceQueue.now(url);
+    return had;
+  }
+  const made = voiceQueue.turn(url).then(async (over): Promise<AudioBuffer | LiveLine | null> => {
+    let live = false; // still being made: it has its connection until the last of it is here
+    try {
+      const r = await fetch(!STATIC_SITE && url.startsWith('/api/voice/') ? `${url}?live` : url);
       if (!r.ok) return null;
-      if (r.headers.get('content-type')?.startsWith('audio/L16')) return liveLine(en, url, r.body!);
-      return r.arrayBuffer().then((b) => en.ctx.decodeAudioData(b));
-    })
-    .catch(() => null);
+      live = !!r.headers.get('content-type')?.startsWith('audio/L16');
+      if (live) return liveLine(en, url, r.body!, over);
+      const whole = await r.arrayBuffer();
+      over();
+      return await en.ctx.decodeAudioData(whole);
+    } catch {
+      return null;
+    } finally {
+      if (!live) over();
+    }
+  });
+  if (now) voiceQueue.now(url);
   voicesReady.set(url, made);
   void made.then((b) => { if (!b) voicesReady.delete(url); }); // failed: the next ask tries again
   if (voicesReady.size > 24) voicesReady.delete(voicesReady.keys().next().value!);
@@ -384,7 +467,7 @@ export async function speakLine(url: string): Promise<boolean> {
     coming = false;
     return false;
   }
-  const buf = await loadLine(url);
+  const buf = await loadLine(url, true);
   if (mine !== call) return true;
   coming = false;
   if (!buf) return false;
@@ -405,6 +488,7 @@ export async function speakLine(url: string): Promise<boolean> {
   const stop = new Promise<void>((ok) => (stopNow = ok));
   const me = { stop: () => { stopped = true; for (const p of playing) p.stop(); stopNow(); } };
   speaking = me;
+  dipMusic(true);
   let at = en.ctx.currentTime;
   let last: Promise<void> = Promise.resolve();
   for (let i = 0; !stopped; ) {
@@ -424,7 +508,10 @@ export async function speakLine(url: string): Promise<boolean> {
     at += src.buffer.duration;
   }
   await Promise.race([last, stop]);
-  if (speaking === me) speaking = null;
+  if (speaking === me) {
+    speaking = null;
+    dipMusic(false);
+  }
   return true;
 }
 

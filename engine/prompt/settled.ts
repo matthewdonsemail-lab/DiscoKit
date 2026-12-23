@@ -14,6 +14,8 @@ export interface Settled {
   items: SettledItem[];
   // What the last few turns already put to him: their facts and their advice.
   said: { turn: number; facts: string; help: string }[];
+  // What he's asked for that isn't done yet, in his terms (older threads have none).
+  owed?: string[];
 }
 
 export const emptySettled = (): Settled => ({ items: [], said: [] });
@@ -27,9 +29,12 @@ export function settledForPrompt(s: Settled | null | undefined): string {
     ? `WHAT'S SETTLED in this thread (facts, and his positions and decisions, established earlier). Build on these; never argue them again, and never recommend against one of his positions unless he asks you to reconsider it:\n${st.items.map((x, i) => `#${i + 1} (turn ${x.turn}) ${x.text}`).join('\n')}`
     : '';
   const said = st.said.length
-    ? `ALREADY PUT TO HIM in the last turns (don't give him these facts or this advice again; only what's new):\n${st.said.map((x) => `turn ${x.turn}:\n  facts: ${x.facts.replace(/\s+/g, ' ').slice(0, 900)}\n  advice: ${x.help.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')}`
+    ? `ALREADY PUT TO HIM in the last turns (don't give him these facts or this advice again; only what's new; anything there about what his own tools can't do may have been wrong, so go by what a command shows now):\n${st.said.map((x) => `turn ${x.turn}:\n  facts: ${x.facts.replace(/\s+/g, ' ').slice(0, 900)}\n  advice: ${x.help.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')}`
     : '';
-  return [items, said].filter(Boolean).join('\n\n');
+  const owed = st.owed?.length
+    ? `STILL OWED: he asked for these and hasn't got them. Do them this turn, with the tools, unless he's plainly talking about something else; don't make him ask again:\n${st.owed.map((x) => `- ${x}`).join('\n')}`
+    : '';
+  return [items, said, owed].filter(Boolean).join('\n\n');
 }
 
 // After the plan: its new settled items (and corrections) go in, and its facts and advice
@@ -55,5 +60,8 @@ export function updateSettled(s: Settled | null | undefined, plan: string, turn:
   const facts = sectionOf(plan, "WHAT'S TRUE");
   const help = sectionOf(plan, 'WHAT WOULD HELP');
   const said = facts || help ? [...st.said, { turn, facts, help }].slice(-SAID_KEPT) : st.said;
-  return { settled: { items: kept, said }, added };
+  // The whole list each time; a plan without the heading leaves it as it was.
+  const owing = sectionOf(plan, 'STILL OWED');
+  const owed = !owing ? (st.owed ?? []) : owing.split('\n').map((l) => l.replace(/^\s*[-*•·]\s*/, '').trim()).filter((l) => l && !/^\(?none\b/i.test(l)).slice(0, 8).map((l) => l.slice(0, 300));
+  return { settled: { items: kept, said, owed }, added };
 }

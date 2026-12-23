@@ -11,6 +11,7 @@ import { game } from '~/store/gameSlice';
 import { play } from '~/lib/audio';
 import { ATTR_COLOR } from '~/lib/rules';
 import RichText from '~/components/game/RichText';
+import { Bone, Bones } from '~/components/game/Bone';
 import { skillImages } from '@/utils/skillImages';
 import brush from '../../../../skill-editor/src/content/images/ui/paint-white.png';
 import type { Journal as View, JournalCheck } from '../../../../engine/game/journal';
@@ -117,6 +118,12 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
           onScroll={(e) => { const el = e.currentTarget; setScrolled(el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)); }}
         >
           {failed ? <p className='empty'>The journal could not be read. Close it and open it again.</p> : view && !rows.length && <p className='empty'>{done && tab !== 'notes' ? 'Nothing here yet.' : EMPTY[tab]}</p>}
+          {!view && !failed && [[70, 92, 54], [81, 63]].map((day, i) => (
+            <section key={i} className='waiting' role='status' aria-label='Loading'>
+              <h2><Bone w={36} /></h2>
+              {day.map((w) => <Bone key={w} w={w} className='row-bone' />)}
+            </section>
+          ))}
           {days.map(([day, list]) => (
             <section key={day}>
               <h2>{day}</h2>
@@ -146,6 +153,13 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
         <p className='spool' aria-hidden><span>ARCHIVAL • SPOOL</span><span>400+</span></p>
         <div className='screen'>
           <i className='cross tl' /><i className='cross tm' /><i className='cross tr' /><i className='cross bm' /><i className='cross br' />
+          {!view && !failed && (
+            <article aria-hidden>
+              <h2><Bone w={58} /></h2>
+              <p className='stamp'><Bone w={30} /></p>
+              <div className='text'><Bones widths={[96, 100, 91, 97, 44]} /></div>
+            </article>
+          )}
           {title && (
             <article key={`${tab}${at}`}>
               <h2><RichText text={title} /></h2>

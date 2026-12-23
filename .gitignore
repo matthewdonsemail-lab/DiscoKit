@@ -23,6 +23,8 @@ data/logAuth.json
 # The phones let in (Settings, Your phone): never committed
 data/phone.json
 data/voice/
+# Your music, played in the background: never committed
+data/music/
 data/replies/
 data/thoughts/
 

@@ -14,7 +14,9 @@ export type ToolName =
   | 'mcp_list'
   | 'mcp_describe'
   | 'mcp_call'
-  | 'web_read';
+  | 'web_read'
+  | 'messages_waiting'
+  | 'messages_with';
 
 // One parameter of a tool, in JSON Schema.
 export type ToolProperty = {
@@ -65,6 +67,9 @@ export interface McpListArgs extends About { server?: string; filter?: string }
 export interface McpDescribeArgs extends About { server?: string; tool?: string }
 export interface McpCallArgs extends About { server?: string; tool?: string; arguments?: Record<string, unknown> | null }
 
+export interface MessagesWaitingArgs extends About { platform?: string; limit?: number }
+export interface MessagesWithArgs extends About { platform?: string; who?: string; limit?: number }
+
 export interface ToolArgs {
   read: ReadArgs;
   write: WriteArgs;
@@ -78,6 +83,8 @@ export interface ToolArgs {
   mcp_describe: McpDescribeArgs;
   mcp_call: McpCallArgs;
   web_read: WebReadArgs;
+  messages_waiting: MessagesWaitingArgs;
+  messages_with: MessagesWithArgs;
 }
 
 // What one tool answers: always text, sometimes later.

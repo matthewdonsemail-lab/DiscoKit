@@ -7,7 +7,9 @@ import { useAppDispatch, useAppSelector, useAppStore } from '~/store/hooks';
 import { onboarding } from '~/store/onboardingSlice';
 import { refreshLog, signInWithLog, signOutOfLog } from '~/lib/log';
 import { Ask } from '~/components/game/Card';
+import { Bone } from '~/components/game/Bone';
 import EnvSettings from './EnvSettings';
+import MusicFolder from './MusicFolder';
 import PhoneSettings from './PhoneSettings';
 import { STATIC_SITE } from '~/lib/demo/flag';
 import { settings } from '~/store/settingsSlice';
@@ -18,6 +20,8 @@ const SLIDERS: [keyof Volumes, string, string][] = [
   ['master', 'Volume', 'Everything you hear'],
   ['ambience', 'Ambience', 'The room around you'],
   ['effects', 'Effects', 'Checks, picks and the interface'],
+  // The website has no music folder to play from.
+  ...(STATIC_SITE ? [] : [['music', 'Music', 'The songs in data/music; the painting moves with them'] as [keyof Volumes, string, string]]),
 ];
 
 // Two or more choices, the chosen one white on black: OVERVIEW / INFO.
@@ -39,7 +43,8 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const log = useAppSelector((s) => s.onboarding.log);
-  useEffect(() => void refreshLog(store), [store]);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => void refreshLog(store).finally(() => setAsked(true)), [store]);
   const [asking, setAsking] = useState(false);
   const restart = async () => {
     play('restart');
@@ -73,10 +78,11 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
                 {label}
                 <small>{note}</small>
               </span>
-              <input type='range' min={0} max={1} step={0.01} value={volumes[k]} onChange={(e) => dispatch(settings.setVolume({ which: k, value: Number(e.target.value) }))} onPointerUp={() => k !== 'ambience' && play('hover')} />
+              <input type='range' min={0} max={1} step={0.01} value={volumes[k]} onChange={(e) => dispatch(settings.setVolume({ which: k, value: Number(e.target.value) }))} onPointerUp={() => k !== 'ambience' && k !== 'music' && play('hover')} />
               <span className='value'>{Math.round(volumes[k] * 100)}</span>
             </label>
           ))}
+          {!STATIC_SITE && <MusicFolder />}
           <div className='row'>
             <span className='name'>
               Pace
@@ -91,14 +97,14 @@ export default function SettingsPanel({ onClose, leaving = false }: { onClose: (
             <span className='name'>
               log
               <small>
-                {log?.mode === 'local'
+                {!log && !asked ? <Bone w='15em' /> : log?.mode === 'local'
                   ? 'Read from log on this computer.'
                   : log?.mode === 'hosted'
                     ? 'Signed in with log: each turn searches your messages.'
                     : 'Not connected. Sign in with log, or install it on this computer.'}
               </small>
             </span>
-            {log?.signedIn ? (
+            {!log && !asked ? null : log?.signedIn ? (
               <button className='act' onClick={() => signOutOfLog(store)}>
                 Sign out
               </button>

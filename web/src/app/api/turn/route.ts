@@ -1,7 +1,7 @@
 // One turn, streamed as it happens: one JSON event per line (check, thinking, voice,
 // audio, thought, options, error), so the page can show each the moment it's ready.
 // GET picks the turn in progress up again after a reload: what's happened so far, then the rest.
-import { runLive, attach, liveTurn } from '~/server/live';
+import { runLive, attach, liveTurn, playing } from '~/server/live';
 import { logStatus } from '../../../../../engine/index.ts';
 import { game, repo } from '~/server/game';
 
@@ -13,6 +13,7 @@ export async function POST(request: Request) {
   // No log yet (not installed here, not signed in): nothing to read your life from. The page
   // asks you to sign in with log, and nothing is sent to SubQ.
   if (logStatus(repo).mode === 'none') return new Response(JSON.stringify({ type: 'needLog' }) + '\n', { headers: HEADERS });
+  if (playing()) return new Response(JSON.stringify({ type: 'error', error: 'a turn is already playing on your other screen.' }) + '\n', { headers: HEADERS });
   const stream = new ReadableStream({
     async start(controller) {
       let open = true;

@@ -3,6 +3,7 @@ import type { ToolCall } from '~/store/gameSlice';
 import { useAppSelector } from '~/store/hooks';
 import { ATTR_COLOR, portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
+import { sectionOf } from '../../../../engine/prompt/cast.ts';
 import RichText from './RichText';
 
 // The thread's lines, in the game's own styling.
@@ -34,7 +35,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
           Thought {line.stage.toLowerCase()}: {line.name}
         </span>
         {line.effects.length > 0 && <span className='fx'>{line.effects.join(' · ')}</span>}
-        <span className='thoughttext'><RichText text={line.text} /></span>
+        <span className='thoughttext'><RichText text={line.text || 'Still putting itself into words. Look for it in your Thought Cabinet.'} /></span>
       </p>
     );
   }
@@ -63,13 +64,46 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
         ))}
       </div>
     );
-  if (line.kind === 'plan') return <PlanTree text={line.text} who={line.who ?? []} calls={line.calls ?? []} className={`line ptree${fresh}`} style={style} />;
+  if (line.kind === 'plan')
+    return (
+      <>
+        <Work text={sectionOf(line.text, 'THE WORK')} className={`line work${grey}${fresh}`} style={style} />
+        <PlanTree text={line.text} who={line.who ?? []} calls={line.calls ?? []} className={`line ptree${fresh}`} style={style} />
+      </>
+    );
   if (line.kind === 'timing') return <TimingTree total={line.total} steps={line.steps} className={`line ptree ttree${fresh}`} style={style} />;
   if (line.kind === 'note') return <p className={`line note${fresh}`} style={style}>{line.text}</p>;
   return (
     <p className={`line${grey}${picked}${fresh}`} style={style} data-audio={line.audio || undefined} data-cls={line.cls} data-id={line.id} data-key={line.key}>
       <span className={line.cls}>{line.who.toUpperCase()}</span> <span className='check'>[{line.check}]</span> — <RichText text={line.text} />
     </p>
+  );
+}
+
+// What he asked for, done: the turn's finished work, open on the page above the voices. Each
+// "- " line is one item, its name first; a drafted message under it, set apart to be read.
+function Work({ text, className, style }: { text: string; className: string; style?: React.CSSProperties }) {
+  if (!text || /^\(?none\b/i.test(text)) return null;
+  const items: string[] = [];
+  for (const raw of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    if (/^[-*•·]\s+/.test(raw) || !items.length) items.push(raw.replace(/^[-*•·]\s+/, ''));
+    else items[items.length - 1] += ` ${raw}`;
+  }
+  return (
+    <div className={className} style={style}>
+      <span className='head'>Done for you</span>
+      {items.map((x, i) => {
+        const [said, draft] = x.split(/\s*\bDraft:\s*/);
+        const name = /^(.{2,90}?)\s*(\((?:Telegram|X|Twitter|Discord|Instagram|Slack|LinkedIn|Reddit|Facebook|Gmail)\b[^)]*\))\s*:\s*/.exec(said!);
+        return (
+          <div key={i} className='item'>
+            {name && <span className='who'><b>{name[1]}</b> {name[2]!.slice(1, -1)}</span>}
+            <span className='said'><RichText text={name ? said!.slice(name[0].length) : said!} /></span>
+            {draft && <span className='draft'><RichText text={draft.replace(/^["“]|["”]\.?$/g, '')} /></span>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -82,6 +116,8 @@ function PlanTree({ text, who, calls, className, style }: { text: string; who: {
     if (m) parts.push({ head: m[1].trim(), rows: m[2].trim() ? [m[2].trim()] : [] });
     else if (raw.trim()) (parts.at(-1) ?? (parts.push({ head: 'NOTES', rows: [] }), parts[0])).rows.push(raw.trim());
   }
+  // The finished work has its own card, above.
+  const shown = parts.filter((p) => p.head !== 'THE WORK');
   // A heading's body: bullets each become a leaf; running prose stays one leaf.
   const leaves = (rows: string[]) => {
     const out: string[] = [];
@@ -119,7 +155,7 @@ function PlanTree({ text, who, calls, className, style }: { text: string; who: {
             </details>
           </li>
         )}
-        {parts.map((p, i) => (
+        {shown.map((p, i) => (
           <li key={i}>
             <details open className={p.head === 'THE ANSWER' ? 'answer' : undefined}>
               <summary><span className='tw' />{p.head.toLowerCase()}<span className='count'>{leaves(p.rows).length > 1 ? leaves(p.rows).length : ''}</span></summary>

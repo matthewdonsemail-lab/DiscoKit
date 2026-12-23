@@ -7,6 +7,7 @@ import { savantWithTools } from '../../subq/index.ts';
 import { planSystem } from '../../prompt/plan.ts';
 import { TOOLS_TEXT } from '../../prompt/toolsText.ts';
 import { REPO_FILES } from '../../constants/files.ts';
+import { guardSends } from './sends.ts';
 import { latest } from '../../life/index.ts';
 import { threadMessages } from '../history.ts';
 import { storySoFar } from '../../prompt/compact.ts';
@@ -63,7 +64,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       now,
       lost ? 'He could not follow the last turn: the answer must be plain enough to say in two short sentences.' : '',
       circling ? 'This has circled for several turns. The plan must break out of it: a different subject, a voice that is sick of this one, or a close. Not another reflection, and not another task.' : '',
-      asked ? 'He asked you to look something up or do something: call the tools now, and put what you found under WHAT\'S TRUE.' : '',
+      asked ? 'He asked you to look something up or do something: do it now with the tools, all the way, and put the finished thing under THE WORK.' : '',
     ].filter(Boolean).join('\n\n') },
   ];
 }
@@ -72,7 +73,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
 export async function thinkItThrough(ctx: GameContext, input: PlanInput, emit: Emit, timing: TimingStep[]): Promise<string | null> {
   emit({ type: 'thinking', stage: 'planning' });
   const thinkAt = Date.now();
-  const t = await savantWithTools(planMessages(ctx, input), 12000, ctx.tools, emit, input.asked, timing, 'plain text under the headings', 'Thinking');
+  const t = await savantWithTools(planMessages(ctx, input), 16000, guardSends(ctx.tools, input.thread.turns, input.message), emit, input.asked, timing, 'plain text under the headings', 'Thinking');
   timing.push({ label: 'Thinking it through, in all', ms: Date.now() - thinkAt, detail: `${(t.usage.prompt_tokens ?? 0).toLocaleString()} tokens in over the rounds` });
   return t.text || null;
 }

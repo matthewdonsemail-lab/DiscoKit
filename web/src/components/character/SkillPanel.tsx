@@ -13,6 +13,7 @@ import iconSignature from '../../../../skill-editor/src/content/icons/signature.
 import { ATTR_COLOR } from '~/lib/rules';
 import { useWeights } from '~/components/weights/useWeights';
 import { play, playSkill } from '~/lib/audio';
+import { Bone } from '~/components/game/Bone';
 import SkillAround from './SkillAround';
 import Diamonds from './Diamonds';
 
@@ -43,6 +44,7 @@ export default function SkillPanel({ id, name: key, cls, attribute, base, learne
   const [guide, setGuide] = useState(false); // INFO
   const [open, setOpen] = useState<string | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
+  const [asked, setAsked] = useState(''); // the skill it last heard back about, found or not
 
   // Again whenever your saved levels change: where the level comes from changes with them.
   useEffect(() => {
@@ -50,7 +52,8 @@ export default function SkillPanel({ id, name: key, cls, attribute, base, learne
     fetch(`/api/skill?id=${id}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((i: Info | null) => { if (!gone) setInfo(i); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (!gone) setAsked(id); });
     return () => { gone = true; };
   }, [id, stats]);
   const now = info?.id === id ? info : null;
@@ -116,7 +119,8 @@ export default function SkillPanel({ id, name: key, cls, attribute, base, learne
       {children}
 
       <div className='sp-folds'>
-        {row && fold('speaks', 'How much it speaks', open === 'speaks' ? WORDS[speaks] : <span className='mini'>{Array.from({ length: POINTS }, (_, i) => <i key={i} className={i < speaks ? 'on' : ''} />)}</span>, (
+        {!now && asked !== id && [46, 30, 42, 34].map((w) => <section key={w} className='sp-fold'><span className='sp-head-bone'><Bone w={w} /></span></section>)}
+        {(now || asked === id) && row && fold('speaks', 'How much it speaks', open === 'speaks' ? WORDS[speaks] : <span className='mini'>{Array.from({ length: POINTS }, (_, i) => <i key={i} className={i < speaks ? 'on' : ''} />)}</span>, (
           <>
             <div className='sp-points'>
               {Array.from({ length: POINTS }, (_, i) => (

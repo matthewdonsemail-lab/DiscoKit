@@ -16,13 +16,15 @@ const NOISE = /* glsl */ `
   float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.07 + 5.3; a *= 0.5; } return s; }
 `;
 
-// Where a layer sits: each moves its own way, a slow orbit, a turn and a breathing zoom. The
+// Where a layer sits: each has its place, and barely leaves it. What moves it is the swell. The
 // same for every pixel, so the corners work it out and hand it on.
 export const PRISM_VERT = /* glsl */ `
   varying vec2 vUv;
-  flat varying vec4 vTurn[3]; // cos and sin of the turn, over the zoom
+  flat varying vec4 vTurn[3]; // cos and sin of the turn, over the zoom; how far it's swollen
   flat varying vec2 vPan[3];
   uniform float uTime;
+  uniform float uSwell;
+  uniform vec4 uSound; // what's playing: the music's beat, body and air, and the room
   void main() {
     vUv = uv;
     gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -30,11 +32,13 @@ export const PRISM_VERT = /* glsl */ `
       float i = float(n);
       // Depth: nearer layers (higher i) move faster, like parallax.
       float t = uTime * (0.7 + i * 0.35);
-      float a = sin(t * 0.03 + i * 2.1) * 0.35 + t * 0.004 * (i - 1.0);
-      // A slow camera push in and back out, never quite still.
-      vTurn[n] = vec4(cos(a), sin(a), 0.0, 0.0) / (2.7 + 0.2 * sin(t * 0.025 + i * 1.3)); // bigger still: the portraits fill the frame
-      // Wide slow pans, each layer on its own path across the frame.
-      vPan[n] = vec2(0.16 * sin(t * 0.021 + i * 4.0) + 0.04 * sin(t * 0.06 + i), 0.1 * cos(t * 0.017 + i * 1.7));
+      float a = sin(i * 2.1) * 0.3 + sin(t * 0.03 + i * 2.1) * 0.05;
+      // Big: the portraits fill the frame.
+      vTurn[n].xy = vec2(cos(a), sin(a)) / (2.7 + 0.05 * sin(t * 0.025 + i * 1.3));
+      // The swell, the nearest layer most, with only a touch of the beat; and a faint breath of its own.
+      vTurn[n].zw = vec2(uSwell * (0.15 + 0.04 * i) + uSound.x * 0.012 + 0.012 * (1.0 + sin(uTime * 0.5 + i * 2.1)), 0.0);
+      // Its place in the frame, and a slight sway.
+      vPan[n] = vec2(0.1 * (i - 1.0) + 0.03 * sin(t * 0.021 + i * 4.0), (n == 1 ? -0.05 : 0.035) + 0.02 * cos(t * 0.017 + i * 1.7));
     }
   }
 `;
@@ -49,7 +53,8 @@ const PLACE = /* glsl */ `
     vec2 p = uv - 0.5;
     p.x *= uRes.x / uRes.y;
     vec2 t = vTurn[n].xy;
-    return vec2(t.x * p.x + t.y * p.y, t.x * p.y - t.y * p.x) + vPan[n];
+    vec2 q = vec2(t.x * p.x + t.y * p.y, t.x * p.y - t.y * p.x) + vPan[n];
+    return q * (1.0 - vTurn[n].z * exp(-dot(q, q) * 8.0)); // it swells from the middle of the picture; its edges stay put
   }
 `;
 const TAP = /* glsl */ `
@@ -70,18 +75,19 @@ export const FIELD_FRAG = /* glsl */ `
   layout(location = 2) out highp vec4 outField2; // the two films' thickness, the grade's edge and blotches
   ${PLACE}
   uniform float uEnergy;
+  uniform vec4 uSound;
   ${NOISE}
   // The glass: a smooth, slowly churning surface, warped by turbulence and
   // folded into a few soft prism faces. Its slope bends whatever is behind it.
   float surface(vec2 p) {
     float t = uTime;
-    vec2 w = vec2(fbm(p * 0.7 + vec2(t * 0.035, 0.0)), fbm(p * 0.7 + vec2(4.1, -t * 0.03)));
-    float h = fbm(p * 0.9 + w * 0.7 + t * 0.015);
-    h += 0.12 * sin(p.x * 2.2 + t * 0.25 + w.y * 3.0) + 0.1 * sin(p.y * 1.7 - t * 0.2 + w.x * 3.0);
+    vec2 w = vec2(fbm(p * 0.7 + vec2(t * 0.014, 0.0)), fbm(p * 0.7 + vec2(4.1, -t * 0.012)));
+    float h = fbm(p * 0.9 + w * 0.7 + t * 0.006);
+    h += 0.12 * sin(p.x * 2.2 + t * 0.09 + w.y * 3.0) + 0.1 * sin(p.y * 1.7 - t * 0.07 + w.x * 3.0);
     // Prism faces: two soft ridges, rounded so the cuts bend light without hard lines.
     vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
-    h += 0.22 * smoothstep(0.0, 1.0, abs(fract(q.x * 0.55 + t * 0.01) - 0.5) * 2.0);
-    h += 0.16 * smoothstep(0.0, 1.0, abs(fract(q.y * 0.45 - t * 0.008) - 0.5) * 2.0);
+    h += 0.22 * smoothstep(0.0, 1.0, abs(fract(q.x * 0.55 + t * 0.004) - 0.5) * 2.0);
+    h += 0.16 * smoothstep(0.0, 1.0, abs(fract(q.y * 0.45 - t * 0.003) - 0.5) * 2.0);
     return h;
   }
   vec2 glass(vec2 uv) {
@@ -94,8 +100,8 @@ export const FIELD_FRAG = /* glsl */ `
   vec2 drag(int n) {
     float i = float(n);
     vec2 p = place(vUv, n);
-    float ang = fbm(p * 1.6 + i * 7.0 + uTime * 0.02) * 6.2831;
-    return vec2(cos(ang), sin(ang)) * (fbm(p * 3.0 + uTime * 0.03 + i) - 0.5) * 0.06;
+    float ang = fbm(p * 1.6 + i * 7.0 + uTime * 0.008) * 6.2831;
+    return vec2(cos(ang), sin(ang)) * (fbm(p * 3.0 + uTime * 0.012 + i) - 0.5) * 0.06 * (1.0 + uSound.y * 0.25); // a little further, the fuller the music
   }
   // The grade's noise (prismGrade.ts): its own, so the heat's patch keeps its shape.
   float gradeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -161,6 +167,9 @@ export const PRISM_FRAG = /* glsl */ `
   uniform sampler2D tField0, tField1, tField2, tGlow0, tGlow1, tGlow2, tGrit;
   uniform vec3 uColor[3];
   uniform float uAspect[3], uBorn[3], uFocus[3], uLeave[3];
+  uniform vec4 uSound; // the music's beat, body and air, and the room: each 0..1
+  uniform float uVoice; // the voice speaking, 0..1
+  uniform float uSwell; // the slow rise and fall of what's playing, 0..1
 
   vec2 U;   // this pixel
   vec2 N;   // the glass's slope here: which way it bends the light
@@ -215,7 +224,7 @@ export const PRISM_FRAG = /* glsl */ `
     // Maxime Heckel's dispersion write-up). It bends across the whole picture through the
     // glass's prism faces, more at its edges, and most where the paint is lit.
     vec2 bend = N * (0.012 + 0.03 * atEdge) * (0.35 + 0.65 * lit);
-    vec2 spread = N * (0.006 + 0.022 * lit);
+    vec2 spread = N * (0.006 + 0.022 * lit) * (1.0 + uSound.z * 1.2); // the music's top end splits the light wider
     vec3 img = vec3(0.0), wsum = vec3(0.0);
     for (int k = 0; k < 8; k++) {
       float w = (float(k) + 0.5) / 8.0;
@@ -309,14 +318,15 @@ export const PRISM_FRAG = /* glsl */ `
     // a glow rising from the blackness around the speaker's portrait.
     float darkHere = 1.0 - smoothstep(0.05, 0.5, dot(col, vec3(0.299, 0.587, 0.114)));
     vec3 bloom = mix(vec3(1.0, 0.85, 0.65), glowHue, 0.7) * glowKey * gl * (0.8 + 1.6 * speakingGlow) * (0.6 + 0.8 * darkHere);
+    bloom *= 1.0 + uSwell * 1.1 + uSound.x * 0.2 + uVoice * 1.3; // it glows with what's heard, a voice most of all
     col = 1.0 - (1.0 - col) * (1.0 - clamp(bloom, 0.0, 1.0));
 
     // (No shimmer, specks or caustics laid over them: the pictures as they are.)
 
     // Smoke: soft drifting haze lit by the paintings.
     float haze = g0h.a;
-    col += vec3(0.55, 0.45, 0.38) * haze * haze * 0.06;
-    col = col * 1.35; // lifted, but the blacks stay black: the glow comes out of the dark
+    col += vec3(0.55, 0.45, 0.38) * haze * haze * (0.06 + 0.16 * uSound.w); // the room's sound stirs it
+    col = col * (1.3 + uSwell * 0.3 + uSound.x * 0.08 + uVoice * 0.25); // lifted, but the blacks stay black: the glow comes out of the dark
     // The prominent colours (strong and lit) lean into the thermogram's heat palette.
     float Lc = dot(col, vec3(0.299, 0.587, 0.114));
     float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
@@ -332,7 +342,7 @@ export const PRISM_FRAG = /* glsl */ `
     float Lh = dot(col, vec3(0.299, 0.587, 0.114));
     float thickH = 300.0 + 600.0 * smoke.y + 200.0 * Lh;
     vec3 film = thinFilm(thickH, clamp(1.0 - length(N) * 0.18, 0.35, 1.0));
-    col = 1.0 - (1.0 - col) * (1.0 - film * smoothstep(0.4, 0.9, Lh) * 0.35);
+    col = 1.0 - (1.0 - col) * (1.0 - film * smoothstep(0.4, 0.9, Lh) * (0.35 + 0.4 * uSound.z));
 
 
     // Grain, a purple-black floor, and a vignette.

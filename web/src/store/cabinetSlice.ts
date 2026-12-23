@@ -19,6 +19,7 @@ export type CabinetThought = {
   pairs: number;
   strength: number;
   situations: string[];
+  from?: string[]; // what you said that it's made of
   evidence: { situation: string; thought: string; text: string; at: string; platform: string; with: string[] }[];
 };
 export type Progress = { xp: number; into: number; next: number; earned: number; spent: number; available: number };
@@ -31,6 +32,7 @@ export type CabinetView = {
   bonuses: { thought: string; bonus: string; label: string }[];
   progress: Progress;
   thoughts: CabinetThought[];
+  writing?: boolean; // some are still being put into your words
 };
 export type Sort = 'status' | 'date' | 'az';
 

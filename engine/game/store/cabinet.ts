@@ -2,9 +2,21 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { rows } from '../../utils/sqlite.ts';
 import { INTERNALIZE_TURNS } from '../../constants/checks.ts';
-import type { CabinetRow } from '../../types/index.ts';
+import type { CabinetRow, OwnThought, Thought } from '../../types/index.ts';
 
-export const cabinetRows = (db: DatabaseSync): CabinetRow[] => rows<CabinetRow>(db.prepare('select * from cabinet order by gainedAt'));
+export const cabinetRows = (db: DatabaseSync): CabinetRow[] =>
+  rows<Omit<CabinetRow, 'own'> & { own: string | null }>(db.prepare('select * from cabinet order by gainedAt')).map((r) => ({ ...r, own: JSON.parse(r.own ?? 'null') as OwnThought | null }));
+
+// A thought's line in the thread: its name, then what it says.
+export const thoughtLine = (t: Thought, text = ''): string => `${t.name} — ${text}`;
+
+// A thought in his own terms, kept; and where the threads show it, that's what it says there.
+export function saveOwn(db: DatabaseSync, t: Thought, own: OwnThought): void {
+  if (!db.prepare('update cabinet set own = ? where thoughtId = ?').run(JSON.stringify(own), t.id).changes) return; // forgotten meanwhile
+  const put = db.prepare("update turns set text = ? where who = 'Thought' and skillId = ? and checkLabel = ?");
+  if (own.problem) put.run(thoughtLine(t, own.problem), `thought:${t.id}`, 'Gained');
+  if (own.solution) put.run(thoughtLine(t, own.solution), `thought:${t.id}`, 'Internalized');
+}
 
 export function gainThought(db: DatabaseSync, id: string): void {
   db.prepare('insert into cabinet (thoughtId, state, gainedAt, turnsLeft) values (?, ?, ?, ?)').run(id, 'gained', new Date().toISOString(), INTERNALIZE_TURNS);

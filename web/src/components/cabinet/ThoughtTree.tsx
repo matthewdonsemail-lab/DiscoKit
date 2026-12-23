@@ -10,6 +10,7 @@ import { cabinet, type CabinetView, type Sort, type CabinetThought } from '~/sto
 import { play } from '~/lib/audio';
 import { thoughtPicture, thoughtType, ATTR_NAME, type Attr } from '~/lib/thoughts';
 import { ATTR_COLOR } from '~/lib/rules';
+import { Bone } from '~/components/game/Bone';
 import { useCabinet } from './useCabinet';
 
 // Columns' centres and their stagger, in percent of the lattice's width (the game's layout).
@@ -66,11 +67,37 @@ function Slots({ view }: { view: CabinetView }) {
   );
 }
 
-export default function ThoughtTree() {
+// Where a slot sits in the lattice, in its units.
+const place = (i: number) => ({ x: COL_X[i % 3], y: 14 + (Math.floor(i / 3) + COL_OFF[i % 3]) * STEP });
+
+// The cabinet while your thoughts are on their way: its twelve diamonds and its list.
+function Waiting() {
+  const slots = Array.from({ length: 12 }, (_, i) => place(i));
+  const height = Math.max(...slots.map((p) => p.y)) + 16;
+  return (
+    <section className='tree' role='status' aria-label='Loading'>
+      <i className='cross a' aria-hidden />
+      <i className='cross b' aria-hidden />
+      <div className='lattice-scroll'>
+        <div className='lattice' style={{ aspectRatio: `100 / ${height}` }}>
+          {slots.map(({ x, y }, i) => (
+            <span key={i} className='slot' style={{ left: `${x}%`, top: `${(y / height) * 100}%` }}><span className='diamond bone' /></span>
+          ))}
+        </div>
+      </div>
+      <div className='list'>
+        <p className='slots'><Bone w={55} /></p>
+        <ul>{[72, 58, 84, 66, 49, 77].map((w) => <li key={w}><Bone w={w} /></li>)}</ul>
+      </div>
+    </section>
+  );
+}
+
+export default function ThoughtTree({ failed }: { failed: boolean }) {
   const { view, selected, sort } = useAppSelector((s) => s.cabinet);
   const dispatch = useAppDispatch();
   const { internalize } = useCabinet();
-  if (!view) return <section className='tree' />;
+  if (!view) return failed ? <section className='tree' /> : <Waiting />;
   // Three staggered columns of diamonds, filled row by row with the thoughts in a slot, in the
   // order they came; then the empty slots, then the ones still shut.
   const all = view.slots?.all ?? 12, open = view.slots?.open ?? 3;
@@ -78,8 +105,7 @@ export default function ThoughtTree() {
   const mine = view.thoughts.filter((t) => t.state && t.gainedAt);
   const held = mine.filter((t) => t.state !== 'gained').sort((a, b) => a.gainedAt.localeCompare(b.gainedAt));
   const slots = Array.from({ length: all }, (_, i) => {
-    const c = i % 3, r = Math.floor(i / 3);
-    return { t: held[i] as CabinetThought | undefined, x: COL_X[c], y: 14 + (r + COL_OFF[c]) * STEP };
+    return { t: held[i] as CabinetThought | undefined, ...place(i) };
   });
   // The thought you're looking at, if it's waiting: an empty slot takes it.
   const waiting = mine.find((t) => t.id === selected && t.state === 'gained');

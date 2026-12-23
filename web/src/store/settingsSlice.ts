@@ -6,7 +6,7 @@ import type { Volumes } from '~/lib/audio';
 // moves on by itself 7 s after the line's voice ends; 'flow' plays straight through.
 export type Pace = 'continue' | 'auto' | 'flow';
 type Settings = { volumes: Volumes; muted: boolean; pace: Pace };
-const DEFAULTS: Settings = { volumes: { master: 0.5, ambience: 0.35, effects: 0.6 }, muted: false, pace: 'continue' };
+const DEFAULTS: Settings = { volumes: { master: 0.5, ambience: 0.35, effects: 0.6, music: 0.4 }, muted: false, pace: 'continue' };
 
 // The same keys the HTML version used, so your levels carry over.
 export function readSettings(): Settings {

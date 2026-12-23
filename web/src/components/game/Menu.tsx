@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '~/store/hooks';
 import { game, type Panel } from '~/store/gameSlice';
 import { play } from '~/lib/audio';
+import { Bone } from './Bone';
 import Card from './Card';
 
 type Thread = { id: number; startedAt: string; lastAt: string; lines: number; title: string; last: string; open: boolean };
@@ -24,10 +25,13 @@ const PANELS: [Exclude<Panel, null>, string, string][] = [
 export default function Menu() {
   const panel = useAppSelector((s) => s.game.panel);
   const dispatch = useAppDispatch();
-  const [threads, setThreads] = useState<Thread[] | null>(null);
+  const [threads, setThreads] = useState<Thread[] | null>(null); // null: still being read
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   const toggleThreads = async () => {
     play('hover');
-    if (threads) return setThreads(null);
+    if (open) return close();
+    setOpen(true);
     setThreads(await fetch('/api/threads').then((r) => r.json()).catch(() => []));
   };
   const newThread = async () => {
@@ -36,7 +40,7 @@ export default function Menu() {
     location.reload();
   };
   const openThread = async (t: Thread) => {
-    if (t.open) return setThreads(null);
+    if (t.open) return close();
     play('restart');
     await fetch('/api/threads/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: t.id }) });
     location.reload();
@@ -53,10 +57,11 @@ export default function Menu() {
     );
   return (
     <>
-    {threads && (
-      <Card title='Threads' className='threads-card' onClose={() => setThreads(null)}>
-        <ol className='threads'>
-          {threads.map((t) => (
+    {open && (
+      <Card title='Threads' className='threads-card' onClose={close}>
+        <ol className='threads' aria-busy={!threads}>
+          {!threads && [62, 84, 48, 73].map((w) => <li key={w} className='waiting'><b><Bone w={w} /></b><span><Bone w={38} /></span></li>)}
+          {threads?.map((t) => (
             <li key={t.id}>
               <button className={t.open ? 'open' : ''} data-first={t.open || undefined} onClick={() => openThread(t)} title={t.open ? 'The thread you are in' : 'Go back to this thread'}>
                 <b>{clip(t.title, 70)}</b>
@@ -74,7 +79,7 @@ export default function Menu() {
     )}
     <div className='menu'>
       <nav className='pick'>
-        {item(!!threads, 'Threads', 'Your threads: go back to one, or start a new one', toggleThreads)}
+        {item(open, 'Threads', 'Your threads: go back to one, or start a new one', toggleThreads)}
         {PANELS.map(([p, label, title]) => (
           <span key={p}>
             <i>/</i>

@@ -4,6 +4,7 @@
 // up and whether that's changing, who with, the latest you said and heard, and what was
 // promised around it (engine/stats/around.ts).
 import { useEffect, useState } from 'react';
+import { Bones } from '~/components/game/Bone';
 
 type Quote = { text: string; at: string; to: string | null; platform: string };
 type Vow = { text: string; who: string | null; at: string };
@@ -29,7 +30,7 @@ export default function SkillAround({ id, name }: { id: string; name: string }) 
       .catch(() => { if (!gone) setGot({ id, around: null }); });
     return () => { gone = true; };
   }, [id]);
-  if (got?.id !== id) return <p className='sp-wait'>Reading your messages…</p>;
+  if (got?.id !== id) return <div className='sp-wait'><p>Reading your messages…</p><Bones widths={[94, 78, 100, 86, 52]} /></div>;
   const a = got.around;
   if (!a) return <p className='sp-wait'>There are no messages here to read. The local game reads yours from log.</p>;
   if (!a.about) return <p className='sp-wait'>You haven&apos;t written about anything {name} listens for.</p>;

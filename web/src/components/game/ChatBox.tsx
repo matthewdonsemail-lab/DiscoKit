@@ -2,7 +2,6 @@
 
 // The chat box: the last numbered option, what you type yourself.
 import { useEffect, useRef, useState } from 'react';
-import { game } from '~/store/gameSlice';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { play } from '~/lib/audio';
 import { runTurn, skip } from '~/lib/turn';
@@ -22,10 +21,6 @@ export default function ChatBox() {
   const n = useAppSelector((s) => s.game.options.length) + 1;
   const busy = useAppSelector((s) => s.game.busy);
   const store = useAppStore();
-  // How full the context is, on load; after that each turn sends it.
-  useEffect(() => {
-    fetch('/api/context').then((r) => r.json()).then((c) => store.dispatch(game.setContext(c))).catch(() => {});
-  }, [store]);
   const ref = useRef<HTMLTextAreaElement>(null);
   // It grows with what you type, one line to start.
   const grow = () => {

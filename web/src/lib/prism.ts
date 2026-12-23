@@ -2,12 +2,13 @@
 // and keyed out by its own brightness, so they breathe through one another, all seen
 // through a slowly churning prism glass that bends, splits and smudges them.
 // It reacts to the game: setMood() says what's happening and sets how hard it all moves;
-// pulse() kicks a bloom and a ripple through the glass when something lands; a speaking
-// voice's loudness swells the light and bends the glass as it talks.
+// pulse() kicks a bloom and a ripple through the glass when something lands; and what you
+// hear moves it: each portrait swells as the music builds and settles as it falls, the light with
+// it; the room stirs the haze, and a speaking voice glows (soundLevels.ts). It hardly wanders.
 // mountPrism(canvas) starts it on a canvas (the Prism component); the rest can be
 // called any time, before or after.
 import * as THREE from 'three';
-import { voiceLevel } from './audio';
+import { soundLevels } from './audio';
 import { drawWhileSeen } from './drawLoop';
 import { createPictures } from './pictures';
 import { createPasses } from './prismPasses';
@@ -114,6 +115,8 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     uEnergy: { value: 0 }, // 0 idle .. 1 a check landing: how hard everything moves
     uPulse: { value: 0 }, // a kick that decays: bloom and a ripple out from the centre
     uVoice: { value: 0 }, // the speaking voice's loudness, now
+    uSound: { value: new THREE.Vector4() }, // the music's beat, body and air, and the room
+    uSwell: { value: 0 }, // the slow rise and fall of what's playing
     uPulseColor: { value: new THREE.Color('#d8d0c0') },
   };
   const passes = createPasses(renderer, uniforms);
@@ -231,14 +234,16 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
 
   let energy = 0;
   const loop = drawWhileSeen((dt) => {
-    // Ease towards the mood's energy; the voice follows the speaker's loudness closely.
+    // Ease towards the mood's energy; the sound's levels come already eased.
     energy += (moodEnergy - energy) * Math.min(1, dt * 1.8);
     uniforms.uEnergy.value = energy;
-    const v = voiceLevel();
-    uniforms.uVoice.value += (v - uniforms.uVoice.value) * Math.min(1, dt * (v > uniforms.uVoice.value ? 18 : 6));
+    const heard = soundLevels(dt);
+    uniforms.uVoice.value = heard.voice;
+    uniforms.uSwell.value = heard.swell;
+    (uniforms.uSound.value as THREE.Vector4).set(heard.beat, heard.body, heard.air, heard.room);
     uniforms.uPulse.value = Math.max(0, uniforms.uPulse.value - dt / 1.6);
-    // Time itself runs faster when there's more going on: everything drifts quicker.
-    uniforms.uTime.value += dt * (1 + energy * 1.2); // steady drift, not sped up by the voice
+    // Time runs a little faster when there's more going on.
+    uniforms.uTime.value += dt * (1 + energy * 0.4);
     for (let i = 0; i < LAYERS; i++) uniforms.uFocus.value[i] = Math.max(0, uniforms.uFocus.value[i] - dt * 0.05);
     for (let i = 0; i < LAYERS; i++) if (nexts[i] && uniforms.uTime.value >= uniforms.uLeave.value[i] + 2) show(i);
     resize();

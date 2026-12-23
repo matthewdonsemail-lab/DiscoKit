@@ -26,12 +26,22 @@ export interface Thought {
 // Gained: it's come to you and waits, doing nothing, until you give it a slot.
 export type CabinetState = 'gained' | 'internalizing' | 'internalized';
 
+// A thought in his own terms (prompt/ownThoughts.ts): what it says, written from what he's said.
+export interface OwnThought {
+  idea: string; // the writer's notes, built up turn by turn; never shown
+  problem: string; // '' until it's written
+  solution: string;
+  from: string[]; // things he said that it's made of, word for word
+  upTo: number; // the last thing he said (turns.id) that's gone into it
+}
+
 export interface CabinetRow {
   thoughtId: string;
   state: CabinetState;
   gainedAt: string;
   turnsLeft: number;
   doneAt: string | null;
+  own: OwnThought | null;
 }
 
 // What scripts/pairThoughts.py found for each thought in your messages.
