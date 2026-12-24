@@ -11,7 +11,7 @@ const RESTART = 77; // Next's RESTART_EXIT_CODE (next/dist/server/lib/utils)
 const ALONE = 120_000; // nobody looking: long enough to only have switched tabs
 const SEEN = 1500; // for the pages to hear it's going before it goes
 
-type Waiting = { quiet: Set<string>; aloneSince: number; going: boolean; timer: ReturnType<typeof setInterval> };
+type Waiting = { quiet: Set<string>; aloneSince: number; going: boolean; triedAt?: number; broken?: number; timer: ReturnType<typeof setInterval> };
 const g = globalThis as unknown as { reloading?: Waiting | null };
 
 // Is there a change waiting to be restarted on? Then the pages are told, and it's watched for.
@@ -27,13 +27,25 @@ export function quietOn(page: string) {
   g.reloading?.quiet.add(page);
 }
 
+// A change can break the page until the restart (a package that was just added): then nothing
+// open can ever say it's quiet. Looked at now and then, and only believed twice running.
+const LOOK = 10_000;
+async function cantLoad(w: Waiting): Promise<boolean> {
+  if (Date.now() - (w.triedAt ?? 0) < LOOK) return (w.broken ?? 0) > 1;
+  w.triedAt = Date.now();
+  const down = await fetch(`http://localhost:${process.env.PORT ?? 3000}/api/turn?peek=1`, { signal: AbortSignal.timeout(LOOK) }).then((r) => r.status >= 500, () => false);
+  w.broken = down ? (w.broken ?? 0) + 1 : 0;
+  return w.broken > 1;
+}
+
 async function look() {
   const w = g.reloading;
   if (!w || w.going) return;
   const pages = pagesOpen();
   if (pages.length) w.aloneSince = Date.now();
   if (playing()) return w.quiet.clear();
-  if (pages.length ? !pages.every((p) => w.quiet.has(p)) : Date.now() - w.aloneSince < ALONE) return;
+  if ((pages.length ? !pages.every((p) => w.quiet.has(p)) : Date.now() - w.aloneSince < ALONE) && !(await cantLoad(w))) return;
+  if (w.going || playing()) return; // while it was looking
   w.going = true;
   await backgroundDone(60_000);
   // He said something meanwhile: after that one, then.

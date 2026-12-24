@@ -1,13 +1,12 @@
 'use client';
 
 // While a turn is written: text only. The status line says what's happening (who steps
-// forward, what's being looked up right now, who's finding the words); under it the
-// lookups already done, ticked off; then a quieter line saying what the turn is really
-// doing (matching, searching, looking up, SubQ writing), with the seconds counting.
+// forward, who's finding the words); under it each thing being looked up, as it happens
+// (Steps.tsx), or a quieter line saying what the turn is really doing (matching, searching,
+// SubQ writing), with the seconds counting.
 import { useEffect, useState } from 'react';
 import { useAppSelector } from '~/store/hooks';
-import { ATTR_COLOR } from '~/lib/rules';
-
+import { Looking } from './Steps';
 
 export default function ThinkBlock() {
   const think = useAppSelector((s) => s.game.think);
@@ -34,6 +33,7 @@ export default function ThinkBlock() {
 
   if (!think || waiting) return null;
   const cls = `think${think.writing ? ' writing' : ''}${think.voicing ? ' voicing' : ''}`;
+  const steps = think.spoke ? [] : think.tools.slice(think.planned);
   const seconds = Math.max(0, Math.round((now - since) / 1000));
   return (
     <div className={cls}>
@@ -43,16 +43,8 @@ export default function ThinkBlock() {
           {think.stage.map((s, i) => (s.cls ? <span key={i} className={s.cls}>{s.text}</span> : <span key={i}>{s.text}</span>))}
         </span>
       </span>
-      {!think.spoke && (think.tools ?? []).length > 1 && (
-        <span className='steps'>
-          {(think.tools ?? []).slice(0, -1).slice(-4).map((c) => (
-            <span key={c.id} className='step-done'>
-              <i>✓</i> {c.doing || 'Looked something up'}
-            </span>
-          ))}
-        </span>
-      )}
-      {think.phase && !think.voicing && !think.spoke && (
+      {steps.length > 0 && <Looking calls={steps} now={`${think.phase ?? 'Reading what came back'}…`} />}
+      {think.phase && !steps.length && !think.voicing && !think.spoke && (
         <span className='weighing' key={think.phase}>
           {think.phase}
           <span className='secs'>{seconds}s</span>

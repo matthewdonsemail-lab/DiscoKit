@@ -22,6 +22,14 @@ export type TurnEvent =
   // What a voice made while the others talked, for his page (game/turn/room.ts). A tool event
   // with a who is that voice's own.
   | { type: 'work'; text: string; who: PlanSpeaker }
+  // What's being done, said out loud while it's done (tools/tell.ts), its voice once that's made.
+  // job: by a voice that's off doing something, not by the thinking before anyone speaks.
+  | { type: 'told'; id: string; text: string; who: PlanSpeaker; job: boolean }
+  | { type: 'toldAudio'; id: string; url: string }
+  // He said this while the turn was going, and it was taken (game/turn/steering.ts).
+  | { type: 'steered'; text: string }
+  // A voice that went off to do something has finished with it.
+  | { type: 'back'; who: PlanSpeaker }
   | { type: 'plan'; text: string; who: PlanSpeaker[] }
   // Facts and his positions this turn settled, written into the thread's ledger (prompt/settled.ts).
   | { type: 'remembered'; items: string[] }

@@ -9,6 +9,7 @@ import { skip, clickLine } from '~/lib/turn';
 import { isFollowing, scrolled, showLine, toFoot } from '~/lib/follow';
 import { LineView } from './Lines';
 import ThinkBlock from './ThinkBlock';
+import { AtWork } from './Steps';
 import Continue from './Continue';
 import Options from './Options';
 import ChatBox from './ChatBox';
@@ -41,7 +42,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
       if (spoken) showLine(spoken.key, false);
       else toFoot(c);
     }
-  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, optionCount, cont, columnRef, store]);
+  }, [lines.length, loading, live, think?.stageKey, think?.faces.length, think?.tools.length, think?.jobs.length, think?.back.length, optionCount, cont, columnRef, store]);
 
   // On arrival, the newest lines write in one after another; older ones just appear.
   if (arrived && firstFresh.current == null) firstFresh.current = Math.max(0, lines.length - 9);
@@ -70,6 +71,7 @@ export default function Column({ columnRef }: { columnRef: React.RefObject<HTMLD
         <LineView key={l.key} line={l} d={writeIn(i)} />
       ))}
       <ThinkBlock />
+      {think && <AtWork jobs={think.jobs} back={think.back} live />}
       {cont && <Continue />}
       <Options columnRef={columnRef} />
       <ChatBox />

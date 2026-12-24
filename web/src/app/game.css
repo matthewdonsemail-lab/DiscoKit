@@ -146,10 +146,6 @@
 /* Under the status line: each skill and thought weighed, one at a time, in its colour. */
 .game .think .weighing { display: block; margin: 4px 0 0 23px; font-size: 11.5pt; color: #6d685d; animation: weighIn .5s ease both; }
 .game .think .weighing .secs { margin-left: 10px; font: 400 8.5pt var(--geologica); letter-spacing: 1.5px; color: #4d4943; font-style: normal; }
-/* The lookups already done this turn, ticked off under the status line, in the game's own type. */
-.game .think .steps { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0 23px; font-size: 12pt; color: #6d685d; }
-.game .think .step-done { animation: weighIn .4s ease both; }
-.game .think .step-done i { font-style: normal; color: #6cc6ce; margin-right: 4px; }
 @keyframes weighIn { from { opacity: 0; transform: translateY(3px); } }
 .game .think .row { display: flex; align-items: center; gap: 10px; text-indent: 0; }
 .game .think .stage { display: block; animation: lifeWrite .6s cubic-bezier(.2,.7,.2,1) both; }
@@ -335,21 +331,43 @@
 .game details.ptree .leaf.who > img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
 .game details.ptree .leaf.who b { font: 500 8.5pt var(--geologica); letter-spacing: 1.3px; margin-right: 3px; }
 
-/* A voice off doing something by itself while the others talk: its face, its name, what it's at. */
-.game details.job { margin: 10px 0 10px -20px; padding: 6px 12px; border-left: 2px solid #6cc6ce66; background: #1b171580; text-indent: 0; }
-.game details.job * { text-indent: 0; }
-.game details.job > summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; list-style: none; font: italic 400 12.5pt/1.35 var(--spectral); color: #a49c8a; overflow-wrap: anywhere; }
-.game details.job > summary::-webkit-details-marker { display: none; }
-.game details.job > summary img { flex: none; width: 26px; height: 34px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
-.game details.job > summary b { margin-right: 5px; font: 500 9pt var(--geologica); letter-spacing: 1.3px; }
-.game details.job > summary::after { content: '✓'; margin-left: auto; font-style: normal; color: #6cc6ce; }
-.game details.job:not(.done) > summary::after { content: '…'; animation: job-away 1.2s ease-in-out infinite; }
-.game details.job > summary:hover { color: #d3ccb8; }
-.game details.job .cmd { margin: 6px 0 0; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; overflow-wrap: anywhere; }
-.game details.job .out { max-height: 220px; overflow: auto; margin: 6px 0 4px; padding: 8px 10px; background: rgba(0,0,0,.35); white-space: pre-wrap; overflow-wrap: anywhere; font: 400 9pt/1.45 var(--geologica); color: #8b8576; }
+/* The same tree while it grows (Steps.tsx): each step drops in under the last, the one going now
+   lit and turning, the ones done ticked with their time. Bigger and brighter than the folded
+   trace, since it's what you're watching. */
+.game details.steps { margin: 1em 0; font-style: normal; }
+.game details.steps > summary { color: #a39d8e; font-size: 9pt; }
+.game details.steps > summary .count, .game details.steps .took { color: #8b8576; }
+.game details.steps:not(.line) li { animation: stepIn .38s cubic-bezier(.2,.7,.2,1) both; transform-origin: 0 0; }
+.game details.steps li::before, .game details.steps li::after { border-color: #575249; }
+.game details.ptree .leaf.call > details > summary { display: flex; align-items: baseline; gap: 8px; }
+.game details.ptree .leaf.call > details > summary::before { flex: none; content: '✓'; }
+.game details.ptree .leaf.call.missed > details > summary::before { content: '✕'; color: #d8733c; }
+.game details.ptree .did { min-width: 0; overflow-wrap: anywhere; }
+.game details.ptree .took { flex: none; margin-left: auto; padding-left: 8px; font: 400 8.5pt var(--geologica); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-transform: none; }
+.game details.steps .leaf.call > details > summary, .game details.steps .leaf .now { font: 400 12.5pt/1.35 var(--spectral); color: #b5ad9b; }
+.game details.steps .leaf.call.going > details > summary, .game details.steps .leaf .now { color: #f1ead8; }
+.game details.steps .leaf .now { display: flex; align-items: baseline; gap: 8px; }
+.game details.steps .leaf.call.going > details > summary::before, .game details.steps .leaf .now::before { flex: none; content: ''; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #3a352f; border-top-color: #6cc6ce; border-right-color: #6cc6ce; border-radius: 50%; animation: thinkSpin .8s linear infinite; }
+.game details.steps .leaf.call.going::after { border-color: #6cc6ce; }
+.game details.steps .before { padding: 0; border: 0; background: none; cursor: pointer; font: italic 400 11.5pt/1.35 var(--spectral); color: #8b8576; text-decoration: underline; text-underline-offset: 3px; }
+.game details.ptree .leaf.told { display: flex; gap: 10px; align-items: flex-start; padding-top: 9px; }
+.game details.ptree .leaf.told::after { top: 20px; border-color: #b08a55; }
+.game details.ptree .leaf.told > img { flex: none; width: 26px; height: 34px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff1f; }
+.game details.ptree .leaf.told > span { min-width: 0; overflow-wrap: anywhere; color: #c9c2b2; }
+.game details.ptree .leaf.told b { display: block; font: 500 8.5pt var(--geologica); letter-spacing: 1.2px; text-transform: uppercase; }
+.game details.steps .leaf.told > span { font: 400 13.5pt/1.4 var(--spectral); color: #f1ead8; }
+.game details.steps .voice-branch { padding-top: 8px; }
+.game details.steps .voice-branch::after { top: 24px; }
+.game details.steps .voice-branch:last-child::before { height: 24px; }
+.game details.steps .voice-branch > details > summary { align-items: center; gap: 9px; min-height: 34px; text-transform: none; letter-spacing: 0; }
+.game details.steps .voice-branch img { flex: none; width: 26px; height: 34px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff1f; }
+.game details.steps .voice-branch b { font: 500 9.5pt var(--geologica); letter-spacing: 1.2px; text-transform: uppercase; }
+.game details.steps .state { font: italic 400 12.5pt/1.3 var(--spectral); color: #a39d8e; }
+.game details.steps .voice-branch.on .state { color: #f1ead8; }
+.game details.steps .voice-branch > details > ul { margin-left: 12px; }
+@keyframes stepIn { from { opacity: 0; transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) { .game details.steps:not(.line) li { animation: none; } }
 .game .line.work .head b { font: inherit; font-weight: 600; letter-spacing: inherit; }
-@keyframes job-away { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .game details.job:not(.done) > summary::after { animation: none; } }
 
 /* Links in the lines: the red of a red check. People: their picture inline, before the name. */
 .game a.link { color: #d8431c; text-decoration: underline; text-decoration-color: #d8431c66; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: color .2s, text-decoration-color .2s; word-break: break-word; }
@@ -718,8 +736,7 @@
   .game .think .stage { animation: weighIn .3s ease both; }
   .game .think .row { min-height: 2.6em; line-height: 1.3; align-items: flex-start; }
   .game .think .spin { margin-top: .25em; }
-  .game .think .step-done { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .game .think .step-done:nth-last-child(n+3) { display: none; }
+  .game details.steps .leaf.call > details > summary, .game details.steps .voice-branch > details > summary { padding: 3px 0; } /* a finger's */
   /* Waiting: a light goes across it, so it's plainly at work. */
   .game .options.continue.waiting p.choice a::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(243,236,228,.09) 50%, transparent 65%); animation: contSheen 1.7s linear infinite; pointer-events: none; }
 }

@@ -14,6 +14,8 @@
 //
 // and his open messages on Telegram and X (messages.ts): messages_waiting, messages_with.
 //
+// and log's own guides and its voice tool (logWork.ts): log_guide, log_voice.
+//
 // and reload (reload.ts): DiscoKit restarting itself on code it has just changed.
 //
 // The pieces: definitions.ts (what SubQ is offered), scope.ts (where they reach), files.ts,
@@ -24,6 +26,7 @@ import { createBashTool, refusal } from './bash.ts';
 import { web_search, web_read, treg_search, treg_get, treg_call } from './treg.ts';
 import { createMcp } from './mcp.ts';
 import { createMessageTools } from './messages.ts';
+import { createLogGuide, logVoice } from './logWork.ts';
 import { createReloadTool } from './reload.ts';
 import type { LifeTools, ToolResult, ToolRunners } from './types.ts';
 
@@ -33,7 +36,7 @@ export { describeCall } from './describe.ts';
 export { mcpServers, createMcp } from './mcp.ts';
 
 // Whether a call only reads, so it can run beside others.
-const READS = new Set(['read', 'web_search', 'web_read', 'treg_search', 'treg_get', 'mcp_list', 'mcp_describe', 'messages_waiting', 'messages_with']);
+const READS = new Set(['read', 'web_search', 'web_read', 'treg_search', 'treg_get', 'mcp_list', 'mcp_describe', 'messages_waiting', 'messages_with', 'log_guide', 'log_voice']);
 export const onlyReads = (name: string, args: Record<string, unknown>): boolean =>
   READS.has(name) || (name === 'bash' && refusal(String(args.command ?? '')) === null);
 
@@ -61,6 +64,8 @@ export function createTools(repo: string): LifeTools {
     mcp_call: (args) => mcp.call(args),
     messages_waiting: messages.waiting,
     messages_with: messages.with,
+    log_guide: createLogGuide((args, cap) => mcp.call(args, cap)),
+    log_voice: async (args) => (await logVoice.ask(args)).text,
     reload: createReloadTool(repo),
   };
 

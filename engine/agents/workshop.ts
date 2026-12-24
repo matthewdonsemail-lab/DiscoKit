@@ -28,7 +28,10 @@ export function looksOnly(name: string, args: Record<string, unknown>): boolean 
   return false;
 }
 
-export function createWorkshop(call: CallTool, hasJob: (who: string) => boolean): Workshop {
+// each: what a voice's calls go through, one of its own for each voice (log's guides).
+export function createWorkshop(tools: CallTool, hasJob: (who: string) => boolean, each: (call: CallTool) => CallTool = (c) => c): Workshop {
+  const own = new Map<string, CallTool>();
+  const callFor = (who: string) => own.get(who) ?? own.set(who, each(tools)).get(who)!;
   const working = new Set<string>();
   const reloading = new Set<string>(); // waiting to reload: not in anyone's way
   let turn: Promise<unknown> = Promise.resolve();
@@ -51,6 +54,7 @@ export function createWorkshop(call: CallTool, hasJob: (who: string) => boolean)
       return `Not run: you weren't given a job this turn, so you can look at anything but change nothing.${why ? ` This one: ${why.replace(/^Not run: /, '')}` : ''}`;
     },
     run: async (who, name, args) => {
+      const call = callFor(who);
       if (looksOnly(name, args)) return call(name, args);
       if (name === 'reload') {
         reloading.add(who);

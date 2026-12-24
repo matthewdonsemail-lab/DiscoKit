@@ -7,7 +7,7 @@ import { taskOf } from '../journal.ts';
 import { readReload } from '../../reload/index.ts';
 import { reloadForPrompt } from '../../prompt/reload.ts';
 import { inBackground } from '../../utils/background.ts';
-import { ASKS, ORDERS, DIRECT, LOST, ABOUT_ME, CRISIS } from '../../constants/patterns.ts';
+import { ASKS, ORDERS, DIRECT, LOST, ABOUT_ME, CRISIS, NEVER_SAY } from '../../constants/patterns.ts';
 import { dealBeliefs } from '../../constants/beliefs.ts';
 import { SHAPES_ONE, SHAPES_PLAY, SHAPES_QUIET, dealShape } from '../../constants/shapes.ts';
 import { storySoFar } from '../../prompt/compact.ts';
@@ -27,7 +27,8 @@ import { conditionAfter, effectOf, poolOf, shutWhy, withRetries } from '../outco
 import { chooseSpeakers, classOf, speakerList } from './speakers.ts';
 import { thinkItThrough } from './plan.ts';
 import { writeLines } from './write.ts';
-import { createSpeaker } from './voices.ts';
+import { clipsFor, createSpeaker } from './voices.ts';
+import { createSteering, STEERED, type Steering } from './steering.ts';
 import { openRoom } from './room.ts';
 import { guardSends } from './sends.ts';
 import { bySpeaker, FLOOR_PLAN } from '../../prompt/floor.ts';
@@ -37,6 +38,9 @@ import { toOptions } from './options.ts';
 import { cabinetNow, settleThoughts, tickThoughts } from './thoughts.ts';
 import type { TurnDeps } from './deps.ts';
 import { appendFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { unbracket } from '../../utils/text.ts';
+import { ATTR_CLASS } from '../../constants/checks.ts';
 import { REPO_FILES } from '../../constants/files.ts';
 import type { ChatMessage, Check, Emit, Gain, Option, TimingStep, TurnRequest, TurnResult } from '../../types/index.ts';
 
@@ -45,7 +49,15 @@ export type { TurnDeps } from './deps.ts';
 const THOUGHT_WAIT = 8000; // after the voices are made, the longest a new thought's words are waited for
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export async function runTurn(deps: TurnDeps, { say, option, opening = false }: TurnRequest, emitTo: Emit | null = null): Promise<TurnResult> {
+export async function runTurn(deps: TurnDeps, req: TurnRequest, emitTo: Emit | null = null, steering: Steering = createSteering()): Promise<TurnResult> {
+  try {
+    return await playTurn(deps, req, emitTo, steering);
+  } finally {
+    steering.open(null); // whatever he says from here is his next turn
+  }
+}
+
+async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRequest, emitTo: Emit | null, steering: Steering): Promise<TurnResult> {
   const { ctx, me, cabinet } = deps;
   onRateWait((ms) => emitTo?.({ type: 'thinking', stage: 'waiting', ms }));
   const streamed = !!emitTo; // only a streamed turn has somewhere to send its audio
@@ -78,6 +90,34 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     thread.turns.pop();
   }
 
+  // What he says while this turn goes on (steering.ts): kept as his, on the page at once, and
+  // waiting here for whoever is working to take it in.
+  const steers: string[] = [];
+  let waiting: string[] = [];
+  let keep = (_text: string): void => {}; // into the thread; from below, once it knows where
+  let early: string[] | null = [];
+  const heard = (text: string) => {
+    steers.push(text);
+    if (early) early.push(text);
+    else keep(text);
+    emit({ type: 'steered', text });
+  };
+  // Once the thinking is done: the voices can still be told things, but something new to be done
+  // is his next turn, unless one of them has a job it could be about.
+  const talkOnly = (jobs: boolean) => steering.open((text) => {
+    if (CRISIS.test(text) || (!jobs && (ASKS.test(text) || ORDERS.test(text)))) return false;
+    heard(text);
+    waiting.push(text);
+    return true;
+  });
+  const words = () => [said, ...steers].filter(Boolean).join('\n');
+  if (said && !opening && !CRISIS.test(said)) steering.open((text) => {
+    if (CRISIS.test(text)) return false; // a turn of its own, and nothing else in it
+    heard(text);
+    waiting.push(text);
+    return true;
+  });
+
   const before = me.progress();
 
   // Where the turn's time goes, step by step, for the page and the log.
@@ -108,7 +148,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // Is he asking for something to be looked up or done? Then the first round must use a tool.
   // A reply he picked is talk, unless it's plainly an errand.
   // Something he asked for earlier and still hasn't got counts too, when he types.
-  const asked = !!said && (((ASKS.test(said) || ORDERS.test(said)) && (!option || isErrand(said))) || (!option && !CRISIS.test(said) && !!thread.settled?.owed?.length));
+  let asked = !!said && (((ASKS.test(said) || ORDERS.test(said)) && (!option || isErrand(said))) || (!option && !CRISIS.test(said) && !!thread.settled?.owed?.length));
   const lost = !!said && LOST.test(said);
   // Has this been circling? His last three messages all about himself, none asking for anything.
   const lastYours = thread.turns.filter((t) => t.who === 'You').slice(-3).map((t) => t.text);
@@ -124,6 +164,9 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
 
   let seq = thread.turns.length;
   const mine = said ? addTurn(db, thread.id, seq++, { who: 'You', text: said, check }) : null;
+  keep = (text) => void addTurn(db, thread.id, seq++, { who: 'You', text });
+  early.forEach(keep);
+  early = null;
 
   // Think first: what's going on, what's true, the answer. Then, from that, who speaks.
   // The opening and a crisis have Volition alone; a check has the checked skill first.
@@ -147,6 +190,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   let speakers = drawn;
   let closest = fixed ? null : drawThought(thoughtRanking);
   let plan: string | null = null;
+  const told: { id: string; who: string; text: string }[] = []; // what was said while it worked
   // The shapes dealt for this turn: one to play with, one quiet; the plan says which it is.
   const play = dealShape(SHAPES_PLAY, thread.id, turnNo);
   const quiet = dealShape(SHAPES_QUIET, thread.id, turnNo);
@@ -160,7 +204,23 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     const cast = fixed
       ? `This turn's speaker: ${drawn.map((sp) => sp.name).join(', ')}.`
       : castAsk(candidates, ctx.init().cards, forced, thoughtOptions.map((r) => r.t), spokeLately, tune);
-    plan = await thinkItThrough(ctx, { thread, message: said, memories, cabinetNow: cabinetLines, cast, shapes: fixed ? '' : [shapesForPlan(play, quiet), beliefsForPlan(believers), FLOOR_PLAN].filter(Boolean).join('\n\n'), ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, now, situations: fixed ? '' : situationsForPlan(near, bits), callback: fixed ? '' : callbackForPlan(callback(marks, turnNo)), choices: fixed ? '' : choicesForPlan(said, offered, movesBefore), settled: settledForPrompt(thread.settled), lost, circling, asked }, emit, timing);
+    // It says what it's doing in the voice of whichever skill it picks: on the page at once,
+    // and spoken in that skill's own voice as soon as that's made.
+    const { cast: voiceLines } = ctx.init();
+    const tell = (text: string, as?: string) => {
+      const shown = unbracket(text);
+      if (!shown || NEVER_SAY.test(shown)) return;
+      const by = skills.find((s) => s.name.toLowerCase() === String(as ?? '').trim().toLowerCase() && candidates.some((c) => c.id === s.id)) ?? skills.find((s) => s.id === (told.at(-1)?.id ?? drawn[0].id))!;
+      const id = randomUUID();
+      told.push({ id: by.id, who: by.name, text: shown });
+      emit({ type: 'told', id, text: shown, who: { id: by.id, name: by.name, cls: ATTR_CLASS[by.attribute] }, job: false });
+      if (!streamed) return;
+      let sent = false;
+      const send = (url: string) => { if (!sent) emit({ type: 'toldAudio', id, url }); sent = true; };
+      ctx.voice.speak(by.name, shown, clipsFor(voiceLines.get(by.id)!, shown), null, send).then(send, (e: unknown) => ctx.voice.log(`${by.name}, saying what it's doing: ${message(e)}`));
+    };
+    const live = fixed ? null : { steered: STEERED, tell, steer: () => { const w = waiting; waiting = []; return w; } };
+    plan = await thinkItThrough(ctx, { live, words, onThought: () => { if (!fixed) talkOnly(false); }, thread, message: said, memories, cabinetNow: cabinetLines, cast, shapes: fixed ? '' : [shapesForPlan(play, quiet), beliefsForPlan(believers), FLOOR_PLAN].filter(Boolean).join('\n\n'), ledger: ledgerForPlan(thread.ledger), runs: runsPrompt, now, situations: fixed ? '' : situationsForPlan(near, bits), callback: fixed ? '' : callbackForPlan(callback(marks, turnNo)), choices: fixed ? '' : choicesForPlan(said, offered, movesBefore), settled: settledForPrompt(thread.settled), lost, circling, asked }, emit, timing);
     if (plan) console.log(`[life] plan: ${plan.replace(/\s+/g, ' ').slice(0, 300)}`);
     const chose = plan && !fixed ? parseCast(plan, candidates, forced, thoughtOptions.map((r) => r.t)) : null;
     if (chose) {
@@ -168,6 +228,11 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
       closest = chose.thought ? (thoughtRanking.find((r) => r.id === chose.thought!.id) ?? null) : null;
     }
   }
+  asked ||= steers.some((t) => ASKS.test(t) || ORDERS.test(t));
+  const together = !fixed && speakers.length > 1;
+  const jobsOut = bySpeaker(plan, 'THE JOBS', speakers.map((s) => s.name)).size > 0;
+  if (together) talkOnly(jobsOut);
+  else steering.open(null);
   const thinking = closest ? (closest.held && cabinet.his(closest.t).problem ? cabinet.his(closest.t) : closest.t) : null;
   const names = speakers.map((s) => s.name);
   if (thinking) names.push(thinking.name);
@@ -227,7 +292,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // dialogue's recent past, dated -- so a line is about now and can still look back.
   const past = pastForPrompt(voicePast(readTranscript(ctx.repo, thread.id), names, turnNo));
   const brief = turnBrief({
-    opening, names, lately, check, spent, message: said, ranking, speakers, cards: ctx.init().cards, passives, levelOf: me.levelOf, meaning,
+    opening, names, lately, check, spent, planned: !!plan, told, message: words() || null, ranking, speakers, cards: ctx.init().cards, passives, levelOf: me.levelOf, meaning,
     thinking, thinkingEvidence: closest?.evidence ?? [], lost, circling, direct, tone, lines: shape.lines, ownLately, phrases, tics,
     stats: ctx.init().stats, raised: me.raised(), skills, pairs: pairsFor(ctx.root, names), memories, cabinetNow: cabinetLines, asked, scenes: scenesPrompt, past, marks: marksForPrompt(marksOf(thread.turns.concat(said ? [{ who: 'You', text: said, check }] : []))),
   });
@@ -236,7 +301,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
     ...storySoFar(thread.summary),
     ...recentHistory(thread.turns.slice(thread.summaryUpTo + 1)),
   ];
-  if (said) messages.push({ role: 'user', content: said });
+  if (said) messages.push(...[said, ...steers.filter((t) => !together || !waiting.includes(t))].map((content): ChatMessage => ({ role: 'user', content })));
   // Those speaking bring every line they have in the game, unless the prefix holds them all.
   if (!FULL_PROMPT) messages.push({ role: 'system', content: speakersLines(ctx.init().cast, speakers.map((s) => s.id)) });
   messages.push({ role: 'system', content: brief });
@@ -269,7 +334,7 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   const restful = (fixed && !opening) || raisedRest(said);
   const tidy = (text: string) => (restful ? text : withoutNags(text));
   const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, turn: turnNo, thinking, passives, check, streamed, emit, timing });
-  const together = !fixed && speakers.length > 1;
+  keep = speaker.heard;
   const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say, linesMust: fixed });
   // Then the floor is open: each voice is an agent of its own (room.ts), hears what was said and
   // decides for itself whether it comes in, to whom, how long it takes, and whether to go and
@@ -278,9 +343,9 @@ export async function runTurn(deps: TurnDeps, { say, option, opening = false }: 
   // If the writer sent no lines that could be said, they open the talk themselves.
   if (together || (!fixed && !speaker.voices.length)) {
     await openRoom({
-      ctx, speakers, names, speaker, turns: thread.turns, about, plan: shownPlan ?? plan, asked, now, tone, emit, timing,
+      ctx, speakers, names, speaker, turns: thread.turns, about: words() || about, steering, steered: waiting, heard, plan: shownPlan ?? plan, asked, now, tone, emit, timing,
       failed: (id) => passives.get(id)?.success === false || (check?.id === id && !check.success),
-      call: guardSends(ctx.tools, thread.turns, about),
+      call: guardSends(ctx.tools, thread.turns, words),
       onPlan: (p) => { if (mine != null) db.prepare('update turns set plan = ? where id = ?').run(p, mine); },
     });
   }

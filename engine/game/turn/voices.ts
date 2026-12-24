@@ -12,7 +12,7 @@ import { repeats } from '../../prompt/repeat.ts';
 import { appendTranscript } from './transcript.ts';
 import type { ReplyLine } from '../../subq/index.ts';
 import type { TurnDeps } from './deps.ts';
-import type { Check, Emit, SpeakerClass, Thought, TimingStep, VoiceLine, VoiceRef } from '../../types/index.ts';
+import type { CastEntry, Check, Emit, SpeakerClass, Thought, TimingStep, VoiceLine, VoiceRef } from '../../types/index.ts';
 
 export interface VoicesInput {
   threadId: number;
@@ -33,10 +33,23 @@ export interface VoicesInput {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export interface Speaker {
+  // He said something himself while they were at it: a line of the thread, like theirs.
+  heard: (text: string) => void;
   say: (line: ReplyLine) => void;
   voices: VoiceLine[];
   spoken: Promise<void>[];
   seq: () => number;
+}
+
+// A skill's closest original lines, whose clips a new line of its own is spoken with.
+export function clipsFor(own: CastEntry, text: string): VoiceRef[] {
+  const scores = own.score(words(text));
+  return own.lines
+    .map((ln, i) => ({ ...ln, s: scores[i] }))
+    .filter((ln): ln is typeof ln & { clip: string } => !!ln.clip)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 12)
+    .map((ln) => ({ clip: ln.clip, text: ln.text }));
 }
 
 export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking, passives, check, streamed, emit, timing, seq, tidy = (t) => t }: VoicesInput): Speaker {
@@ -120,15 +133,8 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
     emit({ type: 'voice', voice: v });
     record(v, row);
     // Spoken in the game's own voice: this skill's closest original lines lend their clips.
-    const own = cast.get(skill.id)!;
-    const scores = own.score(words(v.text));
-    const refs = own.lines
-      .map((ln, i) => ({ ...ln, s: scores[i] }))
-      .filter((ln): ln is typeof ln & { clip: string } => !!ln.clip)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 12)
-      .map((ln) => ({ clip: ln.clip, text: ln.text }));
-    speak(skill.name, skill.name, tagged, refs, null, row, skill.id, cls);
+    speak(skill.name, skill.name, tagged, clipsFor(cast.get(skill.id)!, v.text), null, row, skill.id, cls);
   };
-  return { say, voices, spoken, seq: () => seq };
+  const heard = (text: string) => void addTurn(db, threadId, seq++, { who: 'You', text });
+  return { say, heard, voices, spoken, seq: () => seq };
 }

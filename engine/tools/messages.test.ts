@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMessageTools } from './messages.ts';
+import { createMessageTools, whereItStands } from './messages.ts';
+import { PLAYER } from '../config/player.ts';
 import { fitted } from './bash.ts';
 
 const CHATS = [
@@ -42,7 +43,20 @@ test('one platform asked for, only that one read', async () => {
 
 test('a chat, oldest first, with his side marked', async () => {
   const out = await createMessageTools(async () => ({ messages: [{ time: '2026-05-01T10:00:00Z', fromMe: true, text: 'hello' }, { time: '2026-05-01T10:01:00Z', senderId: 'hatmaker', fromMe: false, text: 'two hats?' }] }), both).with({ platform: 'x', who: '@hatmaker' });
-  assert.match(out, /HIM: hello\n.*hatmaker: two hats\?/);
+  assert.match(out, new RegExp(`${PLAYER.toUpperCase()}: hello\\n.*hatmaker: two hats\\?`));
+});
+
+test('an emoji is read with what it answers', () => {
+  const said = [{ mine: false, who: 'hatmaker', text: 'hats are 3K now?' }, { mine: true, who: 'ME', text: 'the shop is 3K' }, { mine: true, who: 'ME', text: "we'll rename it" }, { mine: false, who: 'hatmaker', text: ':(' }];
+  assert.match(whereItStands(said), /hatmaker wrote last: ":\(", answering ME, who had written: "the shop is 3K" "we'll rename it"\./);
+  assert.match(whereItStands(said.slice(0, 1)), /hatmaker wrote last: "hats are 3K now\?"\./);
+  assert.equal(whereItStands([]), '');
+});
+
+test('a message that never opened says so, not its error', async () => {
+  const out = await createMessageTools(async () => ({ messages: [{ time: '2026-05-01T10:00:00Z', senderId: 'hatmaker', fromMe: false, text: '(could not open: Crypto error)' }] }), both).with({ platform: 'x', who: 'hatmaker' });
+  assert.match(out, /can't be opened/);
+  assert.ok(!out.includes('Crypto'));
 });
 
 test('an answer too long to send back is kept whole, and says where', () => {

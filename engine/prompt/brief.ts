@@ -7,6 +7,7 @@ import type { Meaning } from '../game/meaning.ts';
 import type { Passive } from '../game/checks.ts';
 import type { Tone } from './delivery.ts';
 import { gambleAt } from '../game/outcomes.ts';
+import { A_BIT_OFF } from './floor.ts';
 
 export interface BriefInput {
   opening: boolean;
@@ -41,6 +42,10 @@ export interface BriefInput {
   memories: string[];
   cabinetNow: string[];
   asked: boolean;
+  // The thinking pass has done the looking up, and it's all in the plan.
+  planned?: boolean;
+  // What was said out loud while it did (tools/tell.ts).
+  told?: { who: string; text: string }[];
   // How moments like this unfold in the game (prompt/scenes.ts), or ''.
   scenes: string;
   // What he's done here that could move a check's odds (game/marks.ts), or ''.
@@ -49,7 +54,7 @@ export interface BriefInput {
   past?: string;
 }
 
-export function turnBrief({ opening, names, lately, check, spent = null, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, lost, circling, direct, tone, lines, ownLately, phrases, tics, stats, raised = [], skills, pairs, memories, cabinetNow, asked, scenes, marks = '', past = '' }: BriefInput): string {
+export function turnBrief({ opening, names, lately, check, spent = null, message, ranking, speakers, cards, passives, levelOf, meaning, thinking, thinkingEvidence, lost, circling, direct, tone, lines, ownLately, phrases, tics, stats, raised = [], skills, pairs, memories, cabinetNow, asked, scenes, marks = '', past = '', planned = false, told = [] }: BriefInput): string {
   return [
   opening
     ? `The game is starting. ${names[0]} opens, out of what's been going on in his life lately (his latest messages, newest first):\n${lately.join('\n')}`
@@ -66,7 +71,7 @@ export function turnBrief({ opening, names, lately, check, spent = null, message
   }).join('\n')}${thinking && meaning ? `\n${thinking.name} (the thought; the game's talk around it, manner only):\n${meaning.thoughtLinesFor(thinking.id).map((l) => `    · ${l}`).join('\n') || '    · (none recorded)'}` : ''}`,
   scenes,
   `FRESH THIS TURN. This thread is long and has started repeating itself; break the pattern.
-- A failed passive check misfires by being WRONG in an interesting, in-character way, as in the game: a confident wrong conclusion, bad advice, the wrong appetite, a misread of someone. Never by trailing off or second-guessing itself: no "that came out wrong", "forget it", "no, wait", "I had something", "say it back to me", "I don't have the shape of this". Another speaker may catch the mistake, briefly.
+- A failed passive check misfires by being A BIT OFF in an interesting, in-character way, and sure of it: ${A_BIT_OFF}. Never by trailing off or second-guessing itself: no "that came out wrong", "forget it", "no, wait", "I had something", "say it back to me", "I don't have the shape of this". Another speaker may catch the mistake, briefly.
 - Tone: ${tone === 'quiet' ? 'this one hurts. Plain, steady and brief.' : 'the skills are playing: they want things, they bicker, they get it wrong.'}${lost ? `
 - HE IS LOST: he couldn't follow the last turn. Plain words only this turn: no metaphor, no imagery, no theatre. Short sentences. Say the point.` : ''}${circling ? `
 - This has been circling for a few turns: reflection after reflection. Break out of it: somebody is sick of the subject and says so, or drags in something else from his life entirely. Nobody asks him another reflective question this turn, and nobody gives him homework.` : ''}
@@ -83,7 +88,8 @@ export function turnBrief({ opening, names, lately, check, spent = null, message
   thinking ? `${thinking.name} is a THOUGHT from his Thought Cabinet, not a skill: it speaks last, as the idea itself, obsessive and specific, answering what he just said. Its text: ${thinking.problem}\nThe talk around it in the game (manner only; never its people, places or events):\n${(thinking.lines ?? []).slice(0, 8).map((l) => `- ${l.who}: ${l.text}`).join('\n') || '(none)'}${thinkingEvidence.length ? `\nWhere it turned up in his own messages:\n${thinkingEvidence.slice(0, 3).map((e) => `- ${(e.at ?? '').slice(0, 10)}: ${e.text}`).join('\n')}` : ''}\nWrite its line with "skill": "${thinking.name}".` : '',
   marks,
   past,
-  asked
+  told.length ? `SAID OUT LOUD WHILE THE WORK WAS BEING DONE, so he and the voices have heard it. Go on from it, don't say it again:\n${told.map((t) => `- ${t.who}: ${t.text}`).join('\n')}` : '',
+  planned ? '' : asked
     ? `${PLAYER} is asking you to look something up or do something. Call the tools now (bash, read, web_search, web_read) and get the real answer before writing a word. The skills then report what you actually found, specific and exact, each in its own voice.`
     : `Tools are there if they'd make the lines truer (bash \`log search "<what>" --limit 8 --json\` for his messages, web_search for the world, read/write data/agent/notes.md for what to remember about him); skip them if you have what you need.`,
   `Then write the lines${names.length > 1 ? `, in the exchange's order (${lines} of them; ${names.join(', ')}, each as often as the exchange has it speak)` : ''}, then ${PLAYER}'s 5 options, as HIS REPLIES says below: none a rewording of another or of something he already picked. ${check ? (check.success ? 'At least one takes up what the check just opened.' : 'At least one deals with the failure; never offer that same check again, it comes back by itself.') : ''} The check uses the skill it would really take, and its difficulty is set by how hard it is for HIM: a real gamble is ${[1, 3, 5, 6].map((l) => `${gambleAt(l)} at level ${l}`).join(', ')}. Make it that hard more often than not. If it's a move he couldn't take back, "red": true. The final reply, after any tool calls, is JSON only: {"lines":[...],"options":[...],"thought":null}, with a thought's id in "thought" when what he said clearly fits one from THE THOUGHT CABINET that he doesn't hold.`,

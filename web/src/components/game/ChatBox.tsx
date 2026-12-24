@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppSelector, useAppStore } from '~/store/hooks';
 import { play } from '~/lib/audio';
-import { runTurn, skip } from '~/lib/turn';
+import { runTurn, skip, steer } from '~/lib/turn';
 import { startDictation, type Dictation, type DictationState } from '~/lib/dictate';
 import { STATIC_SITE } from '~/lib/demo/flag';
 
@@ -90,7 +90,16 @@ export default function ChatBox() {
     const text = t?.value.trim();
     if (!t || !text) return;
     play('pick');
-    if (store.getState().game.busy) return setWaiting(true);
+    if (store.getState().game.busy) {
+      // They're still at it: it goes straight to whoever is working, who changes course. Only
+      // when nobody can take it does it wait for them to finish.
+      sending.current = true;
+      const taken = !waiting && (await steer(text));
+      sending.current = false;
+      if (!taken) return setWaiting(true);
+      if (t.value.trim() === text) t.value = '';
+      return grow();
+    }
     setWaiting(false);
     t.value = '';
     grow();
@@ -112,7 +121,7 @@ export default function ChatBox() {
         <textarea
           ref={ref}
           rows={1}
-          placeholder='Say something yourself…'
+          placeholder={busy ? 'Steer them while they work…' : 'Say something yourself…'}
           onInput={() => { grow(); setWaiting(false); }}
           onKeyDown={(e) => {
             if (e.ctrlKey || e.metaKey) return; // a shortcut, not typing
@@ -137,7 +146,7 @@ export default function ChatBox() {
             <svg viewBox='0 0 24 24' aria-hidden='true'><rect x='9' y='3' width='6' height='11' rx='3' /><path d='M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6' fill='none' /></svg>
           </button>
         )}
-        <button type='submit' className='say' title={busy ? "Say it once they've finished (Enter)" : 'Say it (Enter)'}>
+        <button type='submit' className='say' title={busy ? 'Say it to them now, while they work (Enter)' : 'Say it (Enter)'}>
           Say <kbd>↵</kbd>
         </button>
       </div>

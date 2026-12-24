@@ -32,6 +32,7 @@ import { ATTR_CLASS } from '../constants/checks.ts';
 import { LOG_DB } from '../constants/owner.ts';
 import { REPO_FILES } from '../constants/files.ts';
 import { heardSteps } from './turn/clock.ts';
+import type { Steering } from './turn/steering.ts';
 import type { Emit, Thread, TimingStep, TurnRequest } from '../types/index.ts';
 
 export type { GameOptions } from './context.ts';
@@ -49,10 +50,10 @@ export function createLifeGame(opts: GameOptions) {
   const deps: TurnDeps = { ctx, me, cabinet, meaning: createMeaning(ctx) };
   const current = (): Thread => currentThread(ctx.init().db, cabinet.list());
   // The voice model stops after a few idle minutes: while a turn is being written, it's kept.
-  const turn = async (req: TurnRequest, emit: Emit | null = null) => {
+  const turn = async (req: TurnRequest, emit: Emit | null = null, steering?: Steering) => {
     const awake = emit ? setInterval(() => ctx.voice.prepare(), 30_000) : undefined;
     try {
-      return await runTurn(deps, req, emit);
+      return await runTurn(deps, req, emit, steering);
     } finally {
       clearInterval(awake);
     }
@@ -133,7 +134,8 @@ export function createLifeGame(opts: GameOptions) {
       return rankThoughts(ctx, me, held, text).slice(0, 5).map((r) => ({ id: r.id, name: r.name, score: +r.score.toFixed(2), held: r.held }));
     },
     // One turn; emit(event) gets each event as it happens (check, thinking, voice, audio, thought, options, error).
-    async turn(body: TurnRequest, emit: Emit): Promise<void> {
+    // steering: how he is heard while it goes on (turn/steering.ts).
+    async turn(body: TurnRequest, emit: Emit, steering?: Steering): Promise<void> {
       try {
         if (body?.reload) return await sayReloaded(deps, current(), body.reload, emit);
         if (body?.opening) {
@@ -142,7 +144,7 @@ export function createLifeGame(opts: GameOptions) {
           await openOnce(thread.id, () => turn(body, emit), () => emit({ type: 'error', error: 'This thread is already opening' }));
           return;
         }
-        await turn(body, emit);
+        await turn(body, emit, steering);
       } catch (e) {
         console.error('[life]', e);
         emit({ type: 'error', error: message(e) });

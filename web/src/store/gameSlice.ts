@@ -31,8 +31,8 @@ export type Line =
   | { key: number; kind: 'note'; text: string; greyed?: boolean }
   // What the writer looked up before writing the turn (its tool calls), kept in the turn.
   | { key: number; kind: 'context'; calls: ToolCall[]; greyed?: boolean }
-  // One thing a voice went off and did by itself while the others talked, and what it made.
-  | { key: number; kind: 'job'; who: PlanWho; call: ToolCall; greyed?: boolean }
+  // What the voices went off and did by themselves while the others talked, and what one made.
+  | { key: number; kind: 'jobs'; jobs: (ToolCall & { who: PlanWho })[]; greyed?: boolean }
   | { key: number; kind: 'made'; who: PlanWho; text: string; greyed?: boolean }
   // Where the turn's time went, step by step (shown folded at the end of the turn).
   | { key: number; kind: 'timing'; total: number; steps: TimingStep[]; greyed?: boolean }
@@ -47,7 +47,7 @@ export type PlanWho = { id: string; name: string; cls: string };
 
 export type TimingStep = { label: string; ms: number; detail?: string; voice?: boolean; page?: boolean; at?: number; who?: { id: string; name: string; cls: string } };
 
-export type ToolCall = { id: string; name: string; what: string; doing: string; result?: string; size?: number };
+export type ToolCall = { id: string; name: string; what: string; doing: string; result?: string; size?: number; at?: number; ms?: number; said?: { id: string; name: string; cls: string } | true }; // said: not a call but what it said it was doing, and who said it; at: when it began, ms: how long it took
 
 // A line before it has its key (Omit over each kind of line, keeping them apart).
 export type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key'> : never) : never;
@@ -56,7 +56,9 @@ export type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key'> : 
 export type Segment = { text: string; cls?: Cls };
 export type Face = { id: string; name: string; cls: Cls; score: number; on: boolean; thoughtId?: string; held?: boolean };
 
-export type Think = { faces: Face[]; thoughts: Face[]; tools: ToolCall[]; spoke?: boolean; phase?: string; lit: boolean; stage: Segment[]; stageKey: number; writing: boolean; voicing: boolean; next: string | null };
+// planned: how many of the tools the thinking tree already has. jobs: what the voices are off
+// doing, and back: the ones that are done.
+export type Think = { faces: Face[]; thoughts: Face[]; tools: ToolCall[]; planned: number; jobs: (ToolCall & { who: PlanWho })[]; back: string[]; spoke?: boolean; phase?: string; lit: boolean; stage: Segment[]; stageKey: number; writing: boolean; voicing: boolean; next: string | null };
 
 export type ContextInfo = { total: number; fixed: number; summary: number; turns: number; turnCount: number; compacted: number; compactAt: number; untilCompaction: number; lastPrompt: number | null };
 
@@ -109,6 +111,10 @@ const initialState: GameState = {
 };
 
 let nextKey = 1;
+const finish = (calls: ToolCall[] | undefined, { id, result, size, now }: { id: string; result: string; size: number; now: number }) => {
+  const c = calls?.find((x) => x.id === id);
+  if (c) Object.assign(c, { result, size, ms: c.at ? now - c.at : undefined });
+};
 const keyed = <T extends object>(l: T) => ({ ...l, key: nextKey++ });
 
 const gameSlice = createSlice({
@@ -153,8 +159,20 @@ const gameSlice = createSlice({
       const l = state.lines.find((x) => x.key === a.payload.key);
       if (l && l.kind === 'voice') l.audio = a.payload.audio;
     },
-    jobDone(state, a: PayloadAction<{ id: string; result: string; size: number }>) {
-      for (const l of state.lines) if (l.kind === 'job' && l.call.id === a.payload.id) Object.assign(l.call, a.payload);
+    // A voice goes off to do something, what it found, and it's done.
+    jobStarted(state, a: PayloadAction<ToolCall & { who: PlanWho }>) {
+      if (!state.think) return;
+      state.think.jobs.push(a.payload);
+      state.think.back = state.think.back.filter((id) => id !== a.payload.who.id);
+    },
+    jobDone(state, a: PayloadAction<{ id: string; result: string; size: number; now: number }>) {
+      finish(state.think?.jobs, a.payload);
+    },
+    jobBack(state, a: PayloadAction<string>) {
+      if (state.think && !state.think.back.includes(a.payload)) state.think.back.push(a.payload);
+    },
+    thinkPlanned(state) {
+      if (state.think) state.think.planned = state.think.tools.length;
     },
     dimAll(state) {
       state.lines.forEach((l) => (l.greyed = true));
@@ -179,11 +197,13 @@ const gameSlice = createSlice({
       state.options = [];
       state.odds = null;
       state.roll = null;
-      state.think = { faces: [], thoughts: [], tools: [], lit: false, stage: [{ text: 'The voices stir…' }], stageKey: 0, writing: false, voicing: false, next: null };
+      state.think = { faces: [], thoughts: [], tools: [], planned: 0, jobs: [], back: [], lit: false, stage: [{ text: 'The voices stir…' }], stageKey: 0, writing: false, voicing: false, next: null };
     },
     turnEnded(state) {
       state.busy = false;
       state.continue = false;
+      // What the voices did stays in the thread, folded.
+      if (state.think?.jobs.length) state.lines.push(keyed({ kind: 'jobs' as const, jobs: state.think.jobs }));
       state.think = null;
     },
     thinkFaces(state, a: PayloadAction<Face[]>) {
@@ -216,9 +236,8 @@ const gameSlice = createSlice({
     thinkToolCall(state, a: PayloadAction<ToolCall>) {
       if (state.think) state.think.tools = [...(state.think.tools ?? []), a.payload];
     },
-    thinkToolResult(state, a: PayloadAction<{ id: string; result: string; size: number }>) {
-      const t = state.think?.tools?.find((x) => x.id === a.payload.id);
-      if (t) Object.assign(t, { result: a.payload.result, size: a.payload.size });
+    thinkToolResult(state, a: PayloadAction<{ id: string; result: string; size: number; now: number }>) {
+      finish(state.think?.tools, a.payload);
     },
     thinkVoicing(state, a: PayloadAction<string | null>) {
       if (!state.think) return;

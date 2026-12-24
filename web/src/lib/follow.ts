@@ -5,6 +5,7 @@ import { onPhone } from './touch';
 
 const NEAR = 90; // this close to the foot is at the foot
 const EDGE = 40; // room kept above a line too tall to centre
+const UNDER = 24; // and under what's below it
 const ROOM = 0.5; // of the window, kept free under the thread so its last line can be centred too
 
 let following = true;
@@ -55,9 +56,18 @@ export function showLine(key: number, back = true) {
     c.style.paddingBottom = `calc(8vh + ${ROOM * 100}vh)`;
     roomy = c;
   }
+  const phone = onPhone();
   const left = () => {
     const r = line.getBoundingClientRect();
-    const to = c.scrollTop + r.top - Math.max(EDGE, (innerHeight - r.height) / 2);
+    let by = r.top - Math.max(EDGE, (innerHeight - r.height) / 2);
+    // As it plays, what's under it stays in sight too, the steps being done and CONTINUE, as far
+    // as there's room for them with the line.
+    const under = back ? null : (c.querySelector(':scope > .options.continue') ?? c.querySelector(':scope > .steps:not(.line)'));
+    if (under) {
+      const foot = document.querySelector('.hud')?.getBoundingClientRect().top ?? innerHeight;
+      by = Math.max(by, Math.min(under.getBoundingClientRect().bottom + UNDER - foot, r.top - EDGE * (phone ? 2 : 1)));
+    }
+    const to = c.scrollTop + by;
     return Math.max(0, Math.min(to, c.scrollHeight - c.clientHeight)) - c.scrollTop;
   };
   c.addEventListener('wheel', halt, { once: true, passive: true });
@@ -67,7 +77,6 @@ export function showLine(key: number, back = true) {
   // running, so there it moves with the screen, smoothly.
   const start = performance.now();
   let before = start;
-  const phone = onPhone();
   const step = () => {
     clearTimeout(frame);
     const now = performance.now();

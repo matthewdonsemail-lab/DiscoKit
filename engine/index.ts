@@ -1,5 +1,6 @@
 // The DiscoKit engine: what the Next.js app (web/), the Vite game and the scripts use.
 export { createLifeGame, type LifeGame, type GameOptions, type CabinetView, type Progress } from './game/index.ts';
+export { createSteering, type Steering } from './game/turn/steering.ts';
 export { loadCast, loadBeats } from './cast/index.ts';
 export { savant, savantWithTools, parseReply, onRateWait } from './subq/index.ts';
 export { createLifeVoice, type LifeVoice } from './voice/index.ts';

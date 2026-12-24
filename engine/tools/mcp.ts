@@ -81,7 +81,7 @@ export function createMcp(repo: string): LifeMcp {
     return list;
   }
 
-  const clip = (s: string): string => clipTo(s, MCP_CAP);
+  const clip = (s: string, cap = MCP_CAP): string => clipTo(s, cap);
   const short = (d: unknown): string => String(d ?? '').replace(/\s+/g, ' ').slice(0, 160);
 
   return {
@@ -101,13 +101,13 @@ export function createMcp(repo: string): LifeMcp {
       return clip(`${server}.${t.name}\n${t.description ?? ''}\n\nInput schema:\n${JSON.stringify(t.inputSchema ?? {}, null, 1)}`);
     },
     // mcp_call: call it; the answer's text parts, joined.
-    async call({ server, tool, arguments: args = {} }: McpCallArgs) {
+    async call({ server, tool, arguments: args = {} }: McpCallArgs, cap?: number) {
       const client = await connect(String(server));
       const out = await Promise.race([client.callTool({ name: String(tool), arguments: args ?? {} }), new Promise<never>((_, no) => setTimeout(() => no(new Error(`${server}.${tool} took over 120 s`)), 120_000))]);
       // The SDK checked its shape; an old server may answer toolResult instead of content.
       const content: CallToolResult['content'] = Array.isArray(out.content) ? out.content : [];
       const text = content.map((c) => (c.type === 'text' ? c.text : c.type === 'image' ? '[image]' : JSON.stringify(c))).join('\n');
-      return clip(`${out.isError ? 'Error: ' : ''}${text || JSON.stringify(out.structuredContent ?? out)}`);
+      return clip(`${out.isError ? 'Error: ' : ''}${text || JSON.stringify(out.structuredContent ?? out)}`, cap);
     },
     async close() {
       for (const c of clients.values()) (await c.catch(() => null))?.close?.().catch?.(() => {});

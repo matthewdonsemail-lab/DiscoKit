@@ -5,6 +5,7 @@ import { ATTR_COLOR, portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
 import { sectionOf } from '../../../../engine/prompt/cast.ts';
 import RichText from './RichText';
+import { AtWork, Step } from './Steps';
 
 // The thread's lines, in the game's own styling.
 import type { Line } from '~/store/gameSlice';
@@ -43,9 +44,9 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
     return (
       <details className={`line context${fresh}`} style={style}>
         <summary>
-          Looked up {line.calls.length} {line.calls.length === 1 ? 'thing' : 'things'} first
+          Looked up {line.calls.filter((c) => !c.said).length} {line.calls.filter((c) => !c.said).length === 1 ? 'thing' : 'things'} first
         </summary>
-        {line.calls.map((c) => (
+        {line.calls.filter((c) => !c.said).map((c) => (
           <details key={c.id} className='call'>
             <summary>{c.doing ?? c.what}</summary>
             <p className='cmd'>{c.what}</p>
@@ -54,20 +55,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
         ))}
       </details>
     );
-  // A voice off doing something by itself, while the others talk.
-  if (line.kind === 'job') {
-    const { who, call } = line;
-    return (
-      <details className={`line job${call.result ? ' done' : ''}${grey}${fresh}`} style={style}>
-        <summary>
-          <img src={portrait(who.id)} alt='' />
-          <span><b className={who.cls}>{who.name.toUpperCase()}</b> {call.doing}</span>
-        </summary>
-        <p className='cmd'>{call.what}</p>
-        {call.result && <p className='out'>{call.result}{(call.size ?? 0) > call.result.length ? '\n…' : ''}</p>}
-      </details>
-    );
-  }
+  if (line.kind === 'jobs') return <AtWork jobs={line.jobs} className={`line${fresh}`} style={style} />;
   if (line.kind === 'made') return <Work text={line.text} by={line.who} className={`line work${grey}${fresh}`} style={style} />;
   // Written into the ledger: what this turn settled, announced.
   if (line.kind === 'remembered')
@@ -155,17 +143,9 @@ function PlanTree({ text, who, calls, className, style }: { text: string; who: {
         {calls.length > 0 && (
           <li>
             <details className='lookups'>
-              <summary><span className='tw' />what it looked up<span className='count'>{calls.length}</span></summary>
+              <summary><span className='tw' />what it looked up<span className='count'>{calls.filter((c) => !c.said).length}</span></summary>
               <ul>
-                {calls.map((c) => (
-                  <li key={c.id} className='leaf call'>
-                    <details>
-                      <summary><span className='tw' />{c.doing || c.what}</summary>
-                      <p className='cmd'>{c.what}</p>
-                      {c.result && <p className='out'>{c.result}{(c.size ?? 0) > c.result.length ? '\n…' : ''}</p>}
-                    </details>
-                  </li>
-                ))}
+                {calls.map((c) => <Step key={c.id} call={c} />)}
               </ul>
             </details>
           </li>
@@ -199,13 +179,13 @@ function PlanTree({ text, who, calls, className, style }: { text: string; who: {
 // Where a turn's time went, as the same kind of trace as the plan: folders for each stage
 // (getting ready, thinking with its lookups under the round that asked for them, writing,
 // the voices), each step with its time and a bar for its share of the turn.
-type Step = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string }; page?: boolean };
-function TimingTree({ total, steps, className, style }: { total: number; steps: Step[]; className: string; style?: React.CSSProperties }) {
+type Timed = { label: string; ms: number; detail?: string; voice?: boolean; who?: { id: string; name: string; cls: string }; page?: boolean };
+function TimingTree({ total, steps, className, style }: { total: number; steps: Timed[]; className: string; style?: React.CSSProperties }) {
   const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
-  type Node = { step: Step; kids: Step[] };
-  const ready: Step[] = [], floor: Step[] = [], jobs: Step[] = [], voices: Step[] = [], writing: Step[] = [], page: Step[] = [], untimed: Step[] = [];
+  type Node = { step: Timed; kids: Timed[] };
+  const ready: Timed[] = [], floor: Timed[] = [], jobs: Timed[] = [], voices: Timed[] = [], writing: Timed[] = [], page: Timed[] = [], untimed: Timed[] = [];
   const rounds: Node[] = [];
-  let thinkingAll: Step | null = null;
+  let thinkingAll: Timed | null = null;
   for (const x of steps) {
     if (x.page) page.push(x);
     else if (x.label.startsWith('Job: ')) jobs.push(x);
@@ -224,7 +204,7 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
   const thinkingIsWriting = !thinkingAll && rounds.length > 0; // the old one-pass turns: rounds wrote the lines
   // Who did the step: the speaker's portrait and name in its colour for a voice, SubQ's mark
   // for SubQ's own steps, the local model's for the meaning match.
-  const actor = (x: Step) => {
+  const actor = (x: Timed) => {
     if (x.who) return <img className='face' src={x.who.id.startsWith('thought:') ? thoughtPicture(x.who.id.slice(8)) : portrait(x.who.id)} alt='' />;
     if (/^(SubQ|Thinking|round \d)/i.test(x.label)) return <span className='mark subq' role='img' aria-label='SubQ' title='SubQ' />;
     if (/MiniLM|meaning/i.test(x.label)) return (
@@ -240,13 +220,13 @@ function TimingTree({ total, steps, className, style }: { total: number; steps: 
       );
     return null;
   };
-  const named = (x: Step) => {
+  const named = (x: Timed) => {
     const label = x.label.replace(/^(?:Lookup|Job):\s*/, '').replace(/^Voice \d+:\s*/, '');
     if (!x.who) return label;
     const at = label.lastIndexOf(x.who.name);
     return at < 0 ? label : <>{label.slice(0, at)}<b className='nm' style={{ color: ATTR_COLOR[x.who.cls] }}>{x.who.name.toUpperCase()}</b>{label.slice(at + x.who.name.length)}</>;
   };
-  const leaf = (x: Step, k: number | string) => (
+  const leaf = (x: Timed, k: number | string) => (
     <li key={k} className={`leaf step${x.who ? ' voiced' : ''}`}>
       <span className='row'><b>{sec(x.ms)}</b>{actor(x)}{named(x)}</span>
       <i className='bar' style={{ width: `${Math.min(100, (x.ms / Math.max(1, total)) * 100)}%`, ...(x.who && ATTR_COLOR[x.who.cls] ? { background: `linear-gradient(90deg, ${ATTR_COLOR[x.who.cls]}, ${ATTR_COLOR[x.who.cls]}55)` } : {}) }} />

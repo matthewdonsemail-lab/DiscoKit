@@ -7,7 +7,9 @@
 import { repeats } from '../../prompt/repeat.ts';
 import { WANTS, type Bid } from '../../prompt/floor.ts';
 
-export interface Said { who: string; text: string }
+// aside: said while working (tools/tell.ts); the others hear it, but nobody is asked again just
+// for that. him: he said it himself, while they were talking.
+export interface Said { who: string; text: string; aside?: boolean; him?: boolean }
 
 export interface FloorInput {
   names: string[];
@@ -18,6 +20,8 @@ export interface FloorInput {
   say: (name: string, line: string) => void;
   done?: (name: string, work: string) => void; // what it made, for his page
   onError?: (name: string, e: unknown) => void;
+  onMove?: (moved: () => void) => void; // what to call when something was said from outside
+  hurry?: () => boolean; // he's waiting to say something: nobody new comes in
   now?: () => number;
 }
 
@@ -25,7 +29,7 @@ export interface FloorResult {
   asked: number; // how many times a voice was asked
   lines: Said[];
   worked: string[]; // who went off and did something
-  ended: 'nobody had more to say' | 'long enough';
+  ended: 'nobody had more to say' | 'long enough' | 'he wants a word';
 }
 
 // Not how long a talk should be, only where one that won't stop is stopped.
@@ -34,8 +38,9 @@ export const LONGEST = 75_000;
 // The longer they've gone on, the better the reason to go on has to be.
 export const needed = (lines: number): number => Math.min(9, WANTS + Math.floor(lines / 2));
 
-export async function openFloor({ names, talk, ask, hear, say, done, onError, now = Date.now }: FloorInput): Promise<FloorResult> {
-  const from = now();
+export async function openFloor({ names, talk, ask, hear, say, done, onError, onMove, hurry = () => false, now = Date.now }: FloorInput): Promise<FloorResult> {
+  let from = now();
+  let before = 0; // lines said before he last spoke: what he says starts the talk again
   const out: FloorResult = { asked: 0, lines: [], worked: [], ended: 'nobody had more to say' };
   const thinking = new Set<string>(); // asked, no answer yet
   const off = new Set<string>(); // and off doing something
@@ -44,11 +49,15 @@ export async function openFloor({ names, talk, ask, hear, say, done, onError, no
   let moved = false;
   let wake: (() => void) | null = null;
   const move = () => { moved = true; wake?.(); };
+  onMove?.(move);
   const change = async () => { if (!moved) await new Promise<void>((ok) => (wake = ok)); wake = null; moved = false; };
+
+  const loud = (l: Said[]) => l.filter((s) => !s.aside);
+  let his = talk().filter((s) => s.him).length;
 
   const start = (who: string, sofar: Said[]) => {
     thinking.add(who);
-    heard.set(who, sofar.length);
+    heard.set(who, loud(sofar).length);
     out.asked++;
     void ask(who, sofar, () => {
       if (off.has(who)) return;
@@ -64,16 +73,20 @@ export async function openFloor({ names, talk, ask, hear, say, done, onError, no
 
   for (;;) {
     const sofar = talk();
-    const over = out.lines.length >= MOST || now() - from >= LONGEST;
+    const him = sofar.filter((s) => s.him).length;
+    if (him > his) { his = him; from = now(); before = out.lines.length; }
+    const said = loud(sofar);
+    const lines = out.lines.length - before;
+    const over = lines >= MOST || now() - from >= LONGEST || hurry();
     // Everyone but whoever just spoke (unless all the others are off doing something), and
     // nobody who has already passed on exactly this.
-    const last = names.some((n) => n !== sofar.at(-1)?.who && !off.has(n)) || !off.size ? sofar.at(-1)?.who : null;
-    if (!over) for (const who of names) if (!thinking.has(who) && !bids.get(who)?.back && who !== last && heard.get(who) !== sofar.length) start(who, sofar);
+    const last = names.some((n) => n !== said.at(-1)?.who && !off.has(n)) || !off.size ? said.at(-1)?.who : null;
+    if (!over) for (const who of names) if (!thinking.has(who) && !bids.get(who)?.back && who !== last && heard.get(who) !== said.length) start(who, sofar);
     if ([...thinking].some((w) => !off.has(w))) { await change(); continue; }
 
-    const times = (who: string) => sofar.filter((s) => s.who === who).length;
+    const times = (who: string) => said.filter((s) => s.who === who).length;
     // Whoever is back from doing something goes first: that's what the rest were waiting on.
-    const ready = [...bids].filter(([, b]) => b.back || (!over && (b.want >= needed(out.lines.length) || !sofar.length)))
+    const ready = [...bids].filter(([, b]) => b.back || (!over && (b.want >= needed(lines) || !said.length || (said.at(-1)!.him && b.want > 0))))
       .sort(([a, x], [b, y]) => Number(y.back) - Number(x.back) || y.want - x.want || times(a) - times(b));
     let spoke = false;
     for (const [who, bid] of ready) {
@@ -82,11 +95,11 @@ export async function openFloor({ names, talk, ask, hear, say, done, onError, no
       // Not if it only says again what's been said, or it's one that's never said to him.
       if (!bid.line || repeats(bid.line, sofar.map((s) => s.text)).length) continue;
       say(who, bid.line);
-      const said = talk();
-      if (said.length === sofar.length) continue;
-      const line = said.at(-1)!;
+      const then = talk();
+      if (then.length === sofar.length) continue;
+      const line = then.at(-1)!;
       out.lines.push(line);
-      for (const w of off) { hear?.(w, line); heard.set(w, said.length); }
+      for (const w of off) { hear?.(w, line); heard.set(w, loud(then).length); }
       spoke = true;
       break;
     }
@@ -95,6 +108,6 @@ export async function openFloor({ names, talk, ask, hear, say, done, onError, no
     if (spoke) continue;
     if (thinking.size) { await change(); continue; }
     if (bids.size) continue;
-    return over ? { ...out, ended: 'long enough' } : out;
+    return over ? { ...out, ended: hurry() ? 'he wants a word' : 'long enough' } : out;
   }
 }

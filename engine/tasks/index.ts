@@ -95,5 +95,5 @@ export function dueTasks(db: DatabaseSync, names: string[], at = new Date()): Ma
 
 // The job as the voice reads it.
 export function jobText(t: Task, today = new Date()): string {
-  return `Task #${t.id} on your list${t.dueAt ? `, due ${when(t.dueAt, today)}` : ''}: ${t.title}${t.detail ? ` -- ${t.detail}` : ''}. Do it now with your tools, then say in one or two lines what you did.`;
+  return `Task #${t.id} on your list${t.dueAt ? `, due ${when(t.dueAt, today)}` : ''}: ${t.title}${t.detail ? ` -- ${t.detail}` : ''}. He didn't ask for it just now, so say that first: with tell, that this is off his task list, what it is, and what you're about to do. Then do it with your tools, and say in one or two lines what you did.`;
 }

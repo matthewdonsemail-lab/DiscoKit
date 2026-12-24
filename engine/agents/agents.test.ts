@@ -42,6 +42,12 @@ describe('a voice as an agent of its own', () => {
     assert.equal(await v.ask('second'), 'two');
     assert.deepEqual(s.sent[1].messages.map((m) => m.content), ['You are Logic.', 'first', 'one', 'second']);
   });
+  it('puts its calls through something of its own (log\'s guides)', async () => {
+    let made = 0;
+    const shop = createWorkshop(async (n) => n, () => false, (call) => { const id = ++made; return async (n, a) => `${id} ${await call(n, a)}`; });
+    const run = async (name: string) => { const s = subq(says('', calls(['read', { path: 'a' }])), says('ok')); await voice(s.send, { name, workshop: shop }).ask('go'); return s.sent[1].messages.at(-1)!.content; };
+    assert.deepEqual([await run('Logic'), await run('Drama'), await run('Logic')], ['1 read', '2 read', '1 read']);
+  });
   it('hears the others while it is still working', async () => {
     const s = subq(says('', calls(['read', { path: 'a' }])), says('{"line":"after"}'));
     const v = voice(s.send, { workshop: createWorkshop(async () => { await later(30); return 'slow'; }, () => false) });

@@ -39,7 +39,7 @@ export function plainBash(cmd: string): string {
 }
 
 export function describeCall(name: string, args: CallArgs = {}): CallDescription {
-  const raw = /^mcp_/.test(name) ? `${args.server ?? ''}${args.tool ? `.${args.tool}` : ''}${args.filter ? ` "${args.filter}"` : ''}${args.arguments ? ` ${JSON.stringify(args.arguments)}` : ''}` : name === 'bash' ? String(args.command ?? '') : name === 'web_search' || name === 'treg_search' ? String(args.query ?? '') : name === 'web_read' ? String(args.url ?? '') : /^treg_/.test(name) ? `${args.id ?? ''}${args.query ? ` ${JSON.stringify(args.query)}` : ''}${args.body ? ` ${JSON.stringify(args.body)}` : ''}` : name === 'reload' ? String(args.title ?? '') : /^messages_/.test(name) ? [args.who, args.platform ?? 'telegram and x'].filter(Boolean).join(', ') : String(args.path ?? '');
+  const raw = /^mcp_/.test(name) ? `${args.server ?? ''}${args.tool ? `.${args.tool}` : ''}${args.filter ? ` "${args.filter}"` : ''}${args.arguments ? ` ${JSON.stringify(args.arguments)}` : ''}` : name === 'bash' ? String(args.command ?? '') : name === 'web_search' || name === 'treg_search' ? String(args.query ?? '') : name === 'web_read' ? String(args.url ?? '') : /^treg_/.test(name) ? `${args.id ?? ''}${args.query ? ` ${JSON.stringify(args.query)}` : ''}${args.body ? ` ${JSON.stringify(args.body)}` : ''}` : name === 'reload' ? String(args.title ?? '') : /^messages_/.test(name) ? [args.who, args.platform ?? 'telegram and x'].filter(Boolean).join(', ') : name === 'log_guide' ? String(args.useCase ?? args.topic ?? args.ask ?? '') : name === 'log_voice' ? [args.to, args.text ?? (Array.isArray(args.options) ? args.options.join(' / ') : '')].filter(Boolean).join(': ') : String(args.path ?? '');
   let doing: string;
   if (args.about && String(args.about).trim()) doing = String(args.about).trim().replace(/\.$/, '');
   else if (name === 'bash') doing = plainBash(raw);
@@ -49,6 +49,8 @@ export function describeCall(name: string, args: CallArgs = {}): CallDescription
   else if (name === 'mcp_list') doing = args.server ? `looking at what ${args.server} can do${args.filter ? ` (${args.filter})` : ''}` : 'looking at your MCP tools';
   else if (name === 'mcp_describe') doing = `reading ${args.server}'s ${args.tool}`;
   else if (name === 'mcp_call') doing = `using ${args.server}'s ${args.tool}`;
+  else if (name === 'log_guide') doing = 'reading log\'s guide for this';
+  else if (name === 'log_voice') doing = args.text || args.options ? `putting it through your voice tool${args.to ? `, for ${args.to}` : ''}` : `reading how you write to ${args.to ?? 'them'}`;
   else if (name === 'messages_waiting') doing = 'reading who is waiting on you';
   else if (name === 'messages_with') doing = `reading your messages with ${args.who ?? 'them'}`;
   else if (name === 'web_search') doing = `searching the web for ${quote(raw)}`;

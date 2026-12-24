@@ -70,9 +70,9 @@ export function castAsk(candidates: SkillRank[], cards: SkillCards | null | unde
 // self is named in capitals too, often alone on its line.
 const HEADINGS = new Set(["WHAT HE'S REALLY ASKING", "WHAT'S TRUE", 'THE WORK', 'STILL OWED', 'THE ANSWER', 'WHAT WOULD HELP', 'THE TASK', "WHAT'S SETTLED", "WHO HE'S BEING", 'SIDED WITH', 'SHUT DOWN', 'THE SITUATION', 'THE TONE', "WHAT'S FUNNY", 'THE POLITICS', 'WHO SPEAKS', 'THE CASES', 'THE JOBS', 'THE THOUGHT', 'THE BEAT', 'THE EXCHANGE', 'SCENES FROM THE GAME']);
 
-// The text under one of the plan's headings, up to the next heading.
-export function sectionOf(plan: string, head: string): string {
-  const lines = plan.replace(/\*\*/g, '').replace(/’/g, "'").split(/\r?\n/);
+// The text under one of the plan's headings, up to the next heading. bold: with its bold kept.
+export function sectionOf(plan: string, head: string, bold = false): string {
+  const lines = plan.replace(bold ? /^([\s#]*)\*\*([A-Z][A-Z' ’]{3,40}:?)\*\*/gm : /\*\*/g, bold ? '$1$2' : '').replace(/’/g, "'").split(/\r?\n/);
   // "HEAD: text", or the heading alone on its line, with or without its colon.
   const at = new RegExp(`^\\s*#*\\s*${head}\\s*(?::\\s*|$)`, 'i');
   const start = lines.findIndex((l) => at.test(l));

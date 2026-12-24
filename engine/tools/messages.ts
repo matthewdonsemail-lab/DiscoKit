@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { BASH, TOOL_PATH } from './constants.ts';
 import { clip } from './clip.ts';
+import { PLAYER } from '../config/player.ts';
 import type { MessagesWaitingArgs, MessagesWithArgs } from './types.ts';
 
 export type Platform = 'telegram' | 'twitter';
@@ -86,6 +87,16 @@ function accountsNow(): Partial<Record<Platform, string>> {
 const platformOf = (v: unknown): Platform | null => (/^t(ele)?g/i.test(String(v ?? '')) ? 'telegram' : /^(x|tw)/i.test(String(v ?? '')) ? 'twitter' : null);
 const whole = (v: unknown, or: number, max: number) => Math.min(max, Math.max(1, Math.floor(Number(v)) || or));
 
+// Who had the last word, and on what: a one-word answer or an emoji says nothing without it.
+export function whereItStands(all: { mine: boolean; who: string; text: string }[]): string {
+  const last = all.at(-1);
+  if (!last) return '';
+  const start = all.findLastIndex((m) => m.mine !== last.mine) + 1;
+  const before = all.slice(all.slice(0, start).findLastIndex((m) => m.mine === last.mine) + 1, start);
+  const say = (ms: typeof all) => ms.slice(-4).map((m) => `"${oneLine(m.text, 200)}"`).join(' ');
+  return `\n\nWHERE IT STANDS: ${last.who} wrote last: ${say(all.slice(start))}${before.length ? `, answering ${before.at(-1)!.who}, who had written: ${say(before)}` : ''}.`;
+}
+
 export function createMessageTools(run: RunLog = runLog, accounts: () => Partial<Record<Platform, string>> = accountsNow) {
   return {
     async waiting({ platform, limit }: MessagesWaitingArgs = {}): Promise<string> {
@@ -116,8 +127,11 @@ export function createMessageTools(run: RunLog = runLog, accounts: () => Partial
       const n = whole(limit, 12, 60);
       const j = await run(p === 'telegram' ? ['telegram', 'read', '--account', account, '--chat', name, '--limit', String(n)] : ['twitter', 'dms', '--account', account, '--with', name]);
       const all = (j.messages ?? []) as { at?: string; time?: string; from?: string; senderId?: string; fromMe?: boolean; text?: string }[];
-      const lines = all.slice(-n).map((m) => `${(m.at ?? m.time ?? '').slice(0, 16).replace('T', ' ')} ${m.fromMe ? 'HIM' : (m.from ?? m.senderId ?? name)}: ${oneLine(m.text || '(no text)', 700)}`);
-      return clip(`${name} on ${NAMES[p]}, oldest first:\n${lines.join('\n') || '(no messages)'}`);
+      const from = (m: (typeof all)[number]) => (m.fromMe ? PLAYER.toUpperCase() : (m.from ?? m.senderId ?? name));
+      const said = (m: (typeof all)[number]) => (/^\((could not open|encrypted X Chat message)/.test(m.text ?? '') ? "(this one can't be opened)" : oneLine(m.text || '(no text)', 700));
+      const shown = all.slice(-n);
+      const lines = shown.map((m) => `${(m.at ?? m.time ?? '').slice(0, 16).replace('T', ' ')} ${from(m)}: ${said(m)}`);
+      return clip(`${name} on ${NAMES[p]}, oldest first. ${PLAYER.toUpperCase()} is the player: those lines are what he wrote himself, about himself. Every other line is what somebody wrote to him.\n${lines.join('\n') || '(no messages)'}${whereItStands(shown.map((m) => ({ mine: !!m.fromMe, who: from(m), text: said(m) })))}`);
     },
   };
 }

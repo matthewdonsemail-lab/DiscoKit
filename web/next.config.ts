@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // The game, built the way the skill editor is: Next.js, React, Redux, Tailwind.
@@ -13,12 +14,16 @@ const demo = process.env.DISCOKIT_DEMO === '1';
 const web = process.env.DISCOKIT_WEB === '1';
 const staticSite = demo || web;
 
+const BUNDLED = ['three', 'jsonrepair']; // plain JavaScript the page itself uses too
+const enginePackages = Object.keys((JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies).filter((p) => !BUNDLED.includes(p));
+
 const nextConfig: NextConfig = {
   devIndicators: false, // its badge sits on the game's own buttons on a phone
   ...(staticSite ? { output: 'export' as const, pageExtensions: ['tsx'], env: web ? { NEXT_PUBLIC_DISCOKIT_WEB: '1' } : { NEXT_PUBLIC_DISCOKIT_DEMO: '1' } } : {}),
-  // The local models (transformers.js, onnxruntime) the MCP client and pi's agents run as plain Node
-  // packages on the server, not bundled.
-  serverExternalPackages: ['@huggingface/transformers', 'onnxruntime-node', '@modelcontextprotocol/sdk', '@earendil-works/pi-agent-core', '@earendil-works/pi-ai'],
+  // The engine's own packages (the local models, the MCP client, pi's agents, Relate's graph) run
+  // as plain Node packages on the server, not bundled: some hold native files that can't be. Read
+  // from the repo's package.json, so one DiscoKit adds to itself works after its restart.
+  serverExternalPackages: [...enginePackages, 'onnxruntime-node', 'koffi'],
   // Every route here reads live data (your messages, the thread), nothing to prerender.
   cacheComponents: false,
   turbopack: {

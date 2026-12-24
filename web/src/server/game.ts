@@ -3,7 +3,7 @@
 // and made again only when the engine's own files change.
 import { resolve } from 'node:path';
 import { readdirSync, statSync } from 'node:fs';
-import { createLifeGame } from '../../../engine/index.ts';
+import { createLifeGame, type Steering } from '../../../engine/index.ts';
 
 const repo = resolve(process.cwd(), '..');
 
@@ -22,7 +22,7 @@ export type LifeGame = {
   threads(): ThreadSummary[];
   newThread(): { ok: boolean; id: number };
   openThread(id: number): { ok: boolean; id?: number; error?: string };
-  turn(body: unknown, emit: (event: unknown) => void): Promise<void>;
+  turn(body: unknown, emit: (event: unknown) => void, steering?: Steering): Promise<void>;
   weights(): Weights;
   context(): ContextInfo;
   saveWeights(w: { skills?: Record<string, number>; thoughts?: Record<string, number> }): unknown;

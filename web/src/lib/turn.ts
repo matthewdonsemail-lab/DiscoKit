@@ -5,7 +5,7 @@
 // together and it speaks through before the next. Click or Space moves on sooner.
 import { logReady } from './log';
 import { onboarding } from '~/store/onboardingSlice';
-import type { PlanWho, ToolCall } from '~/store/gameSlice';
+import type { PlanWho } from '~/store/gameSlice';
 import type { AppStore } from '~/store';
 import { character } from '~/store/characterSlice';
 import { game, type Check, type Option, type Segment, type ContextInfo, type TimingStep } from '~/store/gameSlice';
@@ -16,6 +16,7 @@ import { burst, clearTint } from './checkfx';
 import { stripSpin, stripRest } from './strip';
 import { readTime } from './rules';
 import { follow, showLine } from './follow';
+import { readTurn } from './turnStream';
 
 // From the beats: the pick, a held pause with the portrait up, then the result.
 const RESULT_AFTER = 1300;
@@ -47,6 +48,10 @@ type Event =
   | { type: 'remembered'; items: string[] }
   | { type: 'tool'; stage: 'call'; id: string; name: string; what: string; doing?: string; who?: PlanWho }
   | { type: 'tool'; stage: 'result'; id: string; name: string; result: string; size: number; who?: PlanWho }
+  | { type: 'told'; id: string; text: string; who: PlanWho; job: boolean }
+  | { type: 'toldAudio'; id: string; url: string }
+  | { type: 'steered'; text: string }
+  | { type: 'back'; who: PlanWho }
   | { type: 'work'; text: string; who: PlanWho };
 
 // This page, so the server can say which screen a turn is being played on; and the turns it has
@@ -106,7 +111,7 @@ async function backWithUs(step: Step) {
 const lineShown = () => { if (stepWaits && !reveal[0]?.instant) setContinue(true); };
 // What CONTINUE is waiting on (and whose portrait to show), or null when it's ready.
 export type Waiting = { text: string; id: string | null };
-// The voice that's off doing something while the others talk, and what: the newest of them.
+// The voices off doing something while the others talk, by who. CONTINUE names the newest.
 const away = new Map<string, Waiting>();
 const waitingOn = (): Waiting | null => {
   const next = pending ?? reveal[0];
@@ -338,6 +343,36 @@ function showRoll(store: AppStore, c: Check) {
   setTimeout(() => store.dispatch(game.showRoll(null)), 3300);
 }
 
+// Said while they're still at it: true once whoever is working has it. It comes onto the page
+// with the turn's own events, on every screen.
+export async function steer(text: string): Promise<boolean> {
+  try {
+    const res = await fetch('/api/turn', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ say: text }) });
+    return res.ok && !!((await res.json()) as { taken?: boolean } | null)?.taken;
+  } catch {
+    return false;
+  }
+}
+
+// What's said while the work is being done, spoken as it comes. One at a time, only the newest
+// waiting: an older one is old news. The first line of the talk waits for the one being said.
+let telling: Promise<void> | null = null;
+let nextTold: string | null = null;
+const TELL_MOST = 9000; // the longest that line waits
+function sayTold(url: string) {
+  nextTold = url;
+  telling ??= (async () => {
+    while (nextTold) {
+      const now = nextTold;
+      nextTold = null;
+      if (goingBack || lineSounding()) break; // you, or a line, have the floor
+      await speakLine(now);
+    }
+    nextTold = null;
+    telling = null;
+  })();
+}
+
 // true once it's been answered; false if it never was, so what you said isn't lost.
 export async function runTurn(store: AppStore, body: { say?: string; option?: Option; opening?: boolean; reload?: string }, { resume = false, quiet = false, id = '' } = {}): Promise<boolean> {
   const { dispatch } = store;
@@ -353,6 +388,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   const mine = ++turns;
   let failed = false;
   let heardBack = false;
+  let begun = false; // the server has it: whatever happens to the connection, it's being done
   let yours: number | null = null; // your line's key
   follow();
   clearTint(); // the last result's tint fades as you pick again
@@ -377,7 +413,6 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
     const strike = () => { play('type', { volume: 0.35 }); keys = setTimeout(strike, 180 + Math.random() * 650); };
     keys = setTimeout(strike, 400);
   };
-  const jobs = new Map<string, ToolCall>(); // what the voices went off to do
   away.clear();
   const stage = (segs: Segment[], sound: 'line' | null = 'line') => {
     dispatch(game.thinkStage(segs));
@@ -448,44 +483,51 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       }
       return;
     }
+    // Said out loud while it's worked on: onto the page at once, over the steps it's about.
+    if (ev.type === 'told') {
+      const { id, text, who } = ev;
+      if (ev.job) dispatch(game.jobStarted({ id, name: 'tell', what: '', doing: text, result: '', said: true, who }));
+      else {
+        dispatch(game.thinkToolCall({ id, name: 'tell', what: '', doing: text, result: '', said: who }));
+        showSpeaker(store, who.id, who.cls);
+        play('voice', { volume: 0.5 });
+      }
+      return;
+    }
+    if (ev.type === 'toldAudio') {
+      if (!quiet && !resume && !voices) sayTold(ev.url);
+      return;
+    }
+    // You, while they were at it: they have it.
+    if (ev.type === 'steered') return void dispatch(game.addLine({ line: { kind: 'you', text: ev.text, greyed: true } }));
     // A tool call: said in the thinking line as it goes out, its answer kept for the turn.
-    // A voice's own: it went off to do something while the others talk. Shown in the talk, where
-    // it went, with what it found inside.
+    // A voice's own: it went off to do something while the others talk. Up the moment it happens
+    // (components/game/Steps.tsx), never behind CONTINUE.
     if (ev.type === 'tool' && ev.who) {
       const { who, id } = ev;
       if (ev.stage === 'call') {
-        const doing = ev.doing || toolLabel(ev.name, ev.what);
-        const call: ToolCall = { id, name: ev.name, what: ev.what, doing };
-        jobs.set(id, call);
-        away.set(id, { text: `${who.name}: ${doing}…`, id: who.id });
-        return void enqueue(() => {
-          dispatch(game.addLine({ line: { kind: 'job', who, call: { ...call } } }));
-          if (!call.result) stage([{ text: who.name, cls: who.cls }, { text: `: ${doing}…` }]);
-        }, 0);
+        away.set(who.id, { text: `${who.name} is still on it…`, id: who.id });
+        dispatch(game.jobStarted({ id, name: ev.name, what: ev.what, doing: ev.doing || toolLabel(ev.name, ev.what), who, at: Date.now() }));
+        return void play('line', { volume: 0.3 });
       }
-      away.delete(id);
-      const found = { id, result: ev.result || '(nothing came back)', size: ev.size };
-      Object.assign(jobs.get(id) ?? {}, found); // it may be done before its line is up
-      return void dispatch(game.jobDone(found));
+      return void dispatch(game.jobDone({ id, result: ev.result || '(nothing came back)', size: ev.size, now: Date.now() }));
     }
-    if (ev.type === 'work') {
-      const { who, text } = ev;
-      return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'made', who, text } })); }, 0);
+    if (ev.type === 'back') {
+      away.delete(ev.who.id);
+      return void dispatch(game.jobBack(ev.who.id));
     }
+    if (ev.type === 'work') return void dispatch(game.addLine({ line: { kind: 'made', who: ev.who, text: ev.text } }));
     if (ev.type === 'tool') {
       if (ev.stage === 'call') {
         // Never a blank step: the server's words, else worked out here from the call.
         const raw = ev.what as unknown;
         const what = typeof raw === 'string' ? raw : String((raw as { what?: string })?.what ?? '');
         const doing = (ev.doing || (raw as { doing?: string })?.doing || toolLabel(ev.name, what)).replace(/^./, (c) => c.toUpperCase());
-        dispatch(game.thinkToolCall({ id: ev.id, name: ev.name, what, doing }));
-        const n = (store.getState().game.think?.tools ?? []).length;
-        dispatch(game.thinkPhase(`Looking it up (${n} ${n === 1 ? 'lookup' : 'lookups'} so far)`));
-        stage([{ text: `${doing}…` }]); // what's actually happening, plainly
+        dispatch(game.thinkToolCall({ id: ev.id, name: ev.name, what, doing, at: Date.now() }));
+        play('line', { volume: 0.3 });
       } else {
-        dispatch(game.thinkToolResult({ id: ev.id, result: ev.result, size: ev.size }));
-        const n = (store.getState().game.think?.tools ?? []).length;
-        dispatch(game.thinkPhase(`Looked up ${n} ${n === 1 ? 'thing' : 'things'} · SubQ is reading what came back`));
+        dispatch(game.thinkToolResult({ id: ev.id, result: ev.result, size: ev.size, now: Date.now() }));
+        dispatch(game.thinkPhase('Reading what came back'));
       }
       return;
     }
@@ -495,6 +537,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       // The lookups made while thinking go inside the thinking tree, as its first branch.
       const calls = (store.getState().game.think?.tools ?? []).map((c) => ({ ...c }));
       shownCalls = calls.length;
+      dispatch(game.thinkPlanned());
       return void enqueue(() => { dispatch(game.addLine({ line: { kind: 'plan', text: ev.text, who: ev.who ?? [], calls } })); }, 0);
     }
     // Something settled this turn: announced, card and sound, as it goes into the ledger.
@@ -565,6 +608,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
         }
         if (url) await loadLine(url, true); // so the text and the sound start together
         if (i > 0) silence += performance.now() - waitedFrom;
+        if (telling) await Promise.race([telling, new Promise((ok) => setTimeout(ok, TELL_MOST))]);
         await backWithUs(step);
         pressed = false; // a click while it waited doesn't count as CONTINUE
         const cut = new Promise<true>((ok) => (skipSpeech = () => ok(true)));
@@ -646,24 +690,13 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
   try {
     // A turn picked up after a reload replays from its start, then carries on live.
     const res = resume ? await fetch('/api/turn', { cache: 'no-store' }) : await fetch('/api/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, page: PAGE }) });
-    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += value;
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const raw = buf.slice(0, nl).trim();
-        buf = buf.slice(nl + 1);
-        if (raw) handle(JSON.parse(raw));
-      }
-    }
+    begun = res.headers.has('X-Turn');
+    await readTurn(res, (e) => handle(e as Event), { open: (id, after) => fetch(`/api/turn?id=${id}&after=${after}`, { cache: 'no-store' }) });
     // Picked up just as it finished: it's all saved, so it's read back from there.
     if (resume && !quiet && !heardBack) location.reload();
     await enqueue(() => { keysOff(); if (mine === turns) dispatch(game.turnEnded()); }, 0, true);
   } catch (e) {
-    failed = true;
+    failed = !begun; // begun, what you said isn't put back in the box: sent again, it'd be done twice
     if (!quiet) dispatch(game.addLine({ line: { kind: 'note', text: `Something went wrong: ${(e as Error).message}` } }));
   } finally {
     keysOff();

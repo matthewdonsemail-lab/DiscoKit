@@ -17,6 +17,8 @@ export type ToolName =
   | 'web_read'
   | 'messages_waiting'
   | 'messages_with'
+  | 'log_guide'
+  | 'log_voice'
   | 'reload';
 
 // One parameter of a tool, in JSON Schema.
@@ -72,6 +74,9 @@ export interface McpCallArgs extends About { server?: string; tool?: string; arg
 export interface MessagesWaitingArgs extends About { platform?: string; limit?: number }
 export interface MessagesWithArgs extends About { platform?: string; who?: string; limit?: number }
 
+export interface LogGuideArgs extends About { ask?: string; useCase?: string; topic?: string }
+export interface LogVoiceArgs extends About { to?: string; with?: string; text?: string; options?: string[]; context?: string; publicReply?: boolean }
+
 export interface ReloadArgs extends About { title?: string; changes?: string[]; voice?: string; line?: string }
 
 export interface ToolArgs {
@@ -89,6 +94,8 @@ export interface ToolArgs {
   web_read: WebReadArgs;
   messages_waiting: MessagesWaitingArgs;
   messages_with: MessagesWithArgs;
+  log_guide: LogGuideArgs;
+  log_voice: LogVoiceArgs;
   reload: ReloadArgs;
 }
 
@@ -125,7 +132,7 @@ export interface LifeMcp {
   names(): string[];
   list(args?: McpListArgs): Promise<string>;
   describe(args: McpDescribeArgs): Promise<string>;
-  call(args: McpCallArgs): Promise<string>;
+  call(args: McpCallArgs, cap?: number): Promise<string>;
   close(): Promise<void>;
 }
 
