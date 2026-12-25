@@ -275,15 +275,7 @@
 .game details.context { margin: .6em 0 .9em; font: 400 10pt var(--geologica); color: #6d685d; }
 .game details.context, .game details.context * { text-indent: 0; }
 .game details.context > summary { cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase; font-size: 8.5pt; list-style: none; }
-.game details.context > summary::before { content: '▸ '; }
-.game details.context[open] > summary::before { content: '▾ '; }
 .game details.context > summary:hover { color: #c9c2b2; }
-.game details.context .call { margin: 6px 0 0 14px; }
-.game details.context .call > summary { cursor: pointer; list-style: none; font: italic 400 12pt var(--font-spectral), serif; color: #8b8576; text-transform: none; letter-spacing: 0; }
-.game details.context .call > summary::before { content: '✓ '; font-style: normal; color: #6cc6ce; }
-.game details.context .call > summary:hover { color: #c9c2b2; }
-.game details.context .cmd { margin: 4px 0 0 18px; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; word-break: break-word; }
-.game details.context .out { max-height: 180px; overflow: auto; margin: 4px 0 0 18px; padding: 8px 10px; background: rgba(0,0,0,.35); border-left: 2px solid #3a352f; white-space: pre-wrap; font: 400 9pt/1.45 var(--geologica); color: #6d685d; }
 
 /* Under the chat box: how full the context sent to SubQ is, and how far from compaction. */
 /* Under the input: a full-width hairline that fills towards compaction, the numbers on it. */
@@ -322,11 +314,9 @@
 .game details.ptree .leaf > span { display: block; text-transform: none; letter-spacing: .2px; font: 400 11pt/1.4 var(--spectral); color: #9a9484; }
 .game details.ptree details.answer > summary { color: #b08a55; }
 .game details.ptree details.answer .leaf > span { color: #d3ccb8; }
-.game details.ptree .leaf.call > details > summary { text-transform: none; letter-spacing: .2px; font: italic 400 11pt/1.4 var(--spectral); color: #8b8576; }
-.game details.ptree .leaf.call > details > summary::before { content: '✓ '; font-style: normal; color: #6cc6ce; }
-.game details.ptree .leaf.call > details[open] > summary { color: #c9c2b2; }
-.game details.ptree .leaf.call .cmd { margin: 4px 0 0 4px; font: 400 9pt var(--geologica); letter-spacing: .3px; color: #8b8576; word-break: break-word; text-transform: none; }
-.game details.ptree .leaf.call .out { max-height: 220px; overflow: auto; margin: 4px 0 6px 4px; padding: 8px 10px; background: rgba(0,0,0,.35); border-left: 2px solid #3a352f; white-space: pre-wrap; font: 400 9pt/1.45 var(--geologica); color: #6d685d; text-transform: none; letter-spacing: 0; }
+.game details.ptree .leaf.call > .head { text-transform: none; letter-spacing: .2px; font: italic 400 11pt/1.4 var(--spectral); color: #8b8576; }
+.game details.ptree .leaf.call > .head::before { content: '✓ '; font-style: normal; color: #6cc6ce; }
+.game details.ptree .leaf.call > .head[aria-expanded=true] { color: #c9c2b2; }
 .game details.ptree .leaf.who { display: flex; gap: 9px; align-items: flex-start; }
 .game details.ptree .leaf.who > img { flex: none; width: 28px; height: 36px; margin-top: 1px; object-fit: cover; object-position: center 20%; border: 1px solid #ffffff14; }
 .game details.ptree .leaf.who b { font: 500 8.5pt var(--geologica); letter-spacing: 1.3px; margin-right: 3px; }
@@ -339,12 +329,12 @@
 .game details.steps > summary .count, .game details.steps .took { color: #8b8576; }
 .game details.steps:not(.line) li { animation: stepIn .38s cubic-bezier(.2,.7,.2,1) both; transform-origin: 0 0; }
 .game details.steps li::before, .game details.steps li::after { border-color: #575249; }
-.game details.ptree .leaf.call > details > summary { display: flex; align-items: baseline; gap: 8px; }
-.game details.ptree .leaf.call > details > summary::before { flex: none; content: '✓'; }
+.game details.ptree .leaf.call > .head { display: flex; align-items: baseline; gap: 8px; }
+.game details.ptree .leaf.call > .head::before { flex: none; content: '✓'; }
 .game details.ptree .leaf.call.missed > details > summary::before { content: '✕'; color: #d8733c; }
 .game details.ptree .did { min-width: 0; overflow-wrap: anywhere; }
 .game details.ptree .took { flex: none; margin-left: auto; padding-left: 8px; font: 400 8.5pt var(--geologica); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-transform: none; }
-.game details.steps .leaf.call > details > summary, .game details.steps .leaf .now { font: 400 12.5pt/1.35 var(--spectral); color: #b5ad9b; }
+.game details.steps .leaf.call > .head, .game details.steps .leaf .now { font: 400 12.5pt/1.35 var(--spectral); color: #b5ad9b; }
 .game details.steps .leaf.call.going > details > summary, .game details.steps .leaf .now { color: #f1ead8; }
 .game details.steps .leaf .now { display: flex; align-items: baseline; gap: 8px; }
 .game details.steps .leaf.call.going > details > summary::before, .game details.steps .leaf .now::before { flex: none; content: ''; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #3a352f; border-top-color: #6cc6ce; border-right-color: #6cc6ce; border-radius: 50%; animation: thinkSpin .8s linear infinite; }
@@ -366,6 +356,77 @@
 .game details.steps .voice-branch.on .state { color: #f1ead8; }
 .game details.steps .voice-branch > details > ul { margin-left: 12px; }
 @keyframes stepIn { from { opacity: 0; transform: translateY(-9px); } }
+.game details.ptree .leaf.call > .head { width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.game details.ptree .leaf.call > .head:hover, .game details.ptree .leaf.call > .head:focus-visible { color: #f1ead8; }
+
+/* What a step ran and what came back (ToolView.tsx): a page torn from the ledger under it. The
+   command is laid out a line for each thing it does, in the colours of the skills; the answer
+   hangs under it as a table, a list, numbered code or an error. */
+.game .tv { --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; margin: 5px 0 7px; border: 1px solid #2b2722; border-left: 2px solid #575249; background: rgba(6,5,5,.62); font: 400 9pt/1.5 var(--geologica); letter-spacing: 0; text-transform: none; color: #9a9484; }
+.game .leaf.call.going > .tv { border-left-color: #6cc6ce; }
+.game .leaf.call.missed > .tv { border-left-color: #be3c1c; }
+.game .tv p { margin: 0; }
+.game .tv-ask { padding: 6px 10px 7px; }
+.game .tv-tag { display: inline-block; margin-right: 9px; font: 500 7.5pt/1.5 var(--geologica); letter-spacing: 1.4px; text-transform: uppercase; color: #b08a55; }
+.game .tv-title { overflow-wrap: anywhere; font: 400 9pt/1.5 var(--mono); color: #c9c2b2; }
+.game .tv-title em { margin-left: 9px; font: 400 8.5pt var(--geologica); color: #7e796a; }
+.game .tv-got { padding: 7px 10px 8px; border-top: 1px solid #2b2722; }
+.game .tv.open .tv-got { max-height: 420px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #575249 transparent; }
+.game .tv.open .tv-ask { max-height: 320px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #575249 transparent; }
+.game .tv-code { display: block; font: 400 8.75pt/1.55 var(--mono); color: #b5ad9b; font-variant-ligatures: none; }
+.game .tv-code .ln { display: block; padding-left: 1.4em; text-indent: -1.4em; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.game .tv-got .tv-code .ln { padding-left: 0; text-indent: 0; color: #9a9484; }
+.game .tv-code.numbered .ln { position: relative; padding-left: 3.6em; text-indent: 0; }
+.game .tv-code .n { position: absolute; left: 0; width: 2.8em; text-align: right; font-style: normal; color: #575249; user-select: none; }
+.game .tv-code .ln.in { background: rgba(108,198,206,.09); box-shadow: inset 2px 0 #6cc6ce; }
+.game .tv-code .ln.gone { background: rgba(190,60,28,.12); box-shadow: inset 2px 0 #be3c1c; }
+.game .tv-code.marked .ln { padding-left: 8px; text-indent: 0; }
+.game .tv-code.bad, .game .tv-got .tv-code.bad .ln { color: #d8733c; }
+.game .tv .t-cmd { color: #f1ead8; }
+.game .tv .t-flag { color: #a493dd; }
+.game .tv .t-str { color: #d3b25c; }
+.game .tv .t-op { color: #d8733c; }
+.game .tv .t-var, .game .tv .t-key { color: #6cc6ce; }
+.game .tv .t-num { color: #d98ba0; }
+.game .tv .t-kw { color: #a493dd; }
+.game .tv .t-path { color: #c9c2b2; }
+.game .tv .t-dim { color: #6d685d; }
+.game .tv-rows { overflow-x: auto; scrollbar-width: thin; scrollbar-color: #575249 transparent; }
+.game .tv-rows table { width: 100%; border-collapse: collapse; }
+.game .tv-rows td { min-width: 2em; max-width: 22em; padding: 3px 12px 3px 0; border-bottom: 1px solid #1f1c19; vertical-align: top; overflow-wrap: break-word; font: 400 8.75pt/1.45 var(--geologica); color: #9a9484; }
+.game .tv-rows td:first-child { color: #c9c2b2; }
+.game .tv-rows td.short { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.game .tv-rows tr:last-child td { border-bottom: 0; }
+.game details.ptree ul.tv-list { padding: 0; }
+.game details.ptree ul.tv-list li { display: flex; gap: 9px; padding: 2px 0; animation: none; }
+.game details.ptree ul.tv-list li::before { content: '·'; position: static; flex: none; width: auto; height: auto; border: 0; color: #b08a55; }
+.game details.ptree ul.tv-list li:has(> .id)::before { display: none; }
+.game details.ptree ul.tv-list li::after { display: none; }
+.game .tv-list .id { flex: none; min-width: 3.9em; font: 400 8.5pt/1.6 var(--mono); color: #6cc6ce; }
+.game .tv-list span { min-width: 0; overflow-wrap: anywhere; }
+.game .tv-list b { margin-right: 8px; font: 400 8.75pt var(--mono); color: #c9c2b2; }
+.game .tv-text p { min-height: 1.5em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.game .tv-head { display: flex; align-items: center; gap: 9px; margin: 8px 0 4px !important; font: 500 7.5pt var(--geologica); letter-spacing: 1.2px; text-transform: uppercase; color: #8b8576; }
+.game .tv-head::after { content: ''; flex: 1; border-top: 1px solid #2b2722; }
+.game .tv-head:first-child { margin-top: 0 !important; }
+.game .tv-cut { margin-top: 8px !important; font-style: italic; color: #7e796a; }
+.game .tv-medias { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 10px 10px; border-top: 1px solid #2b2722; }
+.game .tv-media { display: block; width: 132px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.game .tv-media.sound { width: 200px; }
+.game .tv-media .pic { position: relative; display: block; height: 82px; overflow: hidden; background: #14110f; box-shadow: 0 0 0 1px #2b2722; isolation: isolate; transition: box-shadow .2s; }
+.game .tv-media .pic img, .game .tv-media .pic video { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(1.25) contrast(1.1); animation: tvSwell 9s ease-in-out infinite alternate; }
+.game .tv-media.sound .pic img { object-fit: fill; }
+/* The painting's oil on water, over the small one too. */
+.game .tv-media .pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, #d8431c, #d3b25c 28%, #6cc6ce 52%, #a493dd 74%, #d8733c); background-size: 240% 240%; mix-blend-mode: color-burn; opacity: .42; animation: tvOil 11s ease-in-out infinite alternate; pointer-events: none; }
+.game .tv-media.sound .pic::after { mix-blend-mode: multiply; opacity: 1; }
+.game .tv-media:hover .pic, .game .tv-media:focus-visible .pic { box-shadow: 0 0 0 1px #d8733c, 0 0 18px #d8431c55; }
+.game .tv .tv-media .name { text-transform: none; letter-spacing: 0; display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 8pt var(--mono); color: #8b8576; }
+.game .tv-media:hover .name { color: #f1ead8; }
+@keyframes tvSwell { to { transform: scale(1.08); } }
+@keyframes tvOil { to { background-position: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .game .tv-media .pic img, .game .tv-media .pic video, .game .tv-media .pic::after { animation: none; } }
+.game .tv-more { display: block; width: 100%; padding: 4px 10px 5px; border: 0; border-top: 1px solid #2b2722; background: none; text-align: left; cursor: pointer; font: 400 8.25pt var(--geologica); letter-spacing: .4px; color: #8b8576; transition: color .2s, background .2s; }
+.game .tv-more:hover, .game .tv-more:focus-visible { color: #f1ead8; background: rgba(190,60,28,.18); }
 @media (prefers-reduced-motion: reduce) { .game details.steps:not(.line) li { animation: none; } }
 .game .line.work .head b { font: inherit; font-weight: 600; letter-spacing: inherit; }
 
@@ -675,11 +736,16 @@
   .game .odds::after { content: 'Tap it again to try'; display: block; padding: 6px 0 4px; font: italic 11pt var(--spectral); color: #c5c9b5; text-align: center; }
 }
 
-/* A phone: the text takes the screen, and what you tap is big enough to tap. */
+/* A phone: the text takes the screen, and what you tap is big enough to tap. The painting moves
+   behind its paper, which is see-through, film strip and all; --paper: how dark the middle is. */
+@property --paper { syntax: '<number>'; inherits: true; initial-value: .42; }
 @media (max-width: 699px) {
   .game { --hud: 54px; --foot: env(safe-area-inset-bottom, 0px); }
   .game .prism, .game .checkfx { height: 100dvh; }
-  .game .column { width: 100%; height: 100dvh; margin: 0; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 3em) 24px calc(var(--hud) + var(--foot) + 28px) 40px; background: #0e0c0b; overscroll-behavior: contain; }
+  .game .column { width: 100%; height: 100dvh; margin: 0; box-sizing: border-box; padding: calc(env(safe-area-inset-top) + 3em) 24px calc(var(--hud) + var(--foot) + 28px) 40px; background: linear-gradient(to right, transparent 4%, rgba(14,12,11,var(--paper)) 8%, rgba(14,12,11,var(--paper)) 92%, transparent 96%), url("/_next/image?url=%2Fassets%2Fimages%2Fbackgroundtrans.png&w=1920&q=75") repeat-y center top / 100% auto local; overscroll-behavior: contain; }
+  /* Something has turned up in the painting: the paper goes thin over it, for as long as it's up. */
+  .game > .column { transition: opacity .45s ease, filter .45s ease, transform .45s cubic-bezier(.2,.8,.2,1), --paper 1.6s ease; }
+  .media-up .game .column { --paper: .12; }
   .game .column .header { padding: 2em 0; }
   .game .hud:not(.wide) .ctx { display: none; }
   .game .hud, .game .hud:not(.wide) { height: calc(var(--hud) + var(--foot)); padding-bottom: var(--foot); box-sizing: border-box; background: #14171b; }
@@ -736,7 +802,9 @@
   .game .think .stage { animation: weighIn .3s ease both; }
   .game .think .row { min-height: 2.6em; line-height: 1.3; align-items: flex-start; }
   .game .think .spin { margin-top: .25em; }
-  .game details.steps .leaf.call > details > summary, .game details.steps .voice-branch > details > summary { padding: 3px 0; } /* a finger's */
+  .game details.steps .leaf.call > .head, .game details.steps .voice-branch > details > summary { padding: 3px 0; } /* a finger's */
+  .game .tv-more { padding: 9px 10px; }
+  .game .tv-ask, .game .tv-got { padding-left: 8px; padding-right: 8px; }
   /* Waiting: a light goes across it, so it's plainly at work. */
   .game .options.continue.waiting p.choice a::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(243,236,228,.09) 50%, transparent 65%); animation: contSheen 1.7s linear infinite; pointer-events: none; }
 }

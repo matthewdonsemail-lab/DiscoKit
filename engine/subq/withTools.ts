@@ -3,6 +3,7 @@
 // it answers. Usage adds up across the rounds.
 import { PLAYER } from '../config/player.ts';
 import { TOOLS, describeCall, onlyReads } from '../tools/index.ts';
+import { SHOWN } from '../tools/constants.ts';
 import { HEARD, KEEP_TELLING, QUIET, SAY_FIRST, TELL, tellTool } from '../tools/tell.ts';
 import { savant } from './savant.ts';
 import type { CallTool, ChatMessage, Emit, SavantResult, TimingStep, Usage } from '../types/index.ts';
@@ -142,7 +143,7 @@ export async function savantWithTools(
       const running = call(name ?? '', args).then((result): ChatMessage => {
         timing.push({ label: `Lookup: ${said.doing}`, ms: Date.now() - calledAt, detail: `${name}, ${result.length.toLocaleString()} characters back` });
         console.log(`[life] tool ${name}: ${said.doing} | ${said.what.slice(0, 100)} -> ${result.length} chars${/^Not allowed|^Failed|^Could not/.test(result) ? ` (${result.slice(0, 80)})` : ''}`);
-        emit({ type: 'tool', stage: 'result', id: c.id, name, result: result.slice(0, 1500), size: result.length });
+        emit({ type: 'tool', stage: 'result', id: c.id, name, result: result.slice(0, SHOWN), size: result.length });
         return { role: 'tool', tool_call_id: c.id, content: result };
       });
       answers.push(running);

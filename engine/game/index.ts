@@ -33,6 +33,7 @@ import { LOG_DB } from '../constants/owner.ts';
 import { REPO_FILES } from '../constants/files.ts';
 import { heardSteps } from './turn/clock.ts';
 import type { Steering } from './turn/steering.ts';
+import type { TaskState } from '../tasks/state.ts';
 import type { Emit, Thread, TimingStep, TurnRequest } from '../types/index.ts';
 
 export type { GameOptions } from './context.ts';
@@ -141,7 +142,7 @@ export function createLifeGame(opts: GameOptions) {
         if (body?.opening) {
           const thread = current();
           if (thread.turns.length) return emit({ type: 'opened' }); // opened already
-          await openOnce(thread.id, () => turn(body, emit), () => emit({ type: 'error', error: 'This thread is already opening' }));
+          await openOnce(thread.id, () => turn(body, emit, steering), () => emit({ type: 'error', error: 'This thread is already opening' }));
           return;
         }
         await turn(body, emit, steering);
@@ -185,8 +186,8 @@ export function createLifeGame(opts: GameOptions) {
     },
     // The journal: tasks, white checks and what's established; and marking a task done.
     journal: () => readJournal(ctx.init().db, current().id, ctx.file('data')),
-    markTask(key: string, done: boolean) {
-      markTask(ctx.init().db, key, done);
+    markTask(key: string, to: TaskState | boolean) {
+      markTask(ctx.init().db, key, to);
       return readJournal(ctx.init().db, current().id, ctx.file('data'));
     },
     // The Thought Cabinet screen, and researching and forgetting thoughts.

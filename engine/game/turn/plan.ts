@@ -14,6 +14,7 @@ import { sectionOf, withSection } from '../../prompt/cast.ts';
 import { latest } from '../../life/index.ts';
 import { threadMessages } from '../history.ts';
 import { storySoFar } from '../../prompt/compact.ts';
+import { taskContext } from '../../tasks/whole.ts';
 import type { GameContext } from '../context.ts';
 import type { ChatMessage, Emit, Thread, TimingStep } from '../../types/index.ts';
 
@@ -48,7 +49,7 @@ export interface PlanInput {
   words: () => string; // everything he has said this turn, up to now
 }
 
-function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, shapes, ledger, runs, now, situations, callback, choices, settled, lost, circling, asked }: PlanInput): ChatMessage[] {
+function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow, cast, shapes, ledger, runs, now, situations, callback, choices, settled, lost, circling, asked, live }: PlanInput): ChatMessage[] {
   const notes = (() => { try { return readFileSync(ctx.file(REPO_FILES.notes), 'utf8').slice(-12000); } catch { return ''; } })();
   return [
     { role: 'system', content: planSystem(TOOLS_TEXT) },
@@ -61,6 +62,7 @@ function planMessages(ctx: GameContext, { thread, message, memories, cabinetNow,
       `His latest messages anywhere, newest first:\n${latest(15).join('\n')}`,
       memories.length ? `From his messages, about what he just said:\n${memories.join('\n')}` : '',
       cabinetNow.length ? `His Thought Cabinet:\n${cabinetNow.map((x) => `- ${x}`).join('\n')}` : '',
+      live ? taskContext(ctx.init().db) : '',
       cast,
       ledger,
       runs,

@@ -2,13 +2,15 @@
 
 // What's being done, as it's done: the thinking tree (Lines.tsx, PlanTree) while it's still
 // growing. Each step drops in under the last the moment it starts, turning until its answer is
-// back, then ticked with how long it took; open one for what it ran and found. The thinking
+// back, then ticked with how long it took. What it ran and what came back are laid out under it
+// (ToolView.tsx), a few lines of each until it's opened. The thinking
 // before a turn is one branch; every voice that goes off to do something has a branch of its own,
 // which folds up once it's back. They're never held behind CONTINUE.
 import { useEffect, useState } from 'react';
 import type { PlanWho, ToolCall } from '~/store/gameSlice';
 import { portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
+import ToolView from './ToolView';
 
 const KEEP = 5; // steps shown of a branch still going: the newest ones
 
@@ -41,18 +43,16 @@ function Told({ call }: { call: ToolCall }) {
 const doneIn = (calls: ToolCall[]) => calls.filter((c) => !c.said).length;
 
 export function Step({ call, live = false }: { call: ToolCall; live?: boolean }) {
+  const [open, setOpen] = useState(false);
   if (call.said) return <Told call={call} />;
   const going = live && call.result == null;
   return (
     <li className={`leaf call${going ? ' going' : ''}${missed(call) ? ' missed' : ''}`}>
-      <details>
-        <summary>
-          <span className='did'>{upper(call.doing || call.what)}{going && '…'}</span>
-          {going && call.at ? <Since from={call.at} /> : (call.ms ?? 0) >= 1000 && <span className='took'>{time(call.ms!)}</span>}
-        </summary>
-        <p className='cmd'>{call.what}</p>
-        {call.result && <p className='out'>{call.result}{(call.size ?? 0) > call.result.length ? '\n…' : ''}</p>}
-      </details>
+      <button type='button' className='head' aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className='did'>{upper(call.doing || call.what)}{going && '…'}</span>
+        {going && call.at ? <Since from={call.at} /> : (call.ms ?? 0) >= 1000 && <span className='took'>{time(call.ms!)}</span>}
+      </button>
+      <ToolView call={call} open={open} onOpen={() => setOpen(!open)} />
     </li>
   );
 }

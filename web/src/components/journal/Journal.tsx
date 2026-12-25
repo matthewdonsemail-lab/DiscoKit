@@ -53,10 +53,20 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
   const again = (c: JournalCheck) => c.state === 'locked' && levelOf(c) > (c.beat ?? 99);
   const status = (c: JournalCheck) => (again(c) ? 'Open again' : { open: 'Open now', locked: 'Locked', passed: 'Passed', lost: 'Failed for good' }[c.state]);
 
+  // Every entry has a state: open or started is still in play; done, failed, expired and
+  // dropped are closed but kept. The tab is the same split it always was, only closed is wider.
+  const STATE: Record<string, string> = { open: 'Open', claimed: 'Started', done: 'Done', failed: "Didn't work out", expired: 'Expired', dropped: 'Dropped' };
+  const stateName = (t: { status?: string; doneAt?: string | null }) => t.status ?? (t.doneAt ? 'done' : 'open');
+  const isClosedNow = (t: { status?: string; doneAt?: string | null }) => ['done', 'failed', 'expired', 'dropped'].includes(stateName(t));
+
   // The tab's rows, under the day each came: what's still open, or what's behind you.
   type Row = { key: string; label: string; at?: string; tag?: string };
   const rows: Row[] =
-    tab === 'tasks' ? (view?.tasks ?? []).filter((t) => !!t.doneAt === done).map((t) => ({ key: t.key, label: t.title, at: t.at, tag: t.dueAt ? `Due ${when(t.dueAt)}${t.voice ? ` – ${t.voice}` : ''}` : t.voice ?? undefined }))
+    tab === 'tasks' ? (view?.tasks ?? []).filter((t) => isClosedNow(t) === done).map((t) => {
+      const st = stateName(t);
+      const tag = st !== 'open' ? `${STATE[st] ?? st}${t.doneAt ? ` – ${when(t.doneAt)}` : ''}` : t.dueAt ? `Due ${when(t.dueAt)}${t.voice ? ` – ${t.voice}` : ''}` : t.voice ?? undefined;
+      return { key: t.key, label: t.title, at: t.at, tag };
+    })
     : tab === 'checks' ? (view?.checks ?? []).filter((c) => (c.state === 'passed' || c.state === 'lost') === done).map((c) => ({ key: c.key, label: c.text, at: c.at, tag: `${c.skill} – ${status(c)}` }))
     : (view?.notes ?? []).map((n) => ({ key: n.key, label: n.text, at: n.at }));
   const days: [string, Row[]][] = [];
@@ -92,15 +102,15 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
     setScrolled(null);
     setPicked(null);
   };
-  const mark = async (key: string, is: boolean) => {
-    const r = await fetch('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, done: is }) }).catch(() => null);
+  const mark = async (key: string, state: string) => {
+    const r = await fetch('/api/journal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, state }) }).catch(() => null);
     if (!r?.ok) return void play('passiveFail');
-    play(is ? 'taskDone' : 'pointDown');
+    play(state === 'done' ? 'taskDone' : 'pointDown');
     setView(await r.json());
   };
   const p = stats?.progress;
   const title = task?.title ?? check?.text ?? (note && 'Case note');
-  const stamp = task ? (task.doneAt ? `Done – ${when(task.doneAt)}` : task.dueAt ? `Due – ${when(task.dueAt)}` : `Filled – ${when(task.at)}`) : check ? `${check.red ? 'Red' : 'White'} check – ${check.difficulty} ${check.target}` : note?.at ? `Settled – ${when(note.at)}` : '';
+  const stamp = task ? (task.doneAt ? `${STATE[stateName(task)] ?? 'Done'} – ${when(task.doneAt)}` : task.dueAt ? `Due – ${when(task.dueAt)}` : `Filled – ${when(task.at)}`) : check ? `${check.red ? 'Red' : 'White'} check – ${check.difficulty} ${check.target}` : note?.at ? `Settled – ${when(note.at)}` : '';
 
   return (
     <div className={`panel-screen journal${leaving ? ' leaving' : ''}`} style={{ '--brush': `url(${brush.src})` } as React.CSSProperties}>
@@ -168,10 +178,16 @@ export default function Journal({ onClose, leaving = false }: { onClose: () => v
                 <p><RichText text={task?.text ?? note?.text ?? (check ? about(check) : '')} /></p>
                 {task?.said && <p className='said'>You had said: <RichText text={task.said} /></p>}
                 {task?.voice && <p className='said'>For: <RichText text={task.voice} /></p>}
-                {task?.status && task.status !== 'open' && <p className='said'>On the list: <RichText text={task.status} /></p>}
+                {task?.status && task.status !== 'open' && <p className='said'>On the list: <RichText text={STATE[task.status] ?? task.status} /></p>}
                 {task?.result && <p className='said'>What came of it: <RichText text={task.result} /></p>}
               </div>
-              {task && <button className='act' onClick={() => mark(task.key, !task.doneAt)}>{task.doneAt ? 'Not done after all' : 'Mark as done'}</button>}
+              {task && (isClosedNow(task)
+                ? <button className='act' onClick={() => mark(task.key, 'open')}>Put it back</button>
+                : <>
+                    <button className='act' onClick={() => mark(task.key, 'done')}>Mark as done</button>
+                    <button className='act' onClick={() => mark(task.key, 'failed')}>Didn&apos;t work out</button>
+                    <button className='act' onClick={() => mark(task.key, 'dropped')}>Drop it</button>
+                  </>)}
               {check?.state === 'locked' && <button className='act' onClick={() => { dispatch(game.focusSkill(check.id)); dispatch(game.openPanel('character')); }}>Open {check.skill}</button>}
             </article>
           )}

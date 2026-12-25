@@ -36,7 +36,7 @@ export type LifeGame = {
   progress(): unknown;
   heard(steps: unknown): void;
   journal(): unknown;
-  markTask(key: string, done: boolean): unknown;
+  markTask(key: string, state: string | boolean): unknown;
   cabinetView(): unknown;
   forgetThought(id: string): unknown;
   researchThought(id: string): unknown;

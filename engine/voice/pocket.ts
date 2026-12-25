@@ -15,7 +15,7 @@ import { createSerialQueue } from './queue.ts';
 import type { LineTimes, VoiceLog, VoicePaths, VoiceRef } from './types.ts';
 
 export type Pocket = {
-  speak(skill: string, text: string, refs: VoiceRef[], thought?: boolean, started?: (url: string) => void): Promise<string>;
+  speak(skill: string, text: string, refs: VoiceRef[], thought?: boolean, started?: (url: string) => void, wanted?: () => boolean): Promise<string>;
   timesOf(url: string): LineTimes | null;
 };
 
@@ -25,7 +25,7 @@ export function createPocket(paths: VoicePaths, server: ModelServer, clone: Pock
   const inOrder = createSerialQueue();
   const times = new Map<string, LineTimes>(); // url -> how long it waited, was spoken, was converted (ms)
 
-  async function speak(skill: string, text: string, refs: VoiceRef[], thought = false, started?: (url: string) => void): Promise<string> {
+  async function speak(skill: string, text: string, refs: VoiceRef[], thought = false, started?: (url: string) => void, wanted: () => boolean = () => true): Promise<string> {
     const asked = Date.now();
     const said = text.replace(/\[[^\]]*\]/g, ' ').replace(/\*/g, '').replace(/\s+/g, ' ').trim(); // directions aren't read out
     const cloned = await clone.clonedVoice(skill, refs).catch((e: unknown) => (log(`pocket: ${skill}: ${messageOf(e)}`), null));
@@ -38,6 +38,7 @@ export function createPocket(paths: VoicePaths, server: ModelServer, clone: Pock
     if (cloned) form.set('voice_wav', new Blob([readFileSync(cloned)]), 'voice.safetensors');
     else form.set('voice_url', voice);
     return inOrder(async () => {
+      if (!wanted()) throw new Error('not said after all'); // he cut in while it waited its turn
       const turnCame = Date.now();
       await server.up(); // asleep or still loading: timed on its own
       const began = Date.now();

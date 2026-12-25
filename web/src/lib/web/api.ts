@@ -209,11 +209,12 @@ async function answer(route: string, method: string, body: string | null, f: typ
   if (route === '/api/session') { const th = current(); return json({ id: th.id, startedAt: th.startedAt, turns: th.turns, options: th.options, cabinet: await cabinetList(f), summary: null, summaryUpTo: -1 }); }
   if (route === '/api/turn') return method === 'POST' ? turnStream(parsed, f) : json(null);
   if (route === '/api/journal') {
-    const done = load<Record<string, string>>(K.tasks, {});
-    const { key, done: is } = (method === 'POST' ? parsed : {}) as { key?: string; done?: boolean };
+    const done = load<Record<string, string | { doneAt: string; status: string }>>(K.tasks, {});
+    const { key, state, done: is } = (method === 'POST' ? parsed : {}) as { key?: string; state?: string; done?: boolean };
     if (key) {
-      if (is) done[key] = now();
-      else delete done[key];
+      const to = typeof state === 'string' ? state : is ? 'done' : 'open';
+      if (to === 'open') delete done[key];
+      else done[key] = { doneAt: now(), status: to };
       save(K.tasks, done);
     }
     const t = threads();

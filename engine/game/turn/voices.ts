@@ -36,9 +36,13 @@ export interface Speaker {
   // He said something himself while they were at it: a line of the thread, like theirs.
   heard: (text: string) => void;
   say: (line: ReplyLine) => void;
+  // He heard only the first so many: the rest were never said. Off the thread, and no longer
+  // being made into sound, so what's said to him next doesn't wait behind them.
+  unsay: (heard: number) => void;
+  unsaid: Set<number>; // which of the voices
   voices: VoiceLine[];
   spoken: Promise<void>[];
-  seq: () => number;
+  seq: (from?: number) => number; // from: go on from there, if that's further
 }
 
 // A skill's closest original lines, whose clips a new line of its own is spoken with.
@@ -57,6 +61,8 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
   const { voice } = ctx;
   const voices: VoiceLine[] = [];
   const spoken: Promise<void>[] = [];
+  const rows: number[] = []; // each line's, in the thread
+  const unsaid = new Set<number>();
   // Each voice: when it was ready, counted from when the first line was written.
   let wroteAt = 0;
   let voiceNo = 0;
@@ -73,8 +79,9 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
     const send = (url: string) => { if (!sent) emit({ type: 'audio', index, url }); sent = true; };
     spoken.push(
       voice
-        .speak(who, tagged, refs, how, send)
+        .speak(who, tagged, refs, how, send, () => !unsaid.has(index))
         .then((url) => {
+          if (unsaid.has(index)) return; // its place in the thread may be another line's by now
           voiced(name, url, id, cls);
           send(url);
           try {
@@ -84,6 +91,7 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
           }
         })
         .catch((e: unknown) => {
+          if (unsaid.has(index)) return;
           voice.log(`${name}: ${message(e)}`);
           if (!sent) emit({ type: 'audio', index, url: null, error: message(e) });
         }),
@@ -93,7 +101,8 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
   // Every line goes into the dialogue's transcript as it's made (transcript.ts), with what it
   // said again from the lines before it -- the repeat check, kept rather than the line dropped.
   const record = (v: VoiceLine, row: number): void => {
-    const again = repeats(v.text, voices.filter((o) => o !== v).map((o) => o.text));
+    rows.push(row);
+    const again = repeats(v.text, voices.filter((o, i) => o !== v && !unsaid.has(i)).map((o) => o.text));
     if (again.length) voice.log(`${v.skill} says again "${again[0].phrase}" -- before: ${again[0].said.slice(0, 70)}`);
     if (!appendTranscript(ctx.repo, { at: new Date().toISOString(), thread: threadId, turn, seq: row, who: v.skill, id: v.id, check: v.check, text: v.text, ...(again.length ? { repeats: again.map((r) => r.phrase) } : {}) })) {
       voice.log(`transcript: could not write ${v.skill}'s line`);
@@ -136,5 +145,14 @@ export function createSpeaker({ ctx, me }: TurnDeps, { threadId, turn, thinking,
     speak(skill.name, skill.name, tagged, clipsFor(cast.get(skill.id)!, v.text), null, row, skill.id, cls);
   };
   const heard = (text: string) => void addTurn(db, threadId, seq++, { who: 'You', text });
-  return { say, heard, voices, spoken, seq: () => seq };
+  const unsay = (n: number): void => {
+    const now = rows.flatMap((row, i) => (i >= n && !unsaid.has(i) ? [{ row, i }] : []));
+    if (!now.length) return;
+    for (const { row, i } of now) {
+      unsaid.add(i);
+      db.prepare('delete from turns where id = ? and threadId = ?').run(row, threadId);
+    }
+    appendTranscript(ctx.repo, { at: new Date().toISOString(), thread: threadId, turn, seq, who: '', id: null, check: null, text: '', unsaid: now.map((r) => r.row) });
+  };
+  return { say, heard, unsay, unsaid, voices, spoken, seq: (from = 0) => (seq = Math.max(seq, from)) };
 }

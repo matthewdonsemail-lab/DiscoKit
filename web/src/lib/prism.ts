@@ -13,6 +13,8 @@ import { drawWhileSeen } from './drawLoop';
 import { createPictures } from './pictures';
 import { createPasses } from './prismPasses';
 import { optimized } from './img';
+import { loadLikeness, type Likeness } from './prismMedia';
+import type { Media } from './mediaPaths';
 
 export type Mood = 'idle' | 'thinking' | 'writing' | 'speaking' | 'check';
 const MOODS: Record<Mood, number> = { idle: 0, thinking: 0.35, writing: 0.6, speaking: 0.45, check: 1 };
@@ -27,7 +29,7 @@ const portraitOf = (id: string) => optimized(id.startsWith('thought:') ? `/asset
 let moodEnergy = 0;
 let pending: { portrait: string; cls: string } | null = null; // a speaker named before mounting
 // Every mounted painting (the game's, and the Thought Cabinet's when it's open) answers the same calls.
-type Api = { place: (p: string, cls: string, focus: boolean) => void; pulse: (s: number, c?: string) => void; wake: () => void };
+type Api = { media: (m: Media) => void; place: (p: string, cls: string, focus: boolean) => void; pulse: (s: number, c?: string) => void; wake: () => void };
 const apis = new Set<Api>();
 let quietUntil = 0;
 
@@ -36,6 +38,26 @@ let quietUntil = 0;
 let covered = false;
 export function setGameCovered(on: boolean) {
   covered = on;
+  apis.forEach((a) => a.wake());
+}
+
+// A picture, video or sound a tool came across: into the painting it goes, as one of its layers,
+// burnt and swelling with the rest. Never the thing itself, only its likeness (server/media.ts).
+// It has its layer to itself for a while, and then the portraits take it back.
+const STAYS = 45_000;
+let mediaUntil = 0;
+let mediaOff: ReturnType<typeof setTimeout> | undefined;
+export const mediaUp = () => performance.now() < mediaUntil;
+export function showMedia(m: Media) {
+  apis.forEach((a) => a.media(m));
+}
+// It's up: a phone's paper goes thinner for it (game.css, .media-up).
+function surfaced() {
+  mediaUntil = performance.now() + STAYS;
+  quietUntil = Math.max(quietUntil, performance.now() + 20_000);
+  document.documentElement.classList.add('media-up');
+  clearTimeout(mediaOff);
+  mediaOff = setTimeout(() => document.documentElement.classList.remove('media-up'), STAYS);
   apis.forEach((a) => a.wake());
 }
 
@@ -109,6 +131,8 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     uAspect: { value: [1, 1, 1] },
     uBorn: { value: [-99, -99, -99] },
     uFocus: { value: [0, 0, 0] },
+    uMedia: { value: [0, 0, 0] },
+    uClear: { value: 0 },
     uLeave: { value: [-1, -1, -1] }, // when a slot's picture began fading out (-1: it isn't)
     uTime: { value: 0 },
     uRes: { value: new THREE.Vector2(1, 1) },
@@ -128,24 +152,32 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     if (res.x === w && res.y === h) return;
     renderer.setSize(w, h, false);
     res.set(w, h);
+    // The text's column is on the right (game.css, .column); on a narrow window it's all there is.
+    uniforms.uClear.value = w > 1000 ? -(620 + 0.04 * w) / 2 / h : 0;
   };
 
   const loader = new THREE.TextureLoader();
   // A layer: the picture asked into it, and, once it has loaded, that picture waiting its turn.
-  type Next = { tex: THREE.Texture; cls: string; focus: boolean };
+  type Next = { tex: THREE.Texture; cls: string; focus: boolean; media?: boolean };
+  const likenesses = new Map<string, Likeness>(); // what turned up, by its place on the server
+  const kinds = new Map<string, Media['kind']>();
   const slots: (string | null)[] = [null, null, null];
   const nexts: (Next | null)[] = [null, null, null];
   const onScreen: (string | null)[] = [null, null, null];
   let oldest = 0;
+  let mediaSlot = -1; // the layer something that turned up has, and keeps while it's up
   const pictures = createPictures<THREE.Texture>({
     max: PORTRAITS,
-    load: (src) => new Promise((ok) => loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))),
-    free: (t) => t.dispose(),
+    load: (src) => kinds.has(src) ? loadLikeness(src, kinds.get(src)!).then((l) => { if (l) likenesses.set(src, l); return l?.tex ?? null; }) : new Promise((ok) => loader.load(src, (t) => { t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))),
+    free: (t) => {
+      for (const [src, l] of likenesses) if (l.tex === t) { l.stop(); likenesses.delete(src); }
+      t.dispose();
+    },
     inUse: (src) => slots.includes(src) || onScreen.includes(src),
   });
   // The waiting picture takes its layer.
   const show = (i: number) => {
-    const { tex, cls, focus } = nexts[i]!;
+    const { tex, cls, focus, media } = nexts[i]!;
     nexts[i] = null;
     onScreen[i] = slots[i];
     uniforms.uLeave.value[i] = -1;
@@ -154,11 +186,17 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     uniforms.uAspect.value[i] = img.width / img.height;
     (uniforms.uColor.value[i] as THREE.Color).set(COLORS[cls] ?? '#d8d0c0');
     uniforms.uBorn.value[i] = uniforms.uTime.value;
-    if (focus) uniforms.uFocus.value[i] = 1;
+    uniforms.uMedia.value[i] = media ? 1 : 0;
+    if (media) {
+      mediaSlot = i;
+      surfaced();
+      api.pulse(0.9, '#d8733c');
+    } else if (mediaSlot === i) mediaSlot = -1;
+    uniforms.uFocus.value[i] = focus ? 1 : uniforms.uFocus.value[i];
     pictures.pump(); // the one it replaced can go
   };
   // Put a skill into a layer: the oldest one sinks out and this one rises in its place.
-  const place = (portrait: string, cls: string, focus: boolean) => new Promise<void>((done) => {
+  const place = (portrait: string, cls: string, focus: boolean, media = false) => new Promise<void>((done) => {
     const already = () => {
       const i = slots.indexOf(portrait);
       if (i < 0) return false;
@@ -172,10 +210,12 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     pictures.want(portrait, (tex) => {
       done();
       if (!tex || already()) return;
-      const i = oldest;
-      oldest = (oldest + 1) % LAYERS;
+      // What turned up takes over from the last that did; a portrait never takes its layer meanwhile.
+      if (oldest === mediaSlot && mediaUp()) oldest = (oldest + 1) % LAYERS;
+      const i = media && mediaSlot >= 0 ? mediaSlot : oldest;
+      if (i === oldest) oldest = (oldest + 1) % LAYERS;
       slots[i] = portrait;
-      nexts[i] = { tex, cls, focus };
+      nexts[i] = { tex, cls, focus, media };
       // The picture already in this slot fades out first (2 s, drawn by the loop), then the new one fades in.
       if (!onScreen[i]) show(i);
       else if (uniforms.uLeave.value[i] < 0) uniforms.uLeave.value[i] = uniforms.uTime.value;
@@ -183,6 +223,18 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
   });
   const api: Api = {
     place: (p, cls, focus) => void place(p, cls, focus),
+    media: (m) => {
+      const src = `/api/media/${m.id}`;
+      const up = slots.indexOf(src);
+      if (up >= 0 && up === mediaSlot) { // it's there already: it swells again
+        uniforms.uBorn.value[up] = uniforms.uTime.value - 2.2;
+        uniforms.uFocus.value[up] = 1;
+        api.pulse(0.9, '#d8733c');
+        return surfaced();
+      }
+      kinds.set(src, m.kind);
+      void place(src, 'thought', true, true);
+    },
     wake: () => loop.wake(),
     pulse: (strength, color) => {
       uniforms.uPulse.value = Math.min(1, Math.max(uniforms.uPulse.value, strength));
@@ -247,6 +299,7 @@ export function mountPrism(canvas: HTMLCanvasElement, onReady: () => void, opts:
     for (let i = 0; i < LAYERS; i++) uniforms.uFocus.value[i] = Math.max(0, uniforms.uFocus.value[i] - dt * 0.05);
     for (let i = 0; i < LAYERS; i++) if (nexts[i] && uniforms.uTime.value >= uniforms.uLeave.value[i] + 2) show(i);
     resize();
+    for (const [src, l] of likenesses) if (onScreen.includes(src)) l.draw();
     if (graded) {
       shownHue.lerp(hue, Math.min(1, dt * 2.2));
       // In the game, into the thermogram quickly when voices start, and out slowly after.

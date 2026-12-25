@@ -4,8 +4,9 @@
 // the ones that are due are handed to the voices as jobs to go and do.
 import type { DatabaseSync } from 'node:sqlite';
 import { row, rows } from '../utils/sqlite.ts';
+import { asState, isClosed, move, outOfTime, stateLine, type TaskState } from './state.ts';
 
-export type TaskStatus = 'open' | 'claimed' | 'done' | 'failed';
+export type TaskStatus = TaskState;
 
 export interface Task {
   id: number;
@@ -59,9 +60,51 @@ export function claimTask(db: DatabaseSync, id: number, voice: string | null, at
   return info.changes ? getTask(db, id) : null;
 }
 
-export function finishTask(db: DatabaseSync, id: number, result: string, ok = true, at = now()): Task | null {
-  const info = db.prepare("update tasks set status = ?, doneAt = ?, result = ? where id = ?").run(ok ? 'done' : 'failed', at, result.slice(0, 4000), id);
+// One move of the state machine, or null when it doesn't allow it (a done one can only be
+// reopened, an open one can't be reopened again). A closed state stamps doneAt; going back
+// to open clears it, so a revived task is work again.
+export function transitionTask(db: DatabaseSync, id: number, to: TaskState, result?: string, at = now()): Task | null {
+  const t = getTask(db, id);
+  if (!t) return null;
+  const from = asState(t.status, t.doneAt);
+  const next = move(from, to);
+  if (!next) return null;
+  const closed = isClosed(next);
+  const info = db.prepare('update tasks set status = ?, doneAt = ?, claimedAt = ? , result = coalesce(?, result) where id = ?')
+    .run(next, closed ? (t.doneAt ?? at) : null, next === 'claimed' ? (t.claimedAt ?? at) : null, result === undefined ? null : result.slice(0, 4000), id);
   return info.changes ? getTask(db, id) : null;
+}
+
+export function finishTask(db: DatabaseSync, id: number, result: string, ok = true, at = now()): Task | null {
+  return transitionTask(db, id, ok ? 'done' : 'failed', result, at);
+}
+
+// The ones nobody got to in time: open or claimed, due time passed. Stamped expired once,
+// with a line saying so, so the count of open work is the truth and the entry keeps its why.
+export function expireOverdue(db: DatabaseSync, at = new Date()): number {
+  const stamp = at.toISOString();
+  let n = 0;
+  for (const t of listTasks(db, { status: 'all', limit: 500 })) {
+    if (!outOfTime(t, at)) continue;
+    if (transitionTask(db, t.id, 'expired', `Ran out of time (was due ${t.dueAt})`, stamp)) n++;
+  }
+  return n;
+}
+
+// Worked on but not finished (drafted, not sent): what came of it is kept and it stays open.
+// It stays claimed, so it isn't handed out again every turn from here.
+export function noteTask(db: DatabaseSync, id: number, result: string): void {
+  db.prepare('update tasks set result = ? where id = ?').run(result.slice(0, 4000), id);
+}
+
+// Whether what a voice brought back finished its task: it says so itself, on a line of its own
+// (jobText asks for it), which is taken out again. Without one, it isn't finished.
+export function outcomeOf(work: string): { finished: boolean; work: string } {
+  const line = /^[ \t\-*]*TASK (DONE|STILL OPEN)\b[*:. \t]*(.*)$/im.exec(work);
+  if (!line) return { finished: false, work };
+  const finished = line[1]!.toUpperCase() === 'DONE';
+  const left = finished ? '' : line[2]!.trim();
+  return { finished, work: [work.replace(line[0], '').trim(), left ? `- Still to do: ${left}` : ''].filter(Boolean).join('\n') };
 }
 
 // Back on the list, for a task taken but not finished: open again, nobody on it.
@@ -69,11 +112,12 @@ export function releaseTask(db: DatabaseSync, id: number): void {
   db.prepare("update tasks set status = 'open', claimedAt = null where id = ? and status = 'claimed'").run(id);
 }
 
-// One task as a line: what it is, when it's due, what came of it.
+// One task as a line: what it is, when it's due, what came of it and where it stands.
 export function taskLine(t: Task, today = new Date()): string {
   const due = t.dueAt ? ` (due ${when(t.dueAt, today)})` : '';
   const who = t.voice ? ` [${t.voice}]` : '';
-  const state = t.status === 'open' || t.status === 'claimed' ? '' : ` -- ${t.status}${t.result ? `: ${t.result.replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
+  const s = asState(t.status, t.doneAt);
+  const state = s === 'open' ? '' : ` -- ${stateLine(s, t.result)}`;
   return `#${t.id}${who}${due} ${t.title}${t.detail ? `: ${t.detail}` : ''}${state}`;
 }
 
@@ -95,5 +139,5 @@ export function dueTasks(db: DatabaseSync, names: string[], at = new Date()): Ma
 
 // The job as the voice reads it.
 export function jobText(t: Task, today = new Date()): string {
-  return `Task #${t.id} on your list${t.dueAt ? `, due ${when(t.dueAt, today)}` : ''}: ${t.title}${t.detail ? ` -- ${t.detail}` : ''}. He didn't ask for it just now, so say that first: with tell, that this is off his task list, what it is, and what you're about to do. Then do it with your tools, and say in one or two lines what you did.`;
+  return `Task #${t.id} on your list${t.dueAt ? `, due ${when(t.dueAt, today)}` : ''}: ${t.title}${t.detail ? ` -- ${t.detail}` : ''}. He didn't ask for it just now, so say that first: with tell, that this is off his task list, what it is, and what you're about to do. Then do it with your tools, and say in one or two lines what you did. "work" is about this task and nothing else. Its last line is "TASK DONE" only when all of it has really happened (a message is done when it's sent, not when it's drafted), otherwise "TASK STILL OPEN: <what's left>".`;
 }

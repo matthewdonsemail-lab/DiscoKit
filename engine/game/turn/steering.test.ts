@@ -7,7 +7,7 @@ import { guardSends } from './sends.ts';
 import { savantWithTools, type Live } from '../../subq/withTools.ts';
 import { createVoiceAgent } from '../../agents/voiceAgent.ts';
 import { createWorkshop } from '../../agents/workshop.ts';
-import { voiceAsk, type Bid } from '../../prompt/floor.ts';
+import { CUT_IN, voiceAsk, type Bid } from '../../prompt/floor.ts';
 import { KEEP_TELLING, SAY_FIRST } from '../../tools/tell.ts';
 import type { ChatMessage, SavantResult, ToolCall, ToolDefinition, Turn, TurnEvent } from '../../types/index.ts';
 
@@ -49,6 +49,20 @@ describe('steering', () => {
     s.open(null);
     assert.equal(s.say('late'), false);
     assert.deepEqual(got, ['not that file']);
+  });
+  it('takes back what he had not heard, and is over once he has gone on', () => {
+    const s = createSteering({ stays: true });
+    const back: number[] = [];
+    let ended = 0;
+    s.onUnsay((n) => void back.push(n));
+    s.onOver(() => { ended++; });
+    s.open((_t, n) => { if (n != null) s.unsay(n); return true; });
+    s.leave();
+    assert.equal(s.left, true);
+    assert.equal(s.say('wait', 2), true);
+    assert.deepEqual([s.left, s.over, back], [false, false, [2]]); // there's more to hear again
+    s.leave(3);
+    assert.deepEqual([s.over, ended, back, s.say('late')], [true, 1, [2, 3], false]);
   });
   it('reaches the thinking after the step it is on, before the next one', async () => {
     const m = model(says('', READ), says('PLAN'));
@@ -143,6 +157,23 @@ describe('the open floor, when he speaks', () => {
     let asked = 0;
     await openFloor({ names: ['Logic', 'Drama'], talk: () => [...talk], ask: async () => { asked++; talk.push({ who: 'Drama', text: 'Looking in the cupboard.', aside: true }); return null; }, say: () => {} });
     assert.equal(asked, 1);
+  });
+  it('one of them answers him even if they would all rather not', async () => {
+    const talk: Said[] = [{ who: 'Logic', text: 'It is the kettle.' }, { who: 'matt', text: 'hello?', him: true }];
+    const out = await openFloor({ names: ['Logic', 'Drama'], talk: () => [...talk], ask: async (who, _t, _o, must) => (must ? bid(3, `Here, says ${who}.`) : null), say: (who, text) => void talk.push({ who, text }) });
+    assert.deepEqual(out.lines.map((l) => l.who), ['Drama']);
+  });
+  it('stops where it is once he has gone on to something else', async () => {
+    let gone = false, moved = () => {};
+    const out = openFloor({ names: ['Logic', 'Drama'], talk: () => [{ who: 'Logic', text: 'It is the kettle.' }], onMove: (f) => (moved = f), over: () => gone, ask: () => new Promise(() => {}), say: () => {} });
+    gone = true;
+    moved();
+    assert.equal((await out).ended, 'he wants a word');
+  });
+  it('knows whose line he cut in on, and never repeats what he did not hear', () => {
+    const s = voiceAsk('Logic', [{ who: 'Drama', text: 'Sire!' }, { who: 'Logic', text: 'Kettle.', unsaid: true }, { who: 'matt', text: 'wait', him: true, over: 'Drama saying "Sire!"' }], false, 0, false);
+    assert.match(s, /matt, just now, to all of you, cutting in on Drama saying "Sire!": wait/);
+    assert.ok(!s.includes('Kettle.') && s.includes(CUT_IN));
   });
   it('winds up when he is waiting with something new', async () => {
     const talk: Said[] = [{ who: 'Logic', text: 'It is the kettle.' }];

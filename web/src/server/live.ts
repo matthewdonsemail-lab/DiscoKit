@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createSteering, type Steering } from '../../../engine/index.ts';
 import { game } from './game';
 import { tell } from './screens';
+import { mediaOf } from './media';
 
 type Live = { id: string; at: number; /* when it last did something */ body: unknown; from: number; events: unknown[]; listeners: Set<(e: unknown) => void>; done: boolean; steering?: Steering };
 
@@ -20,9 +21,23 @@ export const playing = () => !!g.liveTurn && !g.liveTurn.done && Date.now() - g.
 
 // Run a turn, sending each event to emit and keeping it for anyone who reattaches.
 export async function runLive(body: unknown, emit: (e: unknown) => void, id: string = randomUUID()) {
-  const live: Live = { id, at: Date.now(), body, from: 0, events: [], listeners: new Set([emit]), done: false, steering: createSteering() };
+  const live: Live = { id, at: Date.now(), body, from: 0, events: [], listeners: new Set([emit]), done: false, steering: createSteering({ stays: true }) };
   g.liveTurn = live; // taken at once, so a second one can't slip in while the thread is read
-  const say = (e: unknown) => {
+  const calls = new Map<string, { name: string; args: Record<string, unknown>; at: number }>();
+  // A picture, video or sound a tool came across goes with its answer, to be shown.
+  const withMedia = (e: unknown) => {
+    const t = e as { type?: string; stage?: string; id: string; name: string; args?: Record<string, unknown>; result?: string };
+    if (t?.type !== 'tool') return e;
+    if (t.stage === 'call') calls.set(t.id, { name: t.name, args: t.args ?? {}, at: Date.now() });
+    const c = t.stage === 'result' && calls.get(t.id);
+    if (!c) return e;
+    try {
+      const media = mediaOf(c.name, c.args, t.result ?? '', c.at);
+      return media.length ? { ...t, media } : e;
+    } catch { return e; }
+  };
+  const say = (raw: unknown) => {
+    const e = withMedia(raw);
     live.at = Date.now();
     live.events.push(e);
     for (const l of live.listeners) {
@@ -49,7 +64,22 @@ export async function runLive(body: unknown, emit: (e: unknown) => void, id: str
 
 // He says something while it's going, from any screen. true: whoever is working has it. false:
 // it's his next turn (engine/game/turn/steering.ts).
-export const steer = (text: string): boolean => !!g.liveTurn && !g.liveTurn.done && !!g.liveTurn.steering?.say(text);
+// heard: how many of its lines he'd heard, if he cut in on them talking.
+export const steer = (text: string, heard?: number): boolean => !!g.liveTurn && !g.liveTurn.done && !!g.liveTurn.steering?.say(text, heard);
+
+// The page has said the last line: the voices needn't stay for him any longer.
+export const allHeard = (id: string) => { if (g.liveTurn?.id === id) g.liveTurn.steering?.leave(); };
+
+// He's starting a turn. One he cut in on ends where he'd heard to, and one that's only staying
+// in case he cuts in lets him have the floor; either way the new one starts once it's put away.
+const AWAY = 60_000;
+export async function makeWay(cut?: { id: string; heard: number }): Promise<void> {
+  if (cut) [g.liveTurn, g.endedTurn].find((t) => t?.id === cut.id)?.steering?.leave(cut.heard);
+  const live = g.liveTurn;
+  if (live?.steering?.staying) live.steering.leave();
+  if (!live || live.done || !live.steering?.left) return;
+  for (const from = Date.now(); !live.done && Date.now() - from < AWAY;) await new Promise((ok) => setTimeout(ok, 100));
+}
 
 // The turn in progress, if any: what was asked and where its lines start in the thread.
 export const liveTurn = () => (g.liveTurn && !g.liveTurn.done ? { id: g.liveTurn.id, body: g.liveTurn.body, from: g.liveTurn.from } : null);
