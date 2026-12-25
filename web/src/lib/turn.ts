@@ -573,7 +573,7 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
     // hasn't got that far.
     if (ev.type === 'steered') {
       const up = () => {
-        dispatch(game.addLine({ line: { kind: 'you', text: ev.text, greyed: true } }));
+        dispatch(game.steered(ev.text));
         if (!cutAt) return;
         setMood('thinking');
         stage([{ text: 'They stop, and turn to you…' }]);
@@ -675,7 +675,10 @@ export async function runTurn(store: AppStore, body: { say?: string; option?: Op
       writtenAt[i] = performance.now();
       // What was looked up goes into the turn once, just before its first line.
       const looked = store.getState().game.think?.tools ?? [];
-      if (i === 0 && looked.length > shownCalls) dispatch(game.addLine({ line: { kind: 'context', calls: looked.slice(shownCalls).map((c) => ({ ...c })) } })); // only ones the plan's tree didn't show
+      if (i === 0 && looked.length > shownCalls) {
+        dispatch(game.addLine({ line: { kind: 'context', calls: looked.slice(shownCalls).map((c) => ({ ...c })) } })); // only ones the plan's tree didn't show
+        dispatch(game.thinkPlanned()); // in the thread now, so not in the live tree as well
+      }
       enqueue(async (step) => {
         keysOff();
         // Until its voice is ready the line waits, and the block says who's about to speak.

@@ -74,13 +74,14 @@ function Steps({ calls, live, now }: { calls: ToolCall[]; live: boolean; now?: s
   );
 }
 
-// The lookups before anyone speaks.
-export function Looking({ calls, now }: { calls: ToolCall[]; now: string }) {
+// The lookups before anyone speaks. now: while it's still going; without it, they're the ones
+// done before you spoke up, folded above what you said.
+export function Looking({ calls, now, className = '', style }: { calls: ToolCall[]; now?: string; className?: string; style?: React.CSSProperties }) {
   if (!calls.length) return null;
   return (
-    <details className='ptree steps' open>
+    <details className={`ptree steps ${className}`} open={now != null} style={style}>
       <summary><span className='tw' />Thinking it through{doneIn(calls) > 0 && <span className='count'>{plural(doneIn(calls), 'step')}</span>}</summary>
-      <Steps calls={calls} live now={now} />
+      <Steps calls={calls} live={now != null} now={now} />
     </details>
   );
 }

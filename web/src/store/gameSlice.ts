@@ -1,6 +1,6 @@
 // The game screen: the thread's lines, your options, and what's on screen around them
 // while a turn plays (the deciding block, the check card, the roll, the portrait).
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Reload } from '~/lib/reload';
 import type { Media } from '~/lib/mediaPaths';
 
@@ -31,7 +31,8 @@ export type Line =
   | { key: number; kind: 'thought'; stage: string; name: string; text: string; effects: string[]; greyed?: boolean }
   | { key: number; kind: 'note'; text: string; greyed?: boolean }
   // What the writer looked up before writing the turn (its tool calls), kept in the turn.
-  | { key: number; kind: 'context'; calls: ToolCall[]; greyed?: boolean }
+  // soFar: what it had done when you spoke up, the rest of it coming under what you said.
+  | { key: number; kind: 'context'; calls: ToolCall[]; soFar?: boolean; greyed?: boolean }
   // What the voices went off and did by themselves while the others talked, and what one made.
   | { key: number; kind: 'jobs'; jobs: (ToolCall & { who: PlanWho })[]; greyed?: boolean }
   | { key: number; kind: 'made'; who: PlanWho; text: string; greyed?: boolean }
@@ -140,6 +141,20 @@ const gameSlice = createSlice({
       if (a.payload.dim) state.lines.forEach((l) => (l.greyed = true));
       state.lines.push(keyed(a.payload.line) as Line);
       if (a.payload.line.kind === 'voice') state.cursor = null; // a new line: back to following along
+    },
+    // You, while they were at it. What's been done so far goes into the thread above it, so it
+    // reads in the order it happened; what's still going, and all that follows, stays under it.
+    steered(state, a: PayloadAction<string>) {
+      const t = state.think;
+      if (t) {
+        const done = (c: ToolCall) => c.result != null;
+        const calls = t.tools.slice(t.planned);
+        if (calls.some(done)) state.lines.push(keyed({ kind: 'context' as const, calls: calls.filter(done), soFar: true }));
+        t.tools = [...t.tools.slice(0, t.planned), ...calls.filter((c) => !done(c))];
+        if (t.jobs.some(done)) state.lines.push(keyed({ kind: 'jobs' as const, jobs: t.jobs.filter(done) }));
+        t.jobs = t.jobs.filter((c) => !done(c));
+      }
+      state.lines.push(keyed({ kind: 'you' as const, text: a.payload, greyed: true }));
     },
     notify(state, a: PayloadAction<Omit<Notice, 'key'>>) {
       state.notices.push(keyed(a.payload));

@@ -58,7 +58,7 @@ function withTimings(turns: SavedTurn[]): NewLine[] {
   let pending: SavedTurn['timing'] | null = null;
   const flush = () => { if (pending) out.push({ kind: 'timing', total: pending.total, steps: pending.steps }); pending = null; };
   for (const t of turns) {
-    if (t.who === 'You') flush();
+    if (t.who === 'You' && (t.plan || t.timing || t.check)) flush(); // not what you said while it was going: that's in the turn
     out.push(toLine(t));
     if (t.who === 'You' && t.plan) out.push({ kind: 'plan', text: t.plan, who: t.planWho ?? [] });
     if (t.who === 'You' && t.timing) pending = t.timing;

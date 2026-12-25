@@ -5,7 +5,7 @@ import { ATTR_COLOR, portrait } from '~/lib/rules';
 import { thoughtPicture } from '~/lib/thoughts';
 import { sectionOf } from '../../../../engine/prompt/cast.ts';
 import RichText from './RichText';
-import { AtWork, Step } from './Steps';
+import { AtWork, Looking, Step } from './Steps';
 
 // The thread's lines, in the game's own styling.
 import type { Line } from '~/store/gameSlice';
@@ -40,6 +40,7 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
       </p>
     );
   }
+  if (line.kind === 'context' && line.soFar) return <Looking calls={line.calls} className={`line${fresh}`} style={style} />;
   if (line.kind === 'context')
     return (
       <details className={`line ptree steps context${fresh}`} style={style}>

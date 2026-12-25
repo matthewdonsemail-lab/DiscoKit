@@ -331,13 +331,13 @@
 .game details.steps li::before, .game details.steps li::after { border-color: #575249; }
 .game details.ptree .leaf.call > .head { display: flex; align-items: baseline; gap: 8px; }
 .game details.ptree .leaf.call > .head::before { flex: none; content: '✓'; }
-.game details.ptree .leaf.call.missed > details > summary::before { content: '✕'; color: #d8733c; }
+.game details.ptree .leaf.call.missed > .head::before { content: '✕'; color: #d8733c; }
 .game details.ptree .did { min-width: 0; overflow-wrap: anywhere; }
 .game details.ptree .took { flex: none; margin-left: auto; padding-left: 8px; font: 400 8.5pt var(--geologica); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-transform: none; }
 .game details.steps .leaf.call > .head, .game details.steps .leaf .now { font: 400 12.5pt/1.35 var(--spectral); color: #b5ad9b; }
-.game details.steps .leaf.call.going > details > summary, .game details.steps .leaf .now { color: #f1ead8; }
+.game details.steps .leaf.call.going > .head, .game details.steps .leaf .now { color: #f1ead8; }
 .game details.steps .leaf .now { display: flex; align-items: baseline; gap: 8px; }
-.game details.steps .leaf.call.going > details > summary::before, .game details.steps .leaf .now::before { flex: none; content: ''; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #3a352f; border-top-color: #6cc6ce; border-right-color: #6cc6ce; border-radius: 50%; animation: thinkSpin .8s linear infinite; }
+.game details.steps .leaf.call.going > .head::before, .game details.steps .leaf .now::before { flex: none; content: ''; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid #3a352f; border-top-color: #6cc6ce; border-right-color: #6cc6ce; border-radius: 50%; animation: thinkSpin .8s linear infinite; }
 .game details.steps .leaf.call.going::after { border-color: #6cc6ce; }
 .game details.steps .before { padding: 0; border: 0; background: none; cursor: pointer; font: italic 400 11.5pt/1.35 var(--spectral); color: #8b8576; text-decoration: underline; text-underline-offset: 3px; }
 .game details.ptree .leaf.told { display: flex; gap: 10px; align-items: flex-start; padding-top: 9px; }
