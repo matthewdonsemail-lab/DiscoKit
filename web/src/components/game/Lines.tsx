@@ -42,16 +42,12 @@ export function LineView({ line, d }: { line: Line; d?: number }) {
   }
   if (line.kind === 'context')
     return (
-      <details className={`line context${fresh}`} style={style}>
+      <details className={`line ptree steps context${fresh}`} style={style}>
         <summary>
           Looked up {line.calls.filter((c) => !c.said).length} {line.calls.filter((c) => !c.said).length === 1 ? 'thing' : 'things'} first
         </summary>
         {line.calls.filter((c) => !c.said).map((c) => (
-          <details key={c.id} className='call'>
-            <summary>{c.doing ?? c.what}</summary>
-            <p className='cmd'>{c.what}</p>
-            {c.result && <p className='out'>{c.result}{(c.size ?? 0) > c.result.length ? '\n…' : ''}</p>}
-          </details>
+          <Step key={c.id} call={c} />
         ))}
       </details>
     );

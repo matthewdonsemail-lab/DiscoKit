@@ -25,6 +25,10 @@ export const PRISM_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uSwell;
   uniform vec4 uSound; // what's playing: the music's beat, body and air, and the room
+  uniform vec2 uRes;
+  uniform float uMedia[3]; // 1: this layer is a picture, video or sound that turned up (prismMedia.ts)
+  uniform float uBorn[3];
+  uniform float uClear; // the middle of what the text leaves clear, from the window's middle, in heights
   void main() {
     vUv = uv;
     gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -34,11 +38,17 @@ export const PRISM_VERT = /* glsl */ `
       float t = uTime * (0.7 + i * 0.35);
       float a = sin(i * 2.1) * 0.3 + sin(t * 0.03 + i * 2.1) * 0.05;
       // Big: the portraits fill the frame.
-      vTurn[n].xy = vec2(cos(a), sin(a)) / (2.7 + 0.05 * sin(t * 0.025 + i * 1.3));
       // The swell, the nearest layer most, with only a touch of the beat; and a faint breath of its own.
       vTurn[n].zw = vec2(uSwell * (0.15 + 0.04 * i) + uSound.x * 0.012 + 0.012 * (1.0 + sin(uTime * 0.5 + i * 2.1)), 0.0);
       // Its place in the frame, and a slight sway.
-      vPan[n] = vec2(0.1 * (i - 1.0) + 0.03 * sin(t * 0.021 + i * 4.0), (n == 1 ? -0.05 : 0.035) + 0.02 * cos(t * 0.017 + i * 1.7));
+      // One that turned up is seen nearly whole, where the text leaves it room; it comes in
+      // swollen and settles, then breathes deeper than a portrait does.
+      float big = mix(2.7 + 0.05 * sin(t * 0.025 + i * 1.3), 1.25, uMedia[n]);
+      vTurn[n].xy = mix(vec2(cos(a), sin(a)), vec2(cos(a * 0.15), sin(a * 0.15)), uMedia[n]) / big;
+      vPan[n] = vec2(0.1 * (i - 1.0) * (1.0 - uMedia[n]) + 0.03 * sin(t * 0.021 + i * 4.0), (n == 1 ? -0.05 : 0.035) * (1.0 - uMedia[n]) + 0.02 * cos(t * 0.017 + i * 1.7));
+      vPan[n].x -= uMedia[n] * uClear / big;
+      float landed = max(0.0, uTime - uBorn[n]);
+      vTurn[n].z += uMedia[n] * (0.1 + 0.08 * sin(landed * 0.8) + 0.45 * exp(-landed * 0.7));
     }
   }
 `;
@@ -170,6 +180,7 @@ export const PRISM_FRAG = /* glsl */ `
   uniform vec4 uSound; // the music's beat, body and air, and the room: each 0..1
   uniform float uVoice; // the voice speaking, 0..1
   uniform float uSwell; // the slow rise and fall of what's playing, 0..1
+  uniform float uMedia[3]; // 1: a picture, video or sound that turned up
 
   vec2 U;   // this pixel
   vec2 N;   // the glass's slope here: which way it bends the light
@@ -205,7 +216,7 @@ export const PRISM_FRAG = /* glsl */ `
   ${TAP}
 
   // One layer: seen through the glass, and how much of it shows.
-  vec4 layer(sampler2D tex, float i, float aspect, vec2 drift, float born, float focus, float leave, out float lumOut, float grit) {
+  vec4 layer(sampler2D tex, float i, float aspect, vec2 drift, float born, float focus, float leave, float media, out float lumOut, float grit) {
     // Prism refraction: each colour bends a little further than the last, so edges
     // fringe into soft spectra. Then a smudge along the glass's flow.
     // Only the edges refract: find where this painting's brightness changes, and
@@ -243,7 +254,8 @@ export const PRISM_FRAG = /* glsl */ `
     // The layers stay on screen and only swell gently; they don't blink away.
     // Shown by its own lightness (luma): the brighter a part of the picture, the more of it
     // shows, over a wide, soft ramp, so the cut-out fades out gradually, never a hard edge.
-    float thresh = mix(0.9, mix(0.1, 0.0, breathe), arrive) - focus * 0.12;
+    arrive = mix(arrive, smoothstep(0.0, 2.2, uTime - born), media); // what turned up is here now, not in four seconds
+    float thresh = mix(0.9, mix(0.1, 0.0, breathe), arrive) - focus * 0.12 - media * 0.1;
     float key = smoothstep(thresh - 0.1, thresh + 0.55, lum + (grit - 0.5) * 0.12);
 
     // The photo's own colours, richer: saturation well up, brighter, a gentle contrast
@@ -251,6 +263,8 @@ export const PRISM_FRAG = /* glsl */ `
     float gy = dot(img, vec3(0.299, 0.587, 0.114));
     vec3 grade = clamp(mix(vec3(gy), img, 1.7) * 1.45, 0.0, 1.0);
     grade = pow(grade, vec3(1.12)) * vec3(1.03, 1.0, 0.97);
+    // Footage is far brighter than a portrait: held down, so its bright walls and skies keep their shape.
+    grade = mix(grade, pow(grade, vec3(1.35)) * 0.52, media);
     // In and out, never a cut: it fades in as it arrives, and fades out over two seconds
     // before its slot takes a new picture.
     float vis = arrive * (leave < 0.0 ? 1.0 : 1.0 - smoothstep(leave, leave + 2.0, uTime));
@@ -269,9 +283,9 @@ export const PRISM_FRAG = /* glsl */ `
     vec3 grit = texture2D(tGrit, U).rgb;
 
     float l0, l1, l2;
-    vec4 a = layer(uTex0, 0.0, uAspect[0], f0.zw, uBorn[0], uFocus[0], uLeave[0], l0, grit.r);
-    vec4 b = layer(uTex1, 1.0, uAspect[1], f1.xy, uBorn[1], uFocus[1], uLeave[1], l1, grit.g);
-    vec4 c = layer(uTex2, 2.0, uAspect[2], f1.zw, uBorn[2], uFocus[2], uLeave[2], l2, grit.b);
+    vec4 a = layer(uTex0, 0.0, uAspect[0], f0.zw, uBorn[0], uFocus[0], uLeave[0], uMedia[0], l0, grit.r);
+    vec4 b = layer(uTex1, 1.0, uAspect[1], f1.xy, uBorn[1], uFocus[1], uLeave[1], uMedia[1], l1, grit.g);
+    vec4 c = layer(uTex2, 2.0, uAspect[2], f1.zw, uBorn[2], uFocus[2], uLeave[2], uMedia[2], l2, grit.b);
 
     // Screen the keyed layers over a faint underlay of the pictures themselves (their
     // darker parts too, dimmed), so there's no black void between them.
@@ -300,13 +314,23 @@ export const PRISM_FRAG = /* glsl */ `
       vec3 sheen = thinFilm(thick, cosT);
       col = 1.0 - (1.0 - col) * (1.0 - sheen * smoothstep(0.05, 0.7, overlap) * (0.3 + 0.6 * dot(col, vec3(0.333))));
     }
+    // What turned up is burnt in wherever it's lit, not only where it crosses a portrait: the
+    // same oil on water, over the whole of it, so it's a thing in the painting and not a screen.
+    float turned = clamp(a.a * uMedia[0] + b.a * uMedia[1] + c.a * uMedia[2], 0.0, 1.0);
+    if (turned > 0.001) {
+      float ml = dot(col, vec3(0.299, 0.587, 0.114));
+      vec3 film = thinFilm(240.0 + 620.0 * smoke.y + 260.0 * ml, clamp(1.0 - length(N) * 0.18, 0.35, 1.0));
+      vec3 burnt = 1.0 - clamp((1.0 - col) / max(film, vec3(0.25)), 0.0, 1.0);
+      col = mix(col, burnt * 1.25, turned * 0.45);
+      col = 1.0 - (1.0 - col) * (1.0 - film * turned * (0.08 + 0.3 * ml));
+    }
     float L = dot(col, vec3(0.299, 0.587, 0.114));
     vec3 tint = (uColor[0] * a.a * l0 + uColor[1] * b.a * l1 + uColor[2] * c.a * l2) / max(a.a * l0 + b.a * l1 + c.a * l2, 0.001);
 
     // Bloom: light bleeding from the brightest paint, in that paint's own colour.
     // The glow comes from whoever is speaking: the focused portrait (set as its line plays,
     // fading over about 20 s) gives off most of the light; the others barely any.
-    vec3 fw = vec3(0.15) + vec3(uFocus[0], uFocus[1], uFocus[2]) * 1.8;
+    vec3 fw = (vec3(0.15) + vec3(uFocus[0], uFocus[1], uFocus[2]) * 1.8) * (1.0 - 0.75 * vec3(uMedia[0], uMedia[1], uMedia[2]));
     vec3 glow = g0 * a.a * fw.x + g1 * b.a * fw.y + g2 * c.a * fw.z;
     float speakingGlow = max(uFocus[0] * a.a, max(uFocus[1] * b.a, uFocus[2] * c.a));
     float gl = dot(glow, vec3(0.333));

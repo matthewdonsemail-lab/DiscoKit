@@ -16,6 +16,8 @@ export interface TranscriptEntry {
   text: string;
   // What it said again from the lines before it, from the repeat check (prompt/repeat.ts).
   repeats?: string[];
+  // Not a line: the lines with these seqs were written, and he cut in before they were said.
+  unsaid?: number[];
 }
 
 export const transcriptFile = (repo: string, thread: number) => resolve(repo, 'data', 'transcripts', `thread-${thread}.jsonl`);
@@ -35,10 +37,13 @@ export function appendTranscript(repo: string, entry: TranscriptEntry): string |
 // The dialogue so far, oldest first, for a voice that has to look back through it.
 export function readTranscript(repo: string, thread: number): TranscriptEntry[] {
   try {
-    return readFileSync(transcriptFile(repo, thread), 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((l) => JSON.parse(l) as TranscriptEntry);
+    const said: TranscriptEntry[] = [];
+    for (const l of readFileSync(transcriptFile(repo, thread), 'utf8').split('\n').filter(Boolean)) {
+      const e = JSON.parse(l) as TranscriptEntry;
+      if (!e.unsaid) said.push(e);
+      else for (let i = said.length - 1; i >= 0; i--) if (said[i]!.turn === e.turn && e.unsaid.includes(said[i]!.seq)) said.splice(i, 1);
+    }
+    return said;
   } catch {
     return [];
   }

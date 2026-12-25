@@ -83,14 +83,18 @@ ${failed && !job ? `- You failed your check, so you're a bit off, and completely
   ].filter(Boolean).join('\n\n');
 }
 
-type Lines = { who: string; text: string; aside?: boolean; him?: boolean }[];
-const heard = (name: string, talk: Lines) => talk.map((t) => `${t.who === name ? `${t.who} (you)` : t.who}${t.aside ? ', from where it is working' : t.him ? ', just now, to all of you' : ''}: ${t.text}`).join('\n');
+type Lines = { who: string; text: string; aside?: boolean; him?: boolean; unsaid?: boolean; over?: string }[];
+const heard = (name: string, talk: Lines) => talk.filter((t) => !t.unsaid).map((t) => `${t.who === name ? `${t.who} (you)` : t.who}${t.aside ? ', from where it is working' : t.him ? `, just now, to all of you${t.over ? `, cutting in on ${t.over}` : ''}` : ''}: ${t.text}`).join('\n');
 
-// Each time it's asked: only what it hasn't heard yet.
-export function voiceAsk(name: string, fresh: Lines, first: boolean, spoken: number, job: boolean): string {
+// He cut in: what came after the line he cut in on was only ever written.
+export const CUT_IN = `Whatever any of you came up with after that line was never said out loud: he didn't hear it, and neither did the others. If it still matters once he's answered, it can be said then.`;
+
+// Each time it's asked: only what it hasn't heard yet. must: he's been left without an answer.
+export function voiceAsk(name: string, fresh: Lines, first: boolean, spoken: number, job: boolean, must = false): string {
+  if (must) return `Nobody has answered ${PLAYER}, and he's waiting. You do it: what he just said, straight, in your own way. Staying out isn't a choice this time. JSON when you answer.`;
   if (!fresh.length && first) return `Nobody has said anything yet, and he's waiting. ${job ? 'Your job first, then open the talk' : 'Open the talk'}: your first line, to him, on what he just said. Staying out isn't a choice this time. JSON when you answer.`;
   const steered = fresh.some((t) => t.him);
-  return `${first ? 'THE TALK SO FAR, heard by everyone' : 'SAID SINCE'}:\n${heard(name, fresh)}\n\n${job ? 'Your job first, then your answer.' : `${spoken ? `You have spoken ${spoken === 1 ? 'once' : `${spoken} times`}.` : 'You have not spoken yet.'} Coming in, or staying out?`}${steered ? ` ${PLAYER} himself has just spoken while you were all talking: that is what this is about now. Answer him, straight; what was being said before it can go.` : ''} JSON when you answer.`;
+  return `${first ? 'THE TALK SO FAR, heard by everyone' : 'SAID SINCE'}:\n${heard(name, fresh)}\n\n${job ? 'Your job first, then your answer.' : `${spoken ? `You have spoken ${spoken === 1 ? 'once' : `${spoken} times`}.` : 'You have not spoken yet.'} Coming in, or staying out?`}${steered ? ` ${PLAYER} himself has just spoken while you were all talking: that is what this is about now. Answer him, straight; what was being said before it can go.${fresh.some((t) => t.over) ? ` ${CUT_IN}` : ''}` : ''} JSON when you answer.`;
 }
 
 // What the others say while it's off doing something.

@@ -29,7 +29,7 @@ import { thinkItThrough } from './plan.ts';
 import { writeLines } from './write.ts';
 import { clipsFor, createSpeaker } from './voices.ts';
 import { createSteering, STEERED, type Steering } from './steering.ts';
-import { openRoom } from './room.ts';
+import { openRoom, type Room } from './room.ts';
 import { guardSends } from './sends.ts';
 import { bySpeaker, FLOOR_PLAN } from '../../prompt/floor.ts';
 import { readTranscript } from './transcript.ts';
@@ -96,7 +96,16 @@ async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRe
   let waiting: string[] = [];
   let keep = (_text: string): void => {}; // into the thread; from below, once it knows where
   let early: string[] | null = [];
-  const heard = (text: string) => {
+  // He cut in on them: what he hadn't heard yet was never said.
+  let shut = false; // and nor is the rest of what's being written
+  steering.onUnsay((n) => {
+    shut = true;
+    unsay(n);
+    emit({ type: 'cut', heard: n });
+  });
+  let unsay = (_heard: number): void => {}; // from below, once there are lines
+  const heard = (text: string, n?: number) => {
+    if (n != null) steering.unsay(n);
     steers.push(text);
     if (early) early.push(text);
     else keep(text);
@@ -104,9 +113,9 @@ async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRe
   };
   // Once the thinking is done: the voices can still be told things, but something new to be done
   // is his next turn, unless one of them has a job it could be about.
-  const talkOnly = (jobs: boolean) => steering.open((text) => {
+  const talkOnly = (jobs: boolean) => steering.open((text, n) => {
     if (CRISIS.test(text) || (!jobs && (ASKS.test(text) || ORDERS.test(text)))) return false;
-    heard(text);
+    heard(text, n);
     waiting.push(text);
     return true;
   });
@@ -335,15 +344,18 @@ async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRe
   const tidy = (text: string) => (restful ? text : withoutNags(text));
   const speaker = createSpeaker(deps, { tidy, threadId: thread.id, seq, turn: turnNo, thinking, passives, check, streamed, emit, timing });
   keep = speaker.heard;
-  const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: speaker.say, linesMust: fixed });
+  unsay = speaker.unsay;
+  const { reply, out } = await writeLines(ctx, messages, { plan, asked, emit, timing, onLine: (l) => { if (!shut) speaker.say(l); }, linesMust: fixed });
   // Then the floor is open: each voice is an agent of its own (room.ts), hears what was said and
   // decides for itself whether it comes in, to whom, how long it takes, and whether to go and
   // look something up or do something first. Written while the lines before
   // are being spoken, so there's no waiting for it.
   // If the writer sent no lines that could be said, they open the talk themselves.
-  if (together || (!fixed && !speaker.voices.length)) {
-    await openRoom({
-      ctx, speakers, names, speaker, turns: thread.turns, about: words() || about, steering, steered: waiting, heard, plan: shownPlan ?? plan, asked, now, tone, emit, timing,
+  let room: Room | null = null;
+  let offer = (): void => {}; // your options, once they're worked out
+  if (!steering.over && (together || (!fixed && !speaker.voices.length))) {
+    room = await openRoom({
+      ctx, speakers, names, speaker, turns: thread.turns, about: words() || about, steering, steered: waiting, heard, again: () => offer(), plan: shownPlan ?? plan, asked, now, tone, emit, timing,
       failed: (id) => passives.get(id)?.success === false || (check?.id === id && !check.success),
       call: guardSends(ctx.tools, thread.turns, words),
       onPlan: (p) => { if (mine != null) db.prepare('update turns set plan = ? where id = ?').run(p, mine); },
@@ -360,14 +372,15 @@ async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRe
   // Checks he just failed come back too, shut until that skill is higher.
   const options = withRetries(fresh, currentThread(db, cabinet.list()).turns);
   db.prepare('update threads set options = ? where id = ?').run(JSON.stringify(options), thread.id);
-  emit({ type: 'options', options });
+  offer = () => emit({ type: 'options', options });
+  if (!room?.talking()) offer(); // else once they've answered him
   ctx.init().lastPrompt = out.usage?.largest || out.usage?.prompt_tokens || null;
   const played = currentThread(db, cabinet.list());
   emit({ type: 'context', context: contextNow(ctx, played) });
   // The thought the writer offers, or the one that spoke now and has spoken here lately: it keeps coming back.
   const keepsBack = closest && !closest.held && (recent.get(closest.id) ?? 0) >= 1 ? closest.id : '';
   const settledThoughts = settleThoughts(deps, { internalized, offeredId: tipped && !cabinet.rows().some((r) => r.thoughtId === tipped.self.id) ? tipped.self.id : String(reply.thought || keepsBack), earned: !!tipped, threadId: thread.id, seq });
-  seq = settledThoughts.seq;
+  seq = speaker.seq(settledThoughts.seq);
   // The thoughts take in what he's just said, while the voices are made. One that came or
   // finished is told once it's his, but never keeps his next reply waiting on it.
   const shaping = inBackground(cabinet.own.shape());
@@ -393,6 +406,8 @@ async function playTurn(deps: TurnDeps, { say, option, opening = false }: TurnRe
   console.log(`[life] turn: ${voices.length} voices + ${options.length} options in ${((Date.now() - started) / 1000).toFixed(1)}s, ${(u.prompt_tokens ?? 0).toLocaleString()} prompt tokens (${(u.prompt_tokens_details?.cached_tokens ?? 0).toLocaleString()} cached)`);
   if (settledThoughts.waiting()) await Promise.race([shaping, new Promise((ok) => setTimeout(ok, THOUGHT_WAIT))]);
   settledThoughts.tell(emit);
+  // He's still hearing it: he can cut in until the last line, and they answer him.
+  await room?.stay();
   // Enough of it said: the older lines are folded away while you read.
   if (played.id === thread.id) void inBackground(compact(ctx, played)).catch((e: unknown) => console.error('[life] compaction failed:', message(e)));
   return { voices, check, options, ranking };

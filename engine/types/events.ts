@@ -28,6 +28,8 @@ export type TurnEvent =
   | { type: 'toldAudio'; id: string; url: string }
   // He said this while the turn was going, and it was taken (game/turn/steering.ts).
   | { type: 'steered'; text: string }
+  // He cut in: he had heard this many of the lines, and the rest were never said.
+  | { type: 'cut'; heard: number }
   // A voice that went off to do something has finished with it.
   | { type: 'back'; who: PlanSpeaker }
   | { type: 'plan'; text: string; who: PlanSpeaker[] }

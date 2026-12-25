@@ -2,6 +2,7 @@
 // while a turn plays (the deciding block, the check card, the roll, the portrait).
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { Reload } from '~/lib/reload';
+import type { Media } from '~/lib/mediaPaths';
 
 export type Panel = 'cabinet' | 'character' | 'journal' | 'settings' | null;
 export type Cls = 'int' | 'psy' | 'fys' | 'mot' | 'thought' | string;
@@ -47,7 +48,7 @@ export type PlanWho = { id: string; name: string; cls: string };
 
 export type TimingStep = { label: string; ms: number; detail?: string; voice?: boolean; page?: boolean; at?: number; who?: { id: string; name: string; cls: string } };
 
-export type ToolCall = { id: string; name: string; what: string; doing: string; result?: string; size?: number; at?: number; ms?: number; said?: { id: string; name: string; cls: string } | true }; // said: not a call but what it said it was doing, and who said it; at: when it began, ms: how long it took
+export type ToolCall = { id: string; name: string; args?: Record<string, unknown>; what: string; doing: string; result?: string; size?: number; media?: Media[]; at?: number; ms?: number; said?: { id: string; name: string; cls: string } | true }; // said: not a call but what it said it was doing, and who said it; at: when it began, ms: how long it took
 
 // A line before it has its key (Omit over each kind of line, keeping them apart).
 export type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key'> : never) : never;
@@ -111,9 +112,10 @@ const initialState: GameState = {
 };
 
 let nextKey = 1;
-const finish = (calls: ToolCall[] | undefined, { id, result, size, now }: { id: string; result: string; size: number; now: number }) => {
+type Finished = { id: string; result: string; size: number; media?: Media[]; now: number };
+const finish = (calls: ToolCall[] | undefined, { id, result, size, media, now }: Finished) => {
   const c = calls?.find((x) => x.id === id);
-  if (c) Object.assign(c, { result, size, ms: c.at ? now - c.at : undefined });
+  if (c) Object.assign(c, { result, size, media, ms: c.at ? now - c.at : undefined });
 };
 const keyed = <T extends object>(l: T) => ({ ...l, key: nextKey++ });
 
@@ -165,7 +167,7 @@ const gameSlice = createSlice({
       state.think.jobs.push(a.payload);
       state.think.back = state.think.back.filter((id) => id !== a.payload.who.id);
     },
-    jobDone(state, a: PayloadAction<{ id: string; result: string; size: number; now: number }>) {
+    jobDone(state, a: PayloadAction<Finished>) {
       finish(state.think?.jobs, a.payload);
     },
     jobBack(state, a: PayloadAction<string>) {
@@ -236,7 +238,7 @@ const gameSlice = createSlice({
     thinkToolCall(state, a: PayloadAction<ToolCall>) {
       if (state.think) state.think.tools = [...(state.think.tools ?? []), a.payload];
     },
-    thinkToolResult(state, a: PayloadAction<{ id: string; result: string; size: number; now: number }>) {
+    thinkToolResult(state, a: PayloadAction<Finished>) {
       finish(state.think?.tools, a.payload);
     },
     thinkVoicing(state, a: PayloadAction<string | null>) {

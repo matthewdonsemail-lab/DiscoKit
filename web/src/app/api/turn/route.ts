@@ -2,7 +2,7 @@
 // audio, thought, options, error), so the page can show each the moment it's ready.
 // GET picks the turn in progress up again after a reload: what's happened so far, then the rest.
 import { randomUUID } from 'node:crypto';
-import { runLive, attach, liveTurn, playing, steer } from '~/server/live';
+import { runLive, allHeard, attach, liveTurn, makeWay, playing, steer } from '~/server/live';
 import { lineUp } from '~/server/reload';
 import { logStatus } from '../../../../../engine/index.ts';
 import { game, repo } from '~/server/game';
@@ -38,6 +38,7 @@ export async function POST(request: Request) {
   // asks you to sign in with log, and nothing is sent to SubQ.
   if (logStatus(repo).mode === 'none') return new Response(JSON.stringify({ type: 'needLog' }) + '\n', { headers: HEADERS });
   // The first line after a restart, already being said on another screen: it's followed there.
+  await makeWay(cutOf(body.cut));
   if (playing() && body.reload) return new Response('', { headers: HEADERS });
   if (playing()) return new Response(JSON.stringify({ type: 'error', error: 'a turn is already playing on your other screen.' }) + '\n', { headers: HEADERS });
   const id = randomUUID();
@@ -47,10 +48,18 @@ export async function POST(request: Request) {
   }, id);
 }
 
-// Something he says while a turn is going: to whoever is working on it now.
+// The turn he cut in on, and how many of its lines he'd heard.
+function cutOf(cut: unknown): { id: string; heard: number } | undefined {
+  const { id, heard } = (cut ?? {}) as { id?: unknown; heard?: unknown };
+  return typeof id === 'string' && Number.isInteger(heard) && (heard as number) > 0 ? { id, heard: heard as number } : undefined;
+}
+
+// Something he says while a turn is going: to whoever is working on it now, or to the voices as
+// they talk (heard: how many lines he'd heard). done: the last line of that turn has been said.
 export async function PUT(request: Request) {
-  const { say } = (await request.json().catch(() => ({}))) as { say?: unknown };
-  return Response.json({ taken: typeof say === 'string' && steer(say) });
+  const { say, heard, done } = (await request.json().catch(() => ({}))) as { say?: unknown; heard?: unknown; done?: unknown };
+  if (typeof done === 'string') allHeard(done);
+  return Response.json({ taken: typeof say === 'string' && steer(say, Number.isInteger(heard) && (heard as number) > 0 ? (heard as number) : undefined) });
 }
 
 // What the page measured once the last line was said: kept with the turn's timing.

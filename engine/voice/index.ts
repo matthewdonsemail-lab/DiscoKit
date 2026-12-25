@@ -43,8 +43,8 @@ export function createLifeVoice(repo: string): LifeVoice {
   // Speak a new line. refs: the skill's closest original lines that have clips, best first.
   // Returns the URL the page plays it from.
   // how: a delivery for a voice that isn't one of the 24 skills (a thought).
-  async function speak(skill: string, text: string, refs: VoiceRef[], how: string | null = null, started?: (url: string) => void): Promise<string> {
-    if (engine() === 'pocket') return pocket.speak(skill, text, refs, !!how, started); // a thought comes with its own delivery
+  async function speak(skill: string, text: string, refs: VoiceRef[], how: string | null = null, started?: (url: string) => void, wanted?: () => boolean): Promise<string> {
+    if (engine() === 'pocket') return pocket.speak(skill, text, refs, !!how, started, wanted); // a thought comes with its own delivery
     return inworldVoices.speak(skill, text, refs, how);
   }
 

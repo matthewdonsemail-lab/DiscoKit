@@ -52,7 +52,8 @@ export type LifeVoice = {
   clipFor(text: unknown, who?: string | null): string | null;
   // Speak a new line; resolves to the URL the page plays it from (/api/voice/<file>.mp3).
   // started: it can be played from there already, while the rest is made (live.ts).
-  speak(skill: string, text: string, refs: VoiceRef[], how?: string | null, started?: (url: string) => void): Promise<string>;
+  // wanted: asked when its turn comes; false, and it isn't made (it rejects).
+  speak(skill: string, text: string, refs: VoiceRef[], how?: string | null, started?: (url: string) => void, wanted?: () => boolean): Promise<string>;
   // A turn has begun and will speak: get the voice ready meanwhile.
   prepare(): void;
   // Serves the spoken lines at /api/voice/<file>.mp3.

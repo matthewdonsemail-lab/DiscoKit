@@ -4,6 +4,7 @@
 // with your lines, and settled facts with the thread. Only which tasks you've done is stored.
 // Pure: on a computer and in a browser.
 import { sectionOf } from '../prompt/cast.ts';
+import { asState, isClosed, type TaskState } from '../tasks/state.ts';
 import type { Settled } from '../prompt/settled.ts';
 import type { Difficulty, Option, SpeakerClass, Turn } from '../types/index.ts';
 
@@ -22,6 +23,7 @@ export interface JournalTask {
   said: string; // what you'd said when you got it
   at: string;
   doneAt: string | null;
+  // Where it stands: open, claimed (started), done, failed, expired or dropped (tasks/state.ts).
   // For one off the task list (life.db, engine/tasks/): the context it carries with it.
   detail?: string;
   dueAt?: string | null;
@@ -46,6 +48,16 @@ export interface JournalListTask {
 
 export const listKey = (id: number) => `task:${id}`;
 
+// A mark on an entry: when it closed, and how. A bare time is an old mark, and old marks
+// only ever meant done.
+export interface Mark { doneAt: string; status?: string; result?: string | null }
+export type Marks = Record<string, Mark | string>;
+
+export function markOf(m: Mark | string | undefined): Mark | null {
+  if (!m) return null;
+  return typeof m === 'string' ? { doneAt: m, status: 'done' } : { status: 'done', ...m };
+}
+
 export interface JournalCheck {
   key: string;
   text: string;
@@ -67,30 +79,33 @@ export interface Journal {
   notes: { key: string; text: string; at: string }[];
 }
 
+const NONE = /^[\s([*_-]*(none|n\/a|nothing)\b/i;
+
 // The task a plan gives, or null when it has none.
 export function taskOf(plan: string | null | undefined): { title: string; text: string } | null {
   if (!plan) return null;
   const title = sectionOf(plan, 'THE TASK').split('\n')[0]!.trim().replace(/^["“-]+\s*|["”.]+$/g, '');
-  if (!title || /^(none|n\/a|nothing)\b/i.test(title)) return null;
-  return { title: title.slice(0, 80), text: sectionOf(plan, 'WHAT WOULD HELP') || title };
+  if (!title || NONE.test(title)) return null;
+  const help = sectionOf(plan, 'WHAT WOULD HELP');
+  return { title: title.slice(0, 80), text: help && !NONE.test(help) ? help : title };
 }
 
 const recent = <T extends { at?: string }>(l: T[]) => l.sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')));
 
-export function journalOf(threads: JournalThread[], done: Record<string, string>, list: JournalListTask[] = []): Journal {
-  const tasks: JournalTask[] = list.map((t) => ({
+export function journalOf(threads: JournalThread[], marks: Marks, list: JournalListTask[] = []): Journal {
+  const tasks: JournalTask[] = list.map((t) => { const st: TaskState = asState(t.status, t.doneAt); return {
     key: listKey(t.id),
     title: t.title,
     text: t.detail || t.title,
     said: '',
     at: t.at,
-    doneAt: t.status === 'done' ? (t.doneAt ?? t.at) : null,
+    doneAt: isClosed(st) ? (t.doneAt ?? t.at) : null,
     detail: t.detail,
     dueAt: t.dueAt,
     voice: t.voice,
-    status: t.status,
+    status: st,
     result: t.result,
-  }));
+  }; });
   const checks = new Map<string, JournalCheck>();
   const notes: Journal['notes'] = [];
   for (const th of threads) {
@@ -99,7 +114,8 @@ export function journalOf(threads: JournalThread[], done: Record<string, string>
       const at = t.at ?? '';
       const task = taskOf(t.plan);
       const key = `${th.id}.${i}`;
-      if (task) tasks.push({ key, ...task, said: t.text, at, doneAt: done[key] ?? null });
+      const mark = markOf(marks[key]);
+      if (task) tasks.push({ key, ...task, said: t.text, at, doneAt: mark?.doneAt ?? null, status: mark?.status ?? 'open', result: mark?.result ?? null });
       const c = t.check && typeof t.check === 'object' ? t.check : null;
       if (!c) return;
       const id = `${th.id}.${c.id}.${t.text.trim().toLowerCase()}`; // rolled again: the last one counts
